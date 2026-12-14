@@ -1,0 +1,353 @@
+{
+  "id": "rc-e7fbf85beb82e9",
+  "caseId": "RC-02",
+  "title": "Missing userCache invalidation in updateUser",
+  "repositoryName": "repo",
+  "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+  "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.\n\nContrast two plausible mechanisms. Find a concrete observation that rules one out before proposing a repair.",
+  "rootCause": {
+    "title": "Missing userCache invalidation in updateUser",
+    "explanation": "updateUser updates userStore but never deletes or refreshes the corresponding userCache entry. Because getUser checks userCache before userStore, any prior cached read of that user hides the new store value.",
+    "confidence": 0.97,
+    "filePath": "src/services/user-service.ts",
+    "startLine": 12,
+    "endLine": 15,
+    "verified": true
+  },
+  "causalChain": {
+    "nodes": [
+      {
+        "id": "n1",
+        "label": "Symptom: profile read returns old email after update",
+        "kind": "symptom",
+        "summary": "The test reads u-1, updates its email, and reads u-1 again; the second read is expected to return the new email.",
+        "filePath": "test/cache-invalidation.test.ts",
+        "startLine": 10,
+        "confidence": 1
+      },
+      {
+        "id": "n2",
+        "label": "First read populates the cache",
+        "kind": "mechanism",
+        "summary": "getUser is read-through: on a miss it loads userStore.find(id) and stores a clone in userCache.",
+        "filePath": "src/services/user-service.ts",
+        "startLine": 4,
+        "confidence": 1
+      },
+      {
+        "id": "n3",
+        "label": "Update path writes only to the store",
+        "kind": "mechanism",
+        "summary": "updateUser calls userStore.update(id, patch) and returns the updated record, but performs no userCache.delete or userCache.set.",
+        "filePath": "src/services/user-service.ts",
+        "startLine": 12,
+        "confidence": 1
+      },
+      {
+        "id": "n4",
+        "label": "Next read hits the stale cache entry",
+        "kind": "mechanism",
+        "summary": "The cached old record still exists, so getUser returns it before consulting userStore again.",
+        "filePath": "src/services/user-service.ts",
+        "startLine": 4,
+        "confidence": 1
+      },
+      {
+        "id": "n5",
+        "label": "Root cause: update does not invalidate cache",
+        "kind": "root-cause",
+        "summary": "The update path leaves a stale entry in the process-local userCache Map, so subsequent reads can return pre-update data.",
+        "filePath": "src/services/user-service.ts",
+        "startLine": 12,
+        "confidence": 0.97
+      },
+      {
+        "id": "n6",
+        "label": "Repair: delete cached id after successful update",
+        "kind": "repair",
+        "summary": "Invalidate the cache entry after userStore.update succeeds so the next read reloads the new store value.",
+        "filePath": "src/services/user-service.ts",
+        "startLine": 12,
+        "confidence": 0.95
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "n1",
+        "target": "n2",
+        "relation": "causes",
+        "rationale": "The first profile read is what warms the cache before the update."
+      },
+      {
+        "id": "e2",
+        "source": "n2",
+        "target": "n3",
+        "relation": "enables",
+        "rationale": "A cached entry must exist for the missing invalidation to produce staleness."
+      },
+      {
+        "id": "e3",
+        "source": "n3",
+        "target": "n4",
+        "relation": "causes",
+        "rationale": "Because the update does not remove the entry, the next read can hit it."
+      },
+      {
+        "id": "e4",
+        "source": "n4",
+        "target": "n1",
+        "relation": "causes",
+        "rationale": "The stale cache hit directly produces the observed old-email result."
+      },
+      {
+        "id": "e5",
+        "source": "n5",
+        "target": "n3",
+        "relation": "causes",
+        "rationale": "The missing invalidation is the defect in the update path."
+      },
+      {
+        "id": "e6",
+        "source": "n6",
+        "target": "n5",
+        "relation": "repairs",
+        "rationale": "Deleting the entry removes the stale second data source."
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "ev1",
+      "filePath": "src/services/user-service.ts",
+      "startLine": 4,
+      "endLine": 10,
+      "kind": "source",
+      "claim": "getUser returns a cached value first and only falls back to userStore on a miss, then caches the store record.",
+      "excerpt": "    4 │ export function getUser(id: string): UserRecord | undefined {\n    5 │   const cached = userCache.get(id);\n    6 │   if (cached) return cached;\n    7 │   const record = userStore.find(id);\n    8 │   if (record) userCache.set(id, record);\n    9 │   return record;\n   10 │ }",
+      "verified": true,
+      "relevance": 1
+    },
+    {
+      "id": "ev2",
+      "filePath": "src/services/user-service.ts",
+      "startLine": 12,
+      "endLine": 15,
+      "kind": "source",
+      "claim": "updateUser updates the store and returns the result without touching userCache.",
+      "excerpt": "   12 │ export function updateUser(id: string, patch: Partial<Omit<UserRecord, \"id\">>): UserRecord | undefined {\n   13 │   const updated = userStore.update(id, patch);\n   14 │   return updated;\n   15 │ }",
+      "verified": true,
+      "relevance": 1
+    },
+    {
+      "id": "ev3",
+      "filePath": "src/cache/user-cache.ts",
+      "startLine": 3,
+      "endLine": 19,
+      "kind": "source",
+      "claim": "userCache is a process-local Map with explicit delete support; entries persist until deleted or the process restarts.",
+      "excerpt": "    3 │ const entries = new Map<string, UserRecord>();\n    4 │ \n    5 │ export const userCache = {\n    6 │   get(id: string): UserRecord | undefined {\n    7 │     const value = entries.get(id);\n    8 │     return value ? { ...value } : undefined;\n    9 │   },\n   10 │   set(id: string, value: UserRecord): void {\n   11 │     entries.set(id, { ...value });\n   12 │   },\n   13 │   delete(id: string): void {\n   14 │     entries.delete(id);\n   15 │   },\n   16 │   size(): number {\n   17 │     return entries.size;\n   18 │   }\n   19 │ };",
+      "verified": true,
+      "relevance": 0.95
+    },
+    {
+      "id": "ev4",
+      "filePath": "src/store/user-store.ts",
+      "startLine": 17,
+      "endLine": 23,
+      "kind": "source",
+      "claim": "userStore.update merges the patch, writes the merged record with users.set(id, next), and returns a copy.",
+      "excerpt": "   17 │   update(id: string, patch: Partial<Omit<UserRecord, \"id\">>): UserRecord | undefined {\n   18 │     const current = users.get(id);\n   19 │     if (!current) return undefined;\n   20 │     const next = { ...current, ...patch };\n   21 │     users.set(id, next);\n   22 │     return { ...next };\n   23 │   }",
+      "verified": true,
+      "relevance": 0.9
+    },
+    {
+      "id": "ev5",
+      "filePath": "test/cache-invalidation.test.ts",
+      "startLine": 10,
+      "endLine": 15,
+      "kind": "test",
+      "claim": "The test exercises read -> update -> read and expects the second read to see the new email, which fails when the cache is not invalidated.",
+      "excerpt": "   10 │   it(\"does not return a stale cached user after a mutation\", () => {\n   11 │     expect(getUser(\"u-1\")?.email).toBe(\"old@example.com\");\n   12 │     const updated = updateUser(\"u-1\", { email: \"new@example.com\" });\n   13 │     expect(updated?.email).toBe(\"new@example.com\");\n   14 │     expect(getUser(\"u-1\")?.email).toBe(\"new@example.com\");\n   15 │   });",
+      "verified": true,
+      "relevance": 1
+    },
+    {
+      "id": "ev6",
+      "filePath": "bug-report.md",
+      "startLine": 1,
+      "endLine": 2,
+      "kind": "documentation",
+      "claim": "The report says the write is visible in the database but the next profile read is old, and that a process restart fixes it, pointing to a second in-memory data source.",
+      "excerpt": "    1 │ Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.\n    2 │ ",
+      "verified": true,
+      "relevance": 0.9
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "h1",
+      "statement": "The update path is at fault: userStore.update fails to persist the new email, so later reads still see the old value.",
+      "confidence": 0.05,
+      "status": "rejected",
+      "supportingEvidenceIds": [],
+      "falsificationCheck": "After updateUser, read userStore.find(id) directly, or clear userCache and call getUser. If the store returns the new email while getUser returns the old one, the write path is fine and the cache is stale.",
+      "result": "The supplied code shows userStore.update does users.set(id, next) before returning a copy (user-store.ts lines 17-23), updateUser returns that updated record (user-service.ts lines 12-15), and the bug report says the write is visible in the database. That rules out a lost write and leaves the un-invalidated cache as the stale source."
+    },
+    {
+      "id": "h2",
+      "statement": "A prior read populated userCache, and updateUser never invalidates it, so the next read returns the cached old record.",
+      "confidence": 0.97,
+      "status": "supported",
+      "supportingEvidenceIds": [
+        "ev1",
+        "ev2",
+        "ev3",
+        "ev5",
+        "ev6"
+      ],
+      "falsificationCheck": "If deleting the cached id after update did not make the second getUser read return the new email, this hypothesis would be false.",
+      "result": "The read-through cache in getUser, the missing invalidation in updateUser, and the restart-clears symptom all match this mechanism; the proposed delete repair directly targets it."
+    }
+  ],
+  "patch": {
+    "summary": "After a successful store update, delete the corresponding userCache entry so the next read reloads from userStore.",
+    "diff": "--- a/src/services/user-service.ts\n+++ b/src/services/user-service.ts\n@@ -12,4 +12,7 @@\n export function updateUser(id: string, patch: Partial<Omit<UserRecord, \"id\">>): UserRecord | undefined {\n   const updated = userStore.update(id, patch);\n+  if (updated) {\n+    userCache.delete(id);\n+  }\n   return updated;\n }\n",
+    "touchedFiles": [
+      "src/services/user-service.ts"
+    ],
+    "risk": "low",
+    "rationale": "The change only evicts a cache entry after the store has already accepted the update; a later read repopulates it from userStore."
+  },
+  "regressionTests": [
+    {
+      "name": "user service cache coherence",
+      "filePath": "test/cache-invalidation.test.ts",
+      "rationale": "It covers the exact warm-cache sequence: read a user, mutate it, then read it again and require the new email. It fails before the fix and passes after cache invalidation."
+    }
+  ],
+  "contextReceipt": {
+    "schemaVersion": "repocausal.analysis.v1",
+    "repositoryName": "repo",
+    "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+    "generatedAt": "2026-12-14T03:19:40.952Z",
+    "packingStrategy": "single-request full repository context, deterministic priority packing",
+    "contextWindowTokens": 4000000,
+    "estimatedTokens": 1041,
+    "utilization": 0.00026025,
+    "totalBytes": 2798,
+    "filesIncluded": [
+      {
+        "path": "package.json",
+        "bytes": 67,
+        "estimatedTokens": 18,
+        "sha256": "023006f5b29b51905c27454bdcde64e39e4309602696566ca78d1be90de9d89f",
+        "category": "manifest",
+        "reason": "repository contract and dependency surface"
+      },
+      {
+        "path": "src/cache/user-cache.ts",
+        "bytes": 454,
+        "estimatedTokens": 120,
+        "sha256": "d6abc7eb29abc13ef6eaffd4d3877257ed6a63c71ba059d8a2165b58adcd1cd4",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/observability/cache-metrics.ts",
+        "bytes": 144,
+        "estimatedTokens": 38,
+        "sha256": "3040ef7e97f0c80339f27d5007686db8cc789e8716c406cb195ce685eab10740",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "test/cache-invalidation.test.ts",
+        "bytes": 657,
+        "estimatedTokens": 174,
+        "sha256": "03729040676772f183c0829ff67fbb01488d7ff758376be3a9b831697b5940ce",
+        "category": "test",
+        "reason": "tests encode expected behavior"
+      },
+      {
+        "path": "src/services/user-service.ts",
+        "bytes": 513,
+        "estimatedTokens": 134,
+        "sha256": "32b7c0d2ba04571a1abb5f925a1e811be8967951299eedfdbf6d411b01df2317",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/store/user-store.ts",
+        "bytes": 629,
+        "estimatedTokens": 166,
+        "sha256": "20a5986ebe6bd1ae53bbd0f1cd77dd57c73a9ac233f50f0faafd6b71d853de6a",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "README.md",
+        "bytes": 79,
+        "estimatedTokens": 20,
+        "sha256": "35a4ea7c51f6d4b35ceb807c9df0d3637760279b9e4c61f47ed5c24e4e2abb9f",
+        "category": "documentation",
+        "reason": "included within the full-context budget"
+      },
+      {
+        "path": "bug-report.md",
+        "bytes": 255,
+        "estimatedTokens": 65,
+        "sha256": "046ae4eac861d2e905104e23e0efe7d29d9ee8862f7837a118b80b87290254c0",
+        "category": "documentation",
+        "reason": "included within the full-context budget"
+      }
+    ],
+    "filesExcluded": [
+      {
+        "path": "node_modules/",
+        "reason": "dependency",
+        "bytes": 0
+      }
+    ],
+    "redactions": 0,
+    "manifestSha256": "f05705513ad9f9ab6a1c45e47f99a2c2bb38aa5304dd554e3af67f7f3c134db3",
+    "truncated": false
+  },
+  "provenance": {
+    "mode": "cached",
+    "analysisMode": "full-context",
+    "model": "subq-savant-1.4",
+    "promptVersion": "repocausal.prompt.v1.falsify.v1",
+    "schemaVersion": "repocausal.analysis.v1",
+    "generatedAt": "2026-12-14T03:22:10.465Z",
+    "responseHash": "0b28c43a13fb8e74283f74d48909b193c5bd8c4234fa0d464ce71fff1e7e94c7",
+    "cacheKey": "e7fbf85beb82e98a5cf26fc1b671e0b79861a4bbaee0cce1e513a85858a5a9f8",
+    "latencyMs": 149510,
+    "usage": {
+      "inputTokens": 1528,
+      "outputTokens": 12467,
+      "reasoningTokens": 10201,
+      "cachedTokens": 0
+    },
+    "label": "Cached Savant · falsification prompt"
+  },
+  "verification": {
+    "status": "not-run",
+    "patchApplied": true,
+    "testsRun": false,
+    "command": null,
+    "exitCode": null,
+    "failingBefore": null,
+    "passingAfter": null,
+    "stdout": "Patch applied in a disposable checkout.",
+    "stderr": "Test execution restricted to reviewed benchmark snapshots and the fixed Vitest command.",
+    "durationMs": 191,
+    "isolatedPath": "repocausal-kUxoMI",
+    "checkedAt": "2026-12-14T03:22:10.660Z"
+  },
+  "retrievalComparison": null,
+  "summary": "A warm read-through cache is not invalidated on update: getUser caches the old UserRecord, updateUser writes the new record only to userStore, and the next getUser returns the cached old email. A process restart clears the in-memory cache, explaining why the symptom is intermittent and disappears after restart.",
+  "unknowns": [
+    "No runtime cache hit/miss instrumentation was supplied, so the exact production interleaving is inferred from the deterministic test and the restart-clears report rather than observed directly."
+  ]
+}

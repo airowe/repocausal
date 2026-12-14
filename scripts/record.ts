@@ -6,7 +6,7 @@ try {
   const size = {width:1600,height:1000};
   const context = await browser.newContext({viewport:size,recordVideo:{dir:".repocausal/video",size}});
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:3100/",{waitUntil:"networkidle"});
+  await page.goto("http://localhost:3000/",{waitUntil:"networkidle"});
   await page.getByRole("button",{name:"Judge mode"}).click();
   const replay = page.getByRole("region",{name:"Guided replay"});
   await replay.getByText("JUDGE 8/8").waitFor({timeout:85000});

@@ -68,9 +68,9 @@ Two retrieval attempts around the scale case failed schema validation, one for e
 
 ## API accounting
 
-- `data/api-call-ledger.jsonl` has 30 entries, including timeouts, invalid outputs, repeats, smoke and scale work.
-- `.repocausal/requests` reserved 33 request slots for earlier concurrent, aborted or in-flight work.
+- `data/api-call-ledger.jsonl` has 33 entries, including timeouts, invalid outputs, repeats, smoke, scale and prompt-variant work.
+- `.repocausal/requests` reserved 36 request slots for earlier concurrent, aborted or in-flight work.
 - The sprint ceiling was 38 attempts.
-- Conservatively, at most five slots remain by the reserved count, or eight by the completed ledger.
+- Conservatively, at most two slots remain by the reserved count, or five by the completed ledger.
 - No further live requests were made during documentation and QA.
 - The promotion banner gave a free Savant cutoff of `2026-12-14T08:00:00Z`. Paid usage also qualifies. No paid usage was intentionally incurred.

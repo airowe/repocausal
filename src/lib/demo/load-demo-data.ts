@@ -20,6 +20,11 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
     const incident = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(replayDir, name), "utf8")).incident);
     if (incident.provenance.analysisMode !== "full-context") alternatives.push(incident);
   }
+  const variantDir = path.join(root, "data", "variants");
+  for (const name of await fs.readdir(variantDir).catch(() => [] as string[])) {
+    if (!name.endsWith(".json")) continue;
+    alternatives.push(IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(variantDir, name), "utf8"))));
+  }
   const investigations: DemoInvestigation[] = [];
 
   for (const filename of filenames.filter((name) => name.endsWith(".json")).sort()) {

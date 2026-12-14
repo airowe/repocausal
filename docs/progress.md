@@ -22,7 +22,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Rebuilt the complete 15-cell benchmark report from cached Savant responses. No new benchmark calls were needed for the final report.
 - Final five-case aggregates: full context 100% root-cause location, 100% evidence recall, 100% verified fixes. Two-file retrieval 60%, 53%, 100%. Decisive-file counterfactual 0%, 65%, 20%.
 - Preserved the 750,300-token seeded Zod replay as the real-world scale case. Savant located `core/regexes.ts:14-16`; its patch restored the pinned upstream tree and passed the eight/nine/default boundary checks.
-- Request accounting is conservative. The sanitized ledger has 30 entries. The atomic local guard reserved 33 of the 38-attempt ceiling for earlier concurrent, aborted or in-flight work. No further live requests are planned.
+- Request accounting is conservative. The sanitized ledger has 33 entries. The atomic local guard reserved 36 of the 38-attempt ceiling for earlier concurrent, aborted or in-flight work. No further live requests are planned.
 - Reconciled documentation with the measured artifacts, including the honest RC-01 retrieval nuance and the limits of one run per cell.
 - Remaining blockers are external: public repository, recorded demo, X post, entry form, eligibility confirmation and owner authorization. No technical blocker remains.
 - Next highest-value action is final QA and a clean commit, followed by recording the approved demo.
@@ -47,6 +47,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added shareable replay state for case, tab and evidence through the URL.
 - Extended Markdown incident exports with the autonomous review and test impact sections.
 - Added a `repocausal review <incident.json>` CLI command with text and JSON output.
+- Replayed the RC-02 trace and falsification prompt variants. Both returned valid analyses that located the same root cause. The independent critic request timed out after 240 seconds and is recorded as an error, not a result.
 - Added a side-by-side context arena with direct navigation into each recorded replay.
 - Added a context atlas for token composition, largest files and documentation/ADR surfaces.
 - Linked hypotheses to their supporting evidence and added live request timing with cancellation.

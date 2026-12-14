@@ -137,6 +137,22 @@ export function BenchmarkComparison({ report, className, incidents, onOpenMode }
   );
 }
 
+function variantRank(item: IncidentAnalysis): number {
+  if (item.provenance.analysisMode === "retrieval") return 1;
+  if (item.provenance.analysisMode === "counterfactual") return 2;
+  if (item.provenance.promptVersion.includes("trace")) return 3;
+  if (item.provenance.promptVersion.includes("falsify")) return 4;
+  if (item.provenance.promptVersion.includes("critic")) return 5;
+  return 0;
+}
+
+function labelIncident(item: IncidentAnalysis): string {
+  if (item.provenance.promptVersion.includes("trace")) return "Trace prompt";
+  if (item.provenance.promptVersion.includes("falsify")) return "Falsify prompt";
+  if (item.provenance.promptVersion.includes("critic")) return "Patch critic";
+  return labelMode(item.provenance.analysisMode);
+}
+
 function labelMode(mode: string): string {
   if (mode === "full-context") return "Full context";
   if (mode === "retrieval") return "Retrieval baseline";
@@ -154,8 +170,7 @@ function pct(value: number): string {
 }
 
 function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
-  const order = { "full-context": 0, retrieval: 1, counterfactual: 2 } as const;
-  const ordered = [...incidents].sort((left, right) => order[left.provenance.analysisMode] - order[right.provenance.analysisMode]);
+  const ordered = [...incidents].sort((left, right) => variantRank(left) - variantRank(right));
   const reference = ordered.find((item) => item.provenance.analysisMode === "full-context") ?? ordered[0];
   return (
     <section className="panel overflow-hidden rounded-lg">
@@ -173,7 +188,7 @@ function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]
           return (
             <article key={item.id} className="min-w-0 bg-panel p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium text-ink">{labelMode(item.provenance.analysisMode)}</span>
+                <span className="text-[10px] font-medium text-ink">{labelIncident(item)}</span>
                 <Badge variant={item.provenance.analysisMode === "full-context" ? "amber" : item.provenance.analysisMode === "retrieval" ? "cyan" : "red"}>{missed ? "missed" : "localized"}</Badge>
               </div>
               <div className="mono mt-2 truncate text-[9px] text-cyan" title={`${item.rootCause.filePath}:${item.rootCause.startLine}`}>{item.rootCause.filePath}:{item.rootCause.startLine}</div>

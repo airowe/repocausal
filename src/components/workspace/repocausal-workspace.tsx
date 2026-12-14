@@ -204,7 +204,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
             <button key={item.id} aria-pressed={item.id === analysis.id}
               className="rounded border border-line px-2 py-1 text-muted hover:text-ink aria-pressed:border-cyan/40 aria-pressed:text-cyan"
               onClick={() => openVariant(item)}>
-              {{ "full-context": "Full context", retrieval: "Top two", counterfactual: "Root file removed" }[item.provenance.analysisMode]} · {item.contextReceipt.filesIncluded.length} files
+              {variantLabel(item)} · {item.contextReceipt.filesIncluded.length} files
             </button>
           ))}
         </nav>
@@ -317,6 +317,15 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
       )}
     </div>
   );
+}
+
+function variantLabel(item: IncidentAnalysis): string {
+  if (item.provenance.promptVersion.includes("trace")) return "Trace prompt";
+  if (item.provenance.promptVersion.includes("falsify")) return "Falsify prompt";
+  if (item.provenance.promptVersion.includes("critic")) return "Patch critic";
+  if (item.provenance.analysisMode === "retrieval") return "Top two";
+  if (item.provenance.analysisMode === "counterfactual") return "Root file removed";
+  return "Full context";
 }
 
 function SourcePanel({
