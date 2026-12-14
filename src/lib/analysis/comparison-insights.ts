@@ -10,6 +10,7 @@ export const ANALYSIS_MODE_ORDER: AnalysisMode[] = ["full-context", "retrieval",
 
 export interface ContextModeSummary {
   id: string;
+  label: string;
   mode: AnalysisMode;
   files: string[];
   fileCount: number;
@@ -21,10 +22,10 @@ export interface ContextModeSummary {
 
 export interface ContextFilePresence {
   path: string;
-  present: Record<AnalysisMode, boolean>;
+  present: Record<string, boolean>;
   decisive: boolean;
   fullOnly: boolean;
-  missingFrom: AnalysisMode[];
+  missingFrom: string[];
 }
 
 export interface ContextDelta {
@@ -44,6 +45,7 @@ export function buildContextDelta(incidents: IncidentAnalysis[]): ContextDelta |
     const files = item.contextReceipt.filesIncluded.map((file) => file.path);
     return {
       id: item.id,
+      label: variantLabel(item),
       mode: item.provenance.analysisMode,
       files,
       fileCount: files.length,
@@ -55,13 +57,13 @@ export function buildContextDelta(incidents: IncidentAnalysis[]): ContextDelta |
   });
   const allPaths = unique(modes.flatMap((mode) => mode.files));
   const differingFiles = allPaths.map((path) => {
-    const present = Object.fromEntries(ANALYSIS_MODE_ORDER.map((mode) => [mode, modes.some((item) => item.mode === mode && item.files.includes(path))])) as Record<AnalysisMode, boolean>;
-    const missingFrom = ANALYSIS_MODE_ORDER.filter((mode) => modes.some((item) => item.mode === mode) && !present[mode]);
+    const present = Object.fromEntries(modes.map((item) => [item.id, item.files.includes(path)]));
+    const missingFrom = modes.filter((item) => !present[item.id]).map((item) => item.label);
     return {
       path,
       present,
       decisive: path === decisivePath,
-      fullOnly: present["full-context"] && missingFrom.length > 0,
+      fullOnly: present[reference.id] && missingFrom.length > 0,
       missingFrom
     } satisfies ContextFilePresence;
   }).filter((file) => file.decisive || file.missingFrom.length > 0)
@@ -79,6 +81,7 @@ export type RepairVerdict = "winner" | "verified-alternative" | "applicable-revi
 
 export interface RepairCandidate {
   id: string;
+  label: string;
   mode: AnalysisMode;
   score: number;
   verdict: RepairVerdict;
@@ -116,6 +119,7 @@ export function buildRepairTournament(incidents: IncidentAnalysis[]): RepairTour
       (evidenceFiles.includes(reference.rootCause.filePath) ? 3 : 0);
     return {
       id: item.id,
+      label: variantLabel(item),
       mode: item.provenance.analysisMode,
       score,
       verdict: "rejected" as RepairVerdict,
@@ -198,10 +202,26 @@ export function buildCausalPaths(nodes: CausalNode[], edges: CausalEdge[], limit
     .slice(0, limit);
 }
 
+export function variantLabel(item: Pick<IncidentAnalysis, "provenance">): string {
+  if (item.provenance.promptVersion.includes("trace")) return "Trace prompt";
+  if (item.provenance.promptVersion.includes("falsify")) return "Falsify prompt";
+  if (item.provenance.promptVersion.includes("critic")) return "Patch critic";
+  if (item.provenance.analysisMode === "retrieval") return "Top two";
+  if (item.provenance.analysisMode === "counterfactual") return "Root file removed";
+  return "Full context";
+}
+
+export function variantRank(item: Pick<IncidentAnalysis, "provenance">): number {
+  if (item.provenance.analysisMode === "retrieval") return 1;
+  if (item.provenance.analysisMode === "counterfactual") return 2;
+  if (item.provenance.promptVersion.includes("trace")) return 3;
+  if (item.provenance.promptVersion.includes("falsify")) return 4;
+  if (item.provenance.promptVersion.includes("critic")) return 5;
+  return 0;
+}
+
 function orderIncidents(incidents: IncidentAnalysis[]): IncidentAnalysis[] {
-  return incidents.slice().sort((left, right) =>
-    ANALYSIS_MODE_ORDER.indexOf(left.provenance.analysisMode) - ANALYSIS_MODE_ORDER.indexOf(right.provenance.analysisMode)
-  );
+  return incidents.slice().sort((left, right) => variantRank(left) - variantRank(right));
 }
 
 function unique(values: string[]): string[] {

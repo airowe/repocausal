@@ -269,10 +269,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
               <BenchmarkComparison
                 report={dataset.benchmarkReport}
                 incidents={[base.analysis, ...base.alternatives ?? []]}
-                onOpenMode={(mode) => {
-                  const item = [base.analysis, ...base.alternatives ?? []].find((candidate) => candidate.provenance.analysisMode === mode);
-                  if (item) openVariant(item);
-                }}
+                onOpenIncident={openVariant}
               />
             </TabsContent>
 

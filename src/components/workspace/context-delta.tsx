@@ -1,11 +1,12 @@
 import { AlertTriangle, Check, Files, GitCompareArrows, Layers3, X } from "lucide-react";
-import type { AnalysisMode, IncidentAnalysis } from "@/lib/contracts";
+import type { IncidentAnalysis } from "@/lib/contracts";
 import { buildContextDelta } from "@/lib/analysis/comparison-insights";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatNumber } from "@/lib/utils";
 
-export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]; onOpenMode?: (mode: AnalysisMode) => void }) {
+export function ContextDelta({ incidents, onOpenIncident }: { incidents: IncidentAnalysis[]; onOpenIncident?: (incident: IncidentAnalysis) => void }) {
   const delta = buildContextDelta(incidents);
+  const incidentById = new Map(incidents.map((incident) => [incident.id, incident]));
   if (!delta) return null;
   return (
     <section className="panel overflow-hidden rounded-lg" aria-label="Context delta">
@@ -20,11 +21,11 @@ export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAna
         </div>
         <Badge variant={delta.fullOnlyCount > 0 ? "amber" : "green"}>{delta.fullOnlyCount} visible only with full context</Badge>
       </div>
-      <div className="grid gap-px bg-line md:grid-cols-3">
+      <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-3">
         {delta.modes.map((mode) => (
           <article key={mode.id} className="bg-panel p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-medium text-ink">{modeLabel(mode.mode)}</span>
+              <span className="text-[10px] font-medium text-ink">{mode.label}</span>
               <Badge variant={mode.decisivePresent ? "green" : "red"}>{mode.decisivePresent ? "decisive file present" : "decisive file missing"}</Badge>
             </div>
             <div className="mono mt-2 space-y-1 text-[9px] text-faint">
@@ -33,7 +34,7 @@ export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAna
               <div className="flex items-center justify-between"><span>repair</span><span className={mode.verifiedRepair ? "text-green" : "text-red"}>{mode.verifiedRepair ? "verified" : "not verified"}</span></div>
             </div>
             <div className="mono mt-2 truncate rounded border border-line bg-[#0a0d12] px-2 py-1 text-[8px] text-cyan" title={mode.diagnosedPath}>diagnosed · {mode.diagnosedPath}</div>
-            {onOpenMode && <button onClick={() => onOpenMode(mode.mode)} className="mt-2 text-[8px] text-muted hover:text-ink">Open replay →</button>}
+            {onOpenIncident && <button onClick={() => { const incident = incidentById.get(mode.id); if (incident) onOpenIncident(incident); }} className="mt-2 text-[8px] text-muted hover:text-ink">Open replay →</button>}
           </article>
         ))}
       </div>
@@ -47,7 +48,7 @@ export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAna
             <thead className="sticky top-0 bg-panel text-faint">
               <tr>
                 <th className="px-3 py-1.5 font-medium">Path</th>
-                {delta.modes.map((mode) => <th key={mode.mode} className="w-24 px-2 py-1.5 text-center font-medium">{modeLabel(mode.mode)}</th>)}
+                {delta.modes.map((mode) => <th key={mode.id} className="w-20 px-2 py-1.5 text-center font-medium" title={mode.label}>{mode.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -57,8 +58,8 @@ export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAna
                     <span className="flex items-center gap-1.5">{file.decisive && <AlertTriangle className="size-2.5 shrink-0 text-amber" />}<span className="truncate">{file.path}</span></span>
                   </td>
                   {delta.modes.map((mode) => (
-                    <td key={mode.mode} className="px-2 py-1.5 text-center">
-                      {file.present[mode.mode] ? <Check className="mx-auto size-3 text-green" /> : <X className="mx-auto size-3 text-faint" />}
+                    <td key={mode.id} className="px-2 py-1.5 text-center">
+                      {file.present[mode.id] ? <Check className="mx-auto size-3 text-green" /> : <X className="mx-auto size-3 text-faint" />}
                     </td>
                   ))}
                 </tr>
@@ -71,8 +72,3 @@ export function ContextDelta({ incidents, onOpenMode }: { incidents: IncidentAna
   );
 }
 
-function modeLabel(mode: AnalysisMode): string {
-  if (mode === "full-context") return "Full context";
-  if (mode === "retrieval") return "Top two";
-  return "Root file removed";
-}

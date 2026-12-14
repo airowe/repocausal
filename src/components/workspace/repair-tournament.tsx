@@ -1,11 +1,12 @@
 import { ArrowUpRight, Crown, FlaskConical, GitCommitHorizontal, ShieldAlert } from "lucide-react";
-import type { AnalysisMode, IncidentAnalysis } from "@/lib/contracts";
+import type { IncidentAnalysis } from "@/lib/contracts";
 import { buildRepairTournament, type RepairVerdict } from "@/lib/analysis/comparison-insights";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-export function RepairTournament({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]; onOpenMode?: (mode: AnalysisMode) => void }) {
+export function RepairTournament({ incidents, onOpenIncident }: { incidents: IncidentAnalysis[]; onOpenIncident?: (incident: IncidentAnalysis) => void }) {
   const tournament = buildRepairTournament(incidents);
+  const incidentById = new Map(incidents.map((incident) => [incident.id, incident]));
   if (!tournament) return null;
   return (
     <section className="panel overflow-hidden rounded-lg" aria-label="Repair tournament">
@@ -30,7 +31,7 @@ export function RepairTournament({ incidents, onOpenMode }: { incidents: Inciden
         {tournament.candidates.map((candidate, index) => (
           <article key={candidate.id} className="bg-panel p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="mono flex items-center gap-1 text-[9px] text-faint">#{index + 1} {modeLabel(candidate.mode)}</span>
+              <span className="mono flex items-center gap-1 text-[9px] text-faint">#{index + 1} {candidate.label}</span>
               <Badge variant={verdictVariant(candidate.verdict)}>{candidate.verdict === "winner" ? <><Crown className="size-2.5" /> winner</> : candidate.verdict.replace("-", " ")}</Badge>
             </div>
             <div className={cn("mono mt-2 truncate rounded border px-2 py-1 text-[8px]", candidate.rootCauseMatchesReference ? "border-green/20 bg-green/[0.04] text-green" : "border-red/20 bg-red/[0.04] text-red")} title={candidate.rootCausePath}>
@@ -52,7 +53,7 @@ export function RepairTournament({ incidents, onOpenMode }: { incidents: Inciden
             </div>
             <div className="mt-2 flex items-center justify-between">
               <span className="mono text-[8px] text-faint">rank score {candidate.score}</span>
-              {onOpenMode && <button onClick={() => onOpenMode(candidate.mode)} className="flex items-center gap-1 text-[8px] text-muted hover:text-ink">Open repair <ArrowUpRight className="size-2.5" /></button>}
+              {onOpenIncident && <button onClick={() => { const incident = incidentById.get(candidate.id); if (incident) onOpenIncident(incident); }} className="flex items-center gap-1 text-[8px] text-muted hover:text-ink">Open repair <ArrowUpRight className="size-2.5" /></button>}
             </div>
           </article>
         ))}
@@ -72,8 +73,3 @@ function verdictVariant(verdict: RepairVerdict) {
   return "red" as const;
 }
 
-function modeLabel(mode: AnalysisMode): string {
-  if (mode === "full-context") return "full";
-  if (mode === "retrieval") return "retrieval";
-  return "counterfactual";
-}

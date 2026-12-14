@@ -16,12 +16,11 @@ describe("comparison insights", () => {
     expect(delta).not.toBeNull();
     expect(delta?.decisivePath).toBe("src/services/user-service.ts");
     expect(delta?.decisiveMisses).toEqual(["retrieval", "counterfactual"]);
-    expect(delta?.differingFiles.find((file) => file.decisive)).toMatchObject({
-      path: "src/services/user-service.ts",
-      decisive: true,
-      fullOnly: true,
-      present: { "full-context": true, retrieval: false, counterfactual: false }
-    });
+    const decisive = delta?.differingFiles.find((file) => file.decisive);
+    expect(decisive).toMatchObject({ path: "src/services/user-service.ts", decisive: true, fullOnly: true });
+    expect(decisive?.missingFrom).toEqual(expect.arrayContaining(["Top two", "Root file removed"]));
+    expect(delta?.modes.find((mode) => mode.label === "Full context")?.decisivePresent).toBe(true);
+    expect(delta?.modes.find((mode) => mode.label === "Top two")?.decisivePresent).toBe(false);
   });
 
   it("surfaces two passing RC-02 repairs with different patch surfaces", async () => {

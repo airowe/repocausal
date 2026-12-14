@@ -2,10 +2,11 @@ import { AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, FlaskConical, Inf
 import type { BenchmarkReport, IncidentAnalysis } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { variantLabel, variantRank } from "@/lib/analysis/comparison-insights";
 import { ContextDelta } from "./context-delta";
 import { RepairTournament } from "./repair-tournament";
 
-export function BenchmarkComparison({ report, className, incidents, onOpenMode }: { incidents?: IncidentAnalysis[]; report: BenchmarkReport | null; className?: string; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
+export function BenchmarkComparison({ report, className, incidents, onOpenIncident }: { incidents?: IncidentAnalysis[]; report: BenchmarkReport | null; className?: string; onOpenIncident?: (incident: IncidentAnalysis) => void }) {
   if (!report || report.aggregates.length === 0) {
     return (
       <div className={cn("flex h-full items-center justify-center p-6", className)}>
@@ -59,9 +60,9 @@ export function BenchmarkComparison({ report, className, incidents, onOpenMode }
           </div>
           <p className="text-[11px] text-muted">The last response used line zero. We excluded it from scoring. The five smaller cases below are a separate experiment.</p>
         </section>}
-        {incidents && incidents.length > 1 && <ContextArena incidents={incidents} onOpenMode={onOpenMode} />}
-        {incidents && incidents.length > 1 && <ContextDelta incidents={incidents} onOpenMode={onOpenMode} />}
-        {incidents && incidents.length > 1 && <RepairTournament incidents={incidents} onOpenMode={onOpenMode} />}
+        {incidents && incidents.length > 1 && <ContextArena incidents={incidents} onOpenIncident={onOpenIncident} />}
+        {incidents && incidents.length > 1 && <ContextDelta incidents={incidents} onOpenIncident={onOpenIncident} />}
+        {incidents && incidents.length > 1 && <RepairTournament incidents={incidents} onOpenIncident={onOpenIncident} />}
         <div className="grid gap-3 md:grid-cols-3">
           {report.aggregates.map((aggregate) => (
             <div key={aggregate.mode} className="panel rounded-lg p-3">
@@ -137,22 +138,6 @@ export function BenchmarkComparison({ report, className, incidents, onOpenMode }
   );
 }
 
-function variantRank(item: IncidentAnalysis): number {
-  if (item.provenance.analysisMode === "retrieval") return 1;
-  if (item.provenance.analysisMode === "counterfactual") return 2;
-  if (item.provenance.promptVersion.includes("trace")) return 3;
-  if (item.provenance.promptVersion.includes("falsify")) return 4;
-  if (item.provenance.promptVersion.includes("critic")) return 5;
-  return 0;
-}
-
-function labelIncident(item: IncidentAnalysis): string {
-  if (item.provenance.promptVersion.includes("trace")) return "Trace prompt";
-  if (item.provenance.promptVersion.includes("falsify")) return "Falsify prompt";
-  if (item.provenance.promptVersion.includes("critic")) return "Patch critic";
-  return labelMode(item.provenance.analysisMode);
-}
-
 function labelMode(mode: string): string {
   if (mode === "full-context") return "Full context";
   if (mode === "retrieval") return "Retrieval baseline";
@@ -169,11 +154,11 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
 
-function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
+function ContextArena({ incidents, onOpenIncident }: { incidents: IncidentAnalysis[]; onOpenIncident?: (incident: IncidentAnalysis) => void }) {
   const ordered = [...incidents].sort((left, right) => variantRank(left) - variantRank(right));
   const reference = ordered.find((item) => item.provenance.analysisMode === "full-context") ?? ordered[0];
   return (
-    <section className="panel overflow-hidden rounded-lg">
+    <section className="panel overflow-hidden rounded-lg" aria-label="Context arena">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div>
           <h3 className="text-[11px] font-medium text-ink">{reference.caseId ?? reference.repositoryName} · Context arena</h3>
@@ -188,7 +173,7 @@ function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]
           return (
             <article key={item.id} className="min-w-0 bg-panel p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium text-ink">{labelIncident(item)}</span>
+                <span className="text-[10px] font-medium text-ink">{variantLabel(item)}</span>
                 <Badge variant={item.provenance.analysisMode === "full-context" ? "amber" : item.provenance.analysisMode === "retrieval" ? "cyan" : "red"}>{missed ? "missed" : "localized"}</Badge>
               </div>
               <div className="mono mt-2 truncate text-[9px] text-cyan" title={`${item.rootCause.filePath}:${item.rootCause.startLine}`}>{item.rootCause.filePath}:{item.rootCause.startLine}</div>
@@ -205,7 +190,7 @@ function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]
               </div>
               <div className="mt-2 flex items-center justify-between">
                 <span className="mono text-[8px] text-faint">{Math.round(item.rootCause.confidence * 100)}% confidence</span>
-                {onOpenMode && <button onClick={() => onOpenMode(item.provenance.analysisMode)} className="flex items-center gap-1 text-[9px] text-muted hover:text-ink">Open <ArrowUpRight className="size-2.5" /></button>}
+                {onOpenIncident && <button onClick={() => onOpenIncident(item)} className="flex items-center gap-1 text-[9px] text-muted hover:text-ink">Open <ArrowUpRight className="size-2.5" /></button>}
               </div>
               {missed && <div className="mt-2 flex items-start gap-1 text-[8px] leading-3 text-amber"><AlertTriangle className="mt-0.5 size-2.5 shrink-0" /> Different root cause from the full-context replay.</div>}
             </article>

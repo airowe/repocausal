@@ -78,8 +78,10 @@ test("input switch changes the replay and restores the full-context repair", asy
   await nav.getByRole("button",{name:/Full context/}).click();
   await expect(page.locator("h1")).toHaveText(original);
   await page.getByRole("tab", { name: /Compare/ }).click();
-  await expect(page.getByText("Context arena")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Open/ }).first()).toBeVisible();
+  const arena = page.getByRole("region", { name: "Context arena" });
+  await expect(arena).toBeVisible();
+  await arena.locator("article").filter({ hasText: "Trace prompt" }).getByRole("button", { name: /Open/ }).click();
+  await expect(nav.getByRole("button", { name: /Trace prompt/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("shareable replay state opens the autonomous review and stays in the URL", async ({ page }) => {
@@ -115,7 +117,7 @@ test("hypothesis tournament ranks explanations and opens their support", async (
   await page.goto("/?case=RC-02&tab=evidence");
   await expect(page.getByText("Hypothesis tournament").first()).toBeVisible();
   await expect(page.getByText(/Supported explanations rank first/).first()).toBeVisible();
-  await page.getByRole("button", { name: /E1/ }).first().click();
+  await page.getByRole("tabpanel").getByRole("button", { name: /E1/ }).first().click();
   await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
 });
 

@@ -64,4 +64,5 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Extended Judge Mode narration to point at the context delta and repair tournament.
 - Bounded causal-path exploration at 5,000 states so an untrusted model graph cannot trigger unbounded traversal.
 - Extended Markdown incident exports with the context comparison and repair tournament.
-- Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 10 Playwright checks passed, and the production build completed.
+- Made replay selection identity-based across the context arena, context delta and repair tournament so trace and falsification variants open the exact recorded response rather than the first run sharing their analysis mode.
+- Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 10 Playwright checks passed, the production build completed, and all 15 published benchmark cells replayed offline.
