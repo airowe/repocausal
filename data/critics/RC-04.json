@@ -1,0 +1,24 @@
+{
+  "verdict": "accept",
+  "summary": "Swapping the precedence checks is the smallest change that resolves the combined-flag crash: newCheckout now wins over legacyPricing, so a modern cart with `items` is routed to priceModernCart instead of priceLegacyCart. All other flag combinations keep their prior behavior (legacyPricing alone still selects legacy; newCheckout alone still selects modern; neither still defaults to legacy), and the supplied regression test expecting no throw and 1800 passes by construction.",
+  "risks": [],
+  "missingTests": [],
+  "recommendedChanges": [],
+  "confidence": 0.95,
+  "id": "critic-2026-12-14T03-38-00-129Z",
+  "caseId": "RC-04",
+  "candidateHash": "da30bce2214a6be0658fe10baecf510d2a6bf0a587aa0387d611cd80090acf5f",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.critic.v2",
+  "schemaVersion": "repocausal.analysis.v1",
+  "generatedAt": "2026-12-14T03:38:18.744Z",
+  "latencyMs": 18607,
+  "usage": {
+    "inputTokens": 1123,
+    "outputTokens": 477,
+    "reasoningTokens": 343,
+    "cachedTokens": 0
+  },
+  "responseHash": "b4f2991d2fa874de336518e838b62ac1c7920e76353a83b7fc35f4073205f864",
+  "provenance": "live"
+}

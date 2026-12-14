@@ -1,9 +1,9 @@
-import { CheckCircle2, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
-import type { IncidentAnalysis } from "@/lib/contracts";
+import { Bot, CheckCircle2, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
+import type { IncidentAnalysis, PatchCritique } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { DiffViewer } from "@/components/inspector/diff-viewer";
 
-export function PatchPanel({ analysis }: { analysis: IncidentAnalysis }) {
+export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; critic?: PatchCritique | null }) {
   return (
     <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_280px] xl:grid-rows-1">
       <DiffViewer diff={analysis.patch.diff || "(no patch proposed)"} className="m-3 min-h-0" />
@@ -43,6 +43,29 @@ export function PatchPanel({ analysis }: { analysis: IncidentAnalysis }) {
             ))}
           </div>
         </div>
+
+        {critic && (
+          <div className="mt-4 border-t border-line pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><Bot className="size-3 text-cyan" /> Independent Savant critic</h4>
+              <Badge variant={critic.verdict === "accept" ? "green" : critic.verdict === "reject" ? "red" : "amber"}>{critic.verdict}</Badge>
+            </div>
+            <p className="mt-2 text-[10px] leading-4 text-muted">{critic.summary}</p>
+            <div className="mono mt-2 flex items-center justify-between text-[8px] text-faint">
+              <span>{critic.model} · {critic.provenance}</span>
+              <span>{Math.round(critic.confidence * 100)}% confidence · {(critic.latencyMs / 1000).toFixed(1)}s</span>
+            </div>
+            {critic.risks.length > 0 && <div className="mt-2 space-y-1.5">{critic.risks.map((risk, index) => (
+              <div key={`${risk.title}-${index}`} className="rounded border border-line bg-[#0a0d12] p-2">
+                <div className="flex items-center gap-1.5"><Badge variant={risk.severity === "critical" || risk.severity === "high" ? "red" : "amber"}>{risk.severity}</Badge><span className="text-[9px] text-muted">{risk.title}</span></div>
+                <p className="mt-1 text-[9px] leading-3.5 text-faint">{risk.detail}</p>
+                {risk.filePath && <div className="mono mt-1 truncate text-[8px] text-cyan">{risk.filePath}{risk.startLine ? `:${risk.startLine}` : ""}</div>}
+              </div>
+            ))}</div>}
+            {critic.missingTests.length > 0 && <div className="mt-2"><div className="text-[8px] uppercase text-faint">Missing tests</div>{critic.missingTests.map((item) => <div key={item} className="mt-1 text-[9px] leading-3.5 text-muted">• {item}</div>)}</div>}
+            {critic.recommendedChanges.length > 0 && <div className="mt-2"><div className="text-[8px] uppercase text-faint">Recommended changes</div>{critic.recommendedChanges.map((item) => <div key={item} className="mt-1 text-[9px] leading-3.5 text-muted">• {item}</div>)}</div>}
+          </div>
+        )}
 
         {analysis.unknowns.length > 0 && (
           <div className="mt-4 border-t border-line pt-3">

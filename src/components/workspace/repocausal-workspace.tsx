@@ -254,7 +254,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
             </TabsContent>
 
             <TabsContent value="patch" className="min-h-0 flex-1">
-              <PatchPanel analysis={analysis} />
+              <PatchPanel analysis={analysis} critic={variant ? null : current.critic ?? null} />
             </TabsContent>
 
             <TabsContent value="verification" className="min-h-0 flex-1">

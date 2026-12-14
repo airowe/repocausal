@@ -35,6 +35,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Context delta and repair tournament showing what each policy saw and which patch it produced.
 - Context atlas showing token composition, largest files, and documentation/ADR surfaces, plus a local context-pressure simulator.
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
+- Independent Savant patch critiques for cached repairs, displayed separately from the deterministic local review.
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review, context delta, repair tournament and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.

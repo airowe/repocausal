@@ -1,0 +1,32 @@
+{
+  "verdict": "accept",
+  "summary": "The diff adds the missing cache invalidation to updateUser, which directly addresses the root cause: getUser is cache-first and updateUser previously wrote only to userStore. The one-line change is the smallest defensible repair and does not alter behavior elsewhere.",
+  "risks": [
+    {
+      "severity": "low",
+      "title": "Invalidation ordering",
+      "detail": "Deleting the cache entry after the successful store update is the correct order. A concurrent read between the two lines would cache the already-updated record, and the subsequent delete only removes a now-valid entry, so the worst case is a cache miss, not staleness.",
+      "filePath": "src/services/user-service.ts",
+      "startLine": 12
+    }
+  ],
+  "missingTests": [],
+  "recommendedChanges": [],
+  "confidence": 0.94,
+  "id": "critic-2026-12-14T03-37-46-496Z",
+  "caseId": "RC-02",
+  "candidateHash": "737773dd7b8c727678b269a2f3efe288e08723c404fa38678b2aaf6c236a0e33",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.critic.v2",
+  "schemaVersion": "repocausal.analysis.v1",
+  "generatedAt": "2026-12-14T03:37:53.119Z",
+  "latencyMs": 6616,
+  "usage": {
+    "inputTokens": 1079,
+    "outputTokens": 342,
+    "reasoningTokens": 171,
+    "cachedTokens": 0
+  },
+  "responseHash": "77daf4ea1b809ac0bdd5e8d13912a01ff2837c3f43a8eaecf7b5c7ab29060f2a",
+  "provenance": "live"
+}

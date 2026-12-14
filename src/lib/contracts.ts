@@ -386,3 +386,34 @@ export const AnalysisRequestSchema = z.object({
   caseId: z.string().optional()
 });
 export type AnalysisRequest = z.infer<typeof AnalysisRequestSchema>;
+
+export const ModelPatchCritiqueSchema = z.object({
+  verdict: z.enum(["accept", "revise", "reject"]),
+  summary: z.string().min(1),
+  risks: z.array(z.object({
+    severity: z.enum(["critical", "high", "medium", "low"]),
+    title: z.string().min(1),
+    detail: z.string().min(1),
+    filePath: z.string(),
+    startLine: z.number().int().nonnegative()
+  })),
+  missingTests: z.array(z.string()),
+  recommendedChanges: z.array(z.string()),
+  confidence: z.number().min(0).max(1)
+});
+export type ModelPatchCritique = z.infer<typeof ModelPatchCritiqueSchema>;
+
+export const PatchCritiqueSchema = ModelPatchCritiqueSchema.extend({
+  id: z.string(),
+  caseId: z.string(),
+  candidateHash: z.string(),
+  model: z.string(),
+  promptVersion: z.string(),
+  schemaVersion: z.string(),
+  generatedAt: z.string(),
+  latencyMs: z.number().int().nonnegative(),
+  usage: UsageSchema,
+  responseHash: z.string(),
+  provenance: z.enum(["live", "cached"])
+});
+export type PatchCritique = z.infer<typeof PatchCritiqueSchema>;

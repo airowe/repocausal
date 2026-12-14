@@ -3,7 +3,9 @@ import path from "node:path";
 import {
   BenchmarkCaseManifestSchema,
   BenchmarkReportSchema,
-  IncidentAnalysisSchema
+  IncidentAnalysisSchema,
+  PatchCritiqueSchema,
+  type PatchCritique
 } from "@/lib/contracts";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
@@ -24,6 +26,11 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
   for (const name of await fs.readdir(variantDir).catch(() => [] as string[])) {
     if (!name.endsWith(".json")) continue;
     alternatives.push(IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(variantDir, name), "utf8"))));
+  }
+  const criticDir = path.join(root, "data", "critics");
+  const critics: PatchCritique[] = [];
+  for (const name of await fs.readdir(criticDir).catch(() => [] as string[])) {
+    if (name.endsWith(".json")) critics.push(PatchCritiqueSchema.parse(JSON.parse(await fs.readFile(path.join(criticDir, name), "utf8"))));
   }
   const investigations: DemoInvestigation[] = [];
 
@@ -53,7 +60,8 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
       }).receipt.filesIncluded.map((file) => file.path);
     }
     investigations.push({ analysis, sources, manifest, retrievalPaths,
-      alternatives: alternatives.filter(other => other.caseId === analysis.caseId && other.repositoryHash === analysis.repositoryHash) });
+      alternatives: alternatives.filter(other => other.caseId === analysis.caseId && other.repositoryHash === analysis.repositoryHash),
+      critic: critics.find((critic) => critic.caseId === analysis.caseId) ?? null });
   }
 
   investigations.sort((a,b) => Number(b.analysis.caseId === "RC-02") - Number(a.analysis.caseId === "RC-02"));
@@ -66,7 +74,7 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
     const retrieval = limited ? JSON.parse(limited) : null;
     const other = retrieval ? IncidentAnalysisSchema.parse(retrieval.analysis) : null;
     if (other && other.repositoryHash !== analysis.repositoryHash) throw Error("Scale replay tree mismatch");
-    investigations.unshift({ ...snapshot, analysis, sources: {...snapshot.sources,...retrieval?.sources}, alternatives: other ? [other] : [] });
+    investigations.unshift({ ...snapshot, analysis, sources: {...snapshot.sources,...retrieval?.sources}, alternatives: other ? [other] : [], critic: critics.find((critic) => critic.caseId === analysis.caseId) ?? null });
   }
   let benchmarkReport: DemoDataset["benchmarkReport"] = null;
   try {

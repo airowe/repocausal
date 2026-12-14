@@ -22,7 +22,7 @@ Matched cases RC-01, RC-02, RC-03, RC-04, RC-05
 
 ## Attempt accounting
 
-The ledger contains 33 entries, including 22 validated outputs. Transport failures and invalid responses are distinct from localization misses. No dollar estimate was supplied by the endpoint.
+The ledger contains 35 entries, including 24 validated outputs. Transport failures and invalid responses are distinct from localization misses. No dollar estimate was supplied by the endpoint.
 
 ## Seeded Zod experiment
 

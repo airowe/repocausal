@@ -1,4 +1,4 @@
-import type { BenchmarkCaseManifest, BenchmarkReport, IncidentAnalysis } from "@/lib/contracts";
+import type { BenchmarkCaseManifest, BenchmarkReport, IncidentAnalysis, PatchCritique } from "@/lib/contracts";
 
 export interface DemoInvestigation {
   analysis: IncidentAnalysis;
@@ -6,6 +6,7 @@ export interface DemoInvestigation {
   manifest: BenchmarkCaseManifest | null;
   alternatives?: IncidentAnalysis[];
   retrievalPaths: string[];
+  critic?: PatchCritique | null;
 }
 
 export interface DemoDataset {

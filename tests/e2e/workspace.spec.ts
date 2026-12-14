@@ -132,3 +132,10 @@ test("incident export carries the context delta and repair tournament", async ({
   expect(text).toContain("### Repair tournament");
   expect(text).toContain("Multiple verified repairs use different patch surfaces");
 });
+
+test("independent Savant critic is visible with the verified repair", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=patch");
+  await expect(page.getByText("Independent Savant critic")).toBeVisible();
+  await expect(page.getByText("accept", { exact: true })).toBeVisible();
+  await expect(page.getByText(/confidence/i).last()).toBeVisible();
+});
