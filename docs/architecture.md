@@ -95,6 +95,12 @@ The user's working tree is never patched. Test commands come from benchmark meta
 
 Cached incident reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
 
+### Incident intake
+
+`src/lib/intake` normalizes monitoring, issue, telemetry and mobile-crash payloads into one signal contract. The webhook route requires a shared secret, caps the body at 1 MB, redacts strings before persistence, hashes the raw payload instead of storing it, and deduplicates by source, external ID, fingerprint, service and title. The inbox uses atomic private JSON files with a per-incident lock.
+
+Intake is a staging boundary. It never calls Savant or executes repository code automatically. The workspace can prefill a live analysis from a normalized inbox signal only after the operator supplies a repository path and authorization.
+
 ### Presentation
 
 The Next.js App Router interface has seven primary views:

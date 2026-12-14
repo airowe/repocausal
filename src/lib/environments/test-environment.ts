@@ -1,0 +1,178 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomBytes } from "node:crypto";
+import { sha256, stableStringify } from "@/lib/hash";
+import { looksLikeSecretPath } from "@/lib/ingestion/redact";
+import { isSafeRelativePath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
+
+const execute = promisify(execFile);
+
+export interface EnvironmentEvidence {
+  phase: "before" | "after";
+  command: string;
+  passed: boolean;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  recordedAt: string;
+}
+
+export interface TestEnvironmentRecord {
+  id: string;
+  createdAt: string;
+  sourceRepository: string;
+  checkoutPath: string;
+  repositoryHash: string;
+  patchHash: string | null;
+  testCommand: string;
+  status: "created" | "running" | "verified" | "failed";
+  evidence: EnvironmentEvidence[];
+}
+
+export class TestEnvironmentManager {
+  constructor(private readonly root = process.env.REPOCAUSAL_ENV_DIR ?? path.join(process.cwd(), ".repocausal", "environments")) {}
+
+  async redGreen(input: { repositoryPath: string; patch: string; testCommand: string; timeoutMs?: number }): Promise<TestEnvironmentRecord> {
+    const repository = await fs.realpath(input.repositoryPath);
+    const diffPaths = parseDiffPaths(input.patch);
+    if (!diffPaths.length || diffPaths.some((item) => !isSafeRelativePath(item))) throw new Error("Patch has missing or unsafe paths");
+    if (!input.testCommand.trim()) throw new Error("A trusted test command is required");
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
+    const environmentRoot = path.join(this.root, id);
+    const checkout = path.join(environmentRoot, "repo");
+    await fs.mkdir(environmentRoot, { recursive: true, mode: 0o700 });
+    await fs.cp(repository, checkout, {
+      recursive: true,
+      filter: async (source) => {
+        const base = path.basename(source);
+        if (["node_modules", ".next", "dist", "coverage", ".repocausal", "test-results", "playwright-report"].includes(base)) return false;
+        if (looksLikeSecretPath(path.relative(repository, source))) return false;
+        const stat = await fs.lstat(source);
+        return stat.isDirectory() || stat.isFile();
+      }
+    });
+    if (!(await exists(path.join(checkout, "node_modules"))) && await exists(path.join(process.cwd(), "node_modules"))) {
+      await fs.symlink(path.join(process.cwd(), "node_modules"), path.join(checkout, "node_modules"), "dir");
+    }
+    const repositoryHash = await hashTree(checkout);
+    const record: TestEnvironmentRecord = {
+      id,
+      createdAt: new Date().toISOString(),
+      sourceRepository: repository,
+      checkoutPath: checkout,
+      repositoryHash,
+      patchHash: sha256(input.patch),
+      testCommand: input.testCommand,
+      status: "created",
+      evidence: []
+    };
+    await this.write(record);
+    record.status = "running";
+    await this.write(record);
+
+    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? 120_000);
+    record.evidence.push({ phase: "before", ...before });
+    await this.write(record);
+
+    const patchFile = path.join(environmentRoot, "candidate.patch");
+    await fs.writeFile(patchFile, input.patch.endsWith("\n") ? input.patch : `${input.patch}\n`, { mode: 0o600 });
+    await execute("git", ["apply", "--no-index", "--recount", patchFile], {
+      cwd: checkout,
+      timeout: 30_000,
+      env: restrictedEnv(environmentRoot)
+    });
+
+    const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? 120_000);
+    record.evidence.push({ phase: "after", ...after });
+    record.status = !before.passed && after.passed ? "verified" : "failed";
+    await this.write(record);
+    return record;
+  }
+
+  async list(): Promise<TestEnvironmentRecord[]> {
+    const entries = await fs.readdir(this.root).catch(() => [] as string[]);
+    const records: TestEnvironmentRecord[] = [];
+    for (const entry of entries) {
+      const record = await this.get(entry).catch(() => null);
+      if (record) records.push(record);
+    }
+    return records.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
+  async get(id: string): Promise<TestEnvironmentRecord | null> {
+    if (!/^[0-9TZ\-]+-[a-f0-9]{6}$/.test(id)) return null;
+    try {
+      return JSON.parse(await fs.readFile(path.join(this.root, id, "metadata.json"), "utf8")) as TestEnvironmentRecord;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
+  async destroy(id: string): Promise<boolean> {
+    if (!/^[0-9TZ\-]+-[a-f0-9]{6}$/.test(id)) return false;
+    const target = path.join(this.root, id);
+    if (!(await exists(target))) return false;
+    await fs.rm(target, { recursive: true, force: true });
+    return true;
+  }
+
+  private async write(record: TestEnvironmentRecord): Promise<void> {
+    const dir = path.join(this.root, record.id);
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+    const target = path.join(dir, "metadata.json");
+    const temp = `${target}.${process.pid}.tmp`;
+    await fs.writeFile(temp, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(temp, target);
+  }
+}
+
+async function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number): Promise<Omit<EnvironmentEvidence, "phase">> {
+  const started = Date.now();
+  try {
+    const result = await execute("/bin/zsh", ["-c", command], {
+      cwd,
+      timeout: timeoutMs,
+      maxBuffer: 512_000,
+      env: restrictedEnv(environmentRoot)
+    });
+    return { command, passed: true, exitCode: 0, stdout: truncate(result.stdout), stderr: truncate(result.stderr), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
+  } catch (error) {
+    const failure = error as { code?: number; stdout?: string; stderr?: string };
+    return { command, passed: false, exitCode: typeof failure.code === "number" ? failure.code : 1, stdout: truncate(failure.stdout ?? ""), stderr: truncate(failure.stderr ?? ""), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
+  }
+}
+
+function restrictedEnv(home: string): NodeJS.ProcessEnv {
+  return {
+    PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin:${path.join(process.cwd(), "node_modules", ".bin")}`,
+    HOME: home,
+    TMPDIR: home,
+    CI: "1",
+    NODE_ENV: "test",
+    TZ: "America/New_York",
+    REPOCAUSAL_PROJECT_ROOT: process.cwd()
+  };
+}
+
+async function hashTree(root: string): Promise<string> {
+  const entries: Array<[string, string]> = [];
+  for (const entry of await fs.readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    entries.push([path.relative(root, file).split(path.sep).join("/"), sha256(await fs.readFile(file))]);
+  }
+  return sha256(stableStringify(entries.sort(([left], [right]) => left.localeCompare(right))));
+}
+
+async function exists(target: string): Promise<boolean> {
+  try { await fs.access(target); return true; } catch { return false; }
+}
+
+function truncate(value: string): string {
+  return value.length > 24_000 ? `${value.slice(0, 24_000)}\n[truncated]` : value;
+}

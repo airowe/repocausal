@@ -1,0 +1,170 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { sha256, stableStringify } from "@/lib/hash";
+import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
+
+export class IncidentInbox {
+  constructor(private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox")) {}
+
+  async ingest(signal: IncidentSignal, rawPayload: unknown): Promise<StoredIncident> {
+    const incidentsDir = path.join(this.root, "incidents");
+    await fs.mkdir(incidentsDir, { recursive: true, mode: 0o700 });
+    const rawPayloadHash = sha256(stableStringify(rawPayload));
+    const dedupeKey = sha256([
+      signal.source,
+      signal.externalId,
+      signal.fingerprint ?? "",
+      signal.service ?? "",
+      signal.title
+    ].join("\0"));
+    const id = dedupeKey.slice(0, 16);
+    const file = path.join(incidentsDir, `${id}.json`);
+    const release = await acquireLock(`${file}.lock`);
+    try {
+      const now = new Date().toISOString();
+      const existing = await readIncident(file);
+      const triage = buildTriage(signal);
+      const stored: StoredIncident = existing
+        ? {
+            ...existing,
+            title: signal.title,
+            description: signal.description || existing.description,
+            severity: higherSeverity(existing.severity, signal.severity),
+            service: signal.service ?? existing.service,
+            repositoryHint: signal.repositoryHint ?? existing.repositoryHint,
+            environment: signal.environment ?? existing.environment,
+            release: signal.release ?? existing.release,
+            platform: signal.platform !== "unknown" ? signal.platform : existing.platform,
+            fingerprint: signal.fingerprint ?? existing.fingerprint,
+            stackTrace: signal.stackTrace ?? existing.stackTrace,
+            tags: { ...existing.tags, ...signal.tags },
+            links: dedupeLinks([...existing.links, ...signal.links]),
+            occurredAt: signal.occurredAt ?? existing.occurredAt,
+            lastSeenAt: now,
+            occurrences: existing.occurrences + 1,
+            rawPayloadHash,
+            triage
+          }
+        : {
+            ...signal,
+            id,
+            dedupeKey,
+            rawPayloadHash,
+            receivedAt: now,
+            firstSeenAt: now,
+            lastSeenAt: now,
+            occurrences: 1,
+            status: "new",
+            triage
+          };
+      await writePrivateJson(file, StoredIncidentSchema.parse(stored));
+      return stored;
+    } finally {
+      await release();
+    }
+  }
+
+  async list(limit = 200): Promise<StoredIncident[]> {
+    const incidentsDir = path.join(this.root, "incidents");
+    const names = await fs.readdir(incidentsDir).catch(() => [] as string[]);
+    const incidents: StoredIncident[] = [];
+    for (const name of names.filter((item) => /^[a-f0-9]{16}\.json$/.test(item))) {
+      const incident = await readIncident(path.join(incidentsDir, name));
+      if (incident) incidents.push(incident);
+    }
+    return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
+  }
+
+  async get(id: string): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id)) return null;
+    return readIncident(path.join(this.root, "incidents", `${id}.json`));
+  }
+
+  async updateStatus(id: string, status: StoredIncident["status"]): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id)) return null;
+    const file = path.join(this.root, "incidents", `${id}.json`);
+    const release = await acquireLock(`${file}.lock`);
+    try {
+      const incident = await readIncident(file);
+      if (!incident) return null;
+      const next = { ...incident, status };
+      await writePrivateJson(file, StoredIncidentSchema.parse(next));
+      return next;
+    } finally {
+      await release();
+    }
+  }
+}
+
+export function buildTriage(signal: IncidentSignal): StoredIncident["triage"] {
+  const likelyMobile = ["crashlytics", "bugsnag"].includes(signal.source) || ["ios", "android", "react-native", "flutter"].includes(signal.platform);
+  const hasStackTrace = Boolean(signal.stackTrace?.trim());
+  const signalKinds = [
+    hasStackTrace ? "crash" : null,
+    likelyMobile ? "mobile" : null,
+    ["datadog", "pagerduty"].includes(signal.source) ? "alert" : null,
+    signal.source === "github" ? "issue" : null,
+    signal.source === "opentelemetry" ? "telemetry" : null
+  ].filter((item): item is string => Boolean(item));
+  const suggestedQuery = [
+    signal.title,
+    signal.description,
+    signal.stackTrace,
+    signal.repositoryHint ? `Repository hint: ${signal.repositoryHint}` : null,
+    signal.service ? `Service: ${signal.service}` : null,
+    signal.platform !== "unknown" ? `Platform: ${signal.platform}` : null
+  ].filter(Boolean).join("\n\n").slice(0, 12_000);
+  return {
+    likelyMobile,
+    hasStackTrace,
+    requiresHumanReview: ["critical", "high"].includes(signal.severity) || !signal.repositoryHint || !hasStackTrace,
+    signalKinds: signalKinds.length ? signalKinds : ["report"],
+    suggestedQuery,
+    dedupeConfidence: signal.fingerprint || signal.externalId !== "unknown" ? "high" : signal.service ? "medium" : "low"
+  };
+}
+
+async function readIncident(file: string): Promise<StoredIncident | null> {
+  try {
+    return StoredIncidentSchema.parse(JSON.parse(await fs.readFile(file, "utf8")));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function writePrivateJson(file: string, value: unknown): Promise<void> {
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  await fs.rename(temp, file);
+}
+
+async function acquireLock(lockFile: string): Promise<() => Promise<void>> {
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    try {
+      const handle = await fs.open(lockFile, "wx", 0o600);
+      return async () => {
+        await handle.close();
+        await fs.unlink(lockFile).catch(() => undefined);
+      };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  throw new Error("Incident inbox is busy");
+}
+
+function dedupeLinks(links: StoredIncident["links"]): StoredIncident["links"] {
+  const seen = new Set<string>();
+  return links.filter((link) => {
+    if (seen.has(link.url)) return false;
+    seen.add(link.url);
+    return true;
+  }).slice(0, 10);
+}
+
+function higherSeverity(left: StoredIncident["severity"], right: StoredIncident["severity"]): StoredIncident["severity"] {
+  const rank = { info: 0, low: 1, medium: 2, high: 3, critical: 4 } as const;
+  return rank[right] > rank[left] ? right : left;
+}

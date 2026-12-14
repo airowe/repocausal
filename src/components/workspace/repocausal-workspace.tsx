@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   BarChart3,
   Bot,
@@ -8,30 +9,49 @@ import {
   FileDiff,
   FlaskConical,
   GitFork,
+  Inbox,
   Layers3,
   ListTree
 } from "lucide-react";
 import type { CausalNode, IncidentAnalysis } from "@/lib/contracts";
 import type { DemoDataset, DemoInvestigation, ReplayLinkState } from "@/lib/demo/types";
+import type { StoredIncident } from "@/lib/intake/types";
 import { Topbar } from "./topbar";
 import { IncidentHeader } from "./incident-header";
 import { RepositorySidebar } from "./repository-sidebar";
 import { EvidencePanel } from "./evidence-panel";
 import { CausalGraph } from "@/components/graph/causal-graph";
 import { CausalPathPanel } from "@/components/graph/causal-path-panel";
-import { SourceViewer } from "@/components/inspector/source-viewer";
-import { PatchPanel } from "./patch-panel";
-import { VerificationTimeline } from "./verification-timeline";
-import { ContextReceiptPanel } from "./context-receipt-panel";
-import { BenchmarkComparison } from "./benchmark-comparison";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildJudgeSteps, isWorkspaceTab, JudgeMode, type JudgeStep, type WorkspaceTab } from "@/components/judge/judge-mode";
-import { LiveAnalysisDialog } from "@/components/live/live-analysis-dialog";
-import { AutonomousReviewPanel } from "./autonomous-review-panel";
 import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
 import { buildContextDelta, buildRepairTournament } from "@/lib/analysis/comparison-insights";
 
-export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDataset; initialState?: ReplayLinkState }) {
+const SourceViewer = dynamic(() => import("@/components/inspector/source-viewer").then((mod) => mod.SourceViewer), {
+  loading: () => <PanelLoading label="source viewer" />
+});
+const PatchPanel = dynamic(() => import("./patch-panel").then((mod) => mod.PatchPanel), {
+  loading: () => <PanelLoading label="patch" />
+});
+const VerificationTimeline = dynamic(() => import("./verification-timeline").then((mod) => mod.VerificationTimeline), {
+  loading: () => <PanelLoading label="verification" />
+});
+const ContextReceiptPanel = dynamic(() => import("./context-receipt-panel").then((mod) => mod.ContextReceiptPanel), {
+  loading: () => <PanelLoading label="context receipt" />
+});
+const BenchmarkComparison = dynamic(() => import("./benchmark-comparison").then((mod) => mod.BenchmarkComparison), {
+  loading: () => <PanelLoading label="comparison" />
+});
+const AutonomousReviewPanel = dynamic(() => import("./autonomous-review-panel").then((mod) => mod.AutonomousReviewPanel), {
+  loading: () => <PanelLoading label="autonomous review" />
+});
+const LiveAnalysisDialog = dynamic(() => import("@/components/live/live-analysis-dialog").then((mod) => mod.LiveAnalysisDialog));
+
+function PanelLoading({ label }: { label: string }) {
+  return <div className="flex h-full min-h-40 items-center justify-center text-[10px] text-faint">Loading {label}…</div>;
+}
+
+export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { dataset: DemoDataset; initialState?: ReplayLinkState; initialIntake?: StoredIncident | null }) {
   const linkedIndex = initialState?.caseId
     ? dataset.investigations.findIndex((item) => item.analysis.caseId === initialState.caseId)
     : -1;
@@ -197,6 +217,16 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
         onCopyLink={copyLink}
       />
 
+      {initialIntake && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-cyan/[0.035] px-3 py-1.5 text-[10px]">
+          <Inbox className="size-3 text-cyan" />
+          <span className="mono text-cyan">{initialIntake.source}</span>
+          <span className="font-medium text-ink">{initialIntake.title}</span>
+          <span className="text-faint">{initialIntake.severity} · {initialIntake.repositoryHint ?? "no repository hint"} · {initialIntake.occurrences}×</span>
+          <button onClick={() => setLiveOpen(true)} className="ml-auto rounded border border-cyan/30 bg-cyan/10 px-2 py-1 text-[9px] text-cyan hover:bg-cyan/15">Investigate intake</button>
+        </div>
+      )}
+
       {!judgeOpen && !!base.alternatives?.length && (
         <nav aria-label="Context policy" className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-1.5 text-[11px]">
           <span className="text-faint">Replay input</span>
@@ -301,7 +331,8 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
         <LiveAnalysisDialog
           open
           onOpenChange={setLiveOpen}
-          defaultBugReport={analysis.bugReport}
+          defaultBugReport={initialIntake?.triage.suggestedQuery ?? analysis.bugReport}
+          defaultRepositoryPath={initialIntake?.repositoryHint ?? ""}
           onComplete={(next, sources) => {
             const investigation: DemoInvestigation = { analysis: next, sources, manifest: null, retrievalPaths: [] };
             setInvestigations((items) => [...items, investigation]);

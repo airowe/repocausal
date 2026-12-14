@@ -8,6 +8,8 @@ import { scanRepository } from "../src/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { verifyPatch } from "../src/lib/analysis/verify-patch";
 import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
+import { collectOwnership } from "../src/lib/ownership/ownership";
+import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
 
 const program = new Command()
   .name("repocausal")
@@ -101,6 +103,107 @@ program
     });
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
+  });
+
+program
+  .command("ownership")
+  .argument("<repository>", "repository path")
+  .option("--analysis <file>", "use the root cause from an incident analysis JSON")
+  .option("--file <path>", "repository-relative file path")
+  .option("--lines <range>", "line range such as 12-18")
+  .option("--title <title>", "incident title for the notification draft")
+  .option("--json", "print machine-readable output")
+  .action(async (repository: string, options: { analysis?: string; file?: string; lines?: string; title?: string; json?: boolean }) => {
+    let file = options.file;
+    let startLine = 0;
+    let endLine = 0;
+    let title = options.title;
+    if (options.analysis) {
+      const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(options.analysis), "utf8")));
+      file = analysis.rootCause.filePath;
+      startLine = analysis.rootCause.startLine;
+      endLine = analysis.rootCause.endLine;
+      title ??= analysis.title;
+    } else if (options.lines) {
+      const match = /^(\d+)(?:-(\d+))?$/.exec(options.lines);
+      if (!match) throw Error("Invalid --lines; use START-END");
+      startLine = Number(match[1]);
+      endLine = Number(match[2] ?? match[1]);
+    }
+    if (!file || !startLine || !endLine) throw Error("Provide --analysis or both --file and --lines");
+    const report = await collectOwnership({ repositoryPath: repository, filePath: file, startLine, endLine, incidentTitle: title });
+    if (options.json) {
+      console.log(JSON.stringify(report, null, 2));
+      return;
+    }
+    console.log(`${report.filePath}:${report.startLine}-${report.endLine}`);
+    console.log(`Blame owners: ${report.owners.map((owner) => `${owner.name} <${owner.email}> ${owner.lines} lines`).join(", ") || "none"}`);
+    console.log(`Code owners: ${report.codeOwners.join(", ") || "no CODEOWNERS match"}`);
+    console.log("Commits:");
+    for (const commit of report.commits) console.log(`- ${commit.sha.slice(0, 12)} ${commit.summary} (${commit.lines} blamed lines, ${commit.filesChanged} files)`);
+    console.log("Rollback candidates:");
+    for (const candidate of report.rollback) console.log(`- [${candidate.risk}] ${candidate.command} — ${candidate.reasons.join("; ")}`);
+    console.log(`Notification draft: ${report.notification.subject}`);
+    console.log(`To: ${report.notification.to.join(", ") || "no owner resolved"}`);
+  });
+
+const environment = program
+  .command("env")
+  .description("Create and inspect isolated red/green test environments");
+
+environment
+  .command("redgreen")
+  .argument("<repository>", "repository path")
+  .requiredOption("--patch <file>", "unified diff to test")
+  .requiredOption("--test-command <command>", "trusted test command")
+  .option("--timeout <ms>", "test timeout in milliseconds", "120000")
+  .option("--cleanup", "destroy the environment after recording evidence")
+  .option("--json", "print machine-readable output")
+  .action(async (repository: string, options: { patch: string; testCommand: string; timeout: string; cleanup?: boolean; json?: boolean }) => {
+    const manager = new TestEnvironmentManager();
+    const record = await manager.redGreen({
+      repositoryPath: repository,
+      patch: await fs.readFile(options.patch, "utf8"),
+      testCommand: options.testCommand,
+      timeoutMs: Number(options.timeout)
+    });
+    if (options.json) {
+      console.log(JSON.stringify(record, null, 2));
+    } else {
+      console.log(`Environment ${record.id}: ${record.status}`);
+      console.log(`Checkout: ${record.checkoutPath}`);
+      console.log(`Repository hash: ${record.repositoryHash}`);
+      for (const evidence of record.evidence) console.log(`- ${evidence.phase}: ${evidence.passed ? "pass" : "fail"} (exit ${evidence.exitCode}, ${evidence.durationMs}ms)`);
+    }
+    if (options.cleanup) await manager.destroy(record.id);
+    if (record.status !== "verified") process.exitCode = 1;
+  });
+
+environment
+  .command("list")
+  .option("--json", "print machine-readable output")
+  .action(async (options: { json?: boolean }) => {
+    const records = await new TestEnvironmentManager().list();
+    if (options.json) console.log(JSON.stringify(records, null, 2));
+    else for (const record of records) console.log(`${record.id}  ${record.status.padEnd(8)}  ${record.evidence.length} evidence  ${record.checkoutPath}`);
+  });
+
+environment
+  .command("show")
+  .argument("<id>", "environment ID")
+  .action(async (id: string) => {
+    const record = await new TestEnvironmentManager().get(id);
+    if (!record) throw Error("Environment not found");
+    console.log(JSON.stringify(record, null, 2));
+  });
+
+environment
+  .command("destroy")
+  .argument("<id>", "environment ID")
+  .action(async (id: string) => {
+    const removed = await new TestEnvironmentManager().destroy(id);
+    console.log(removed ? `Destroyed ${id}` : `Environment not found: ${id}`);
+    if (!removed) process.exitCode = 1;
   });
 
 program

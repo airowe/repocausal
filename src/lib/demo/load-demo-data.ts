@@ -11,7 +11,17 @@ import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
 import type { DemoDataset, DemoInvestigation } from "./types";
 
-export async function loadDemoDataset(): Promise<DemoDataset> {
+let productionDataset: Promise<DemoDataset> | null = null;
+
+export function loadDemoDataset(): Promise<DemoDataset> {
+  if (process.env.NODE_ENV === "production" && !process.env.REPOCAUSAL_DISABLE_DATA_CACHE) {
+    productionDataset ??= loadDemoDatasetUncached();
+    return productionDataset;
+  }
+  return loadDemoDatasetUncached();
+}
+
+async function loadDemoDatasetUncached(): Promise<DemoDataset> {
   const root = process.cwd();
   const demoDirectory = path.join(root, "data", "demo");
   const filenames = await fs.readdir(demoDirectory).catch(() => [] as string[]);

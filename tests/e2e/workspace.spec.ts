@@ -147,3 +147,10 @@ test("independent Savant critic is visible with the verified repair", async ({ p
   await expect(page.getByText("accept", { exact: true })).toBeVisible();
   await expect(page.getByText(/confidence/i).last()).toBeVisible();
 });
+
+test("incident inbox exposes the authenticated ingestion contract", async ({ page }) => {
+  await page.goto("/inbox");
+  await expect(page.getByText("Incident inbox")).toBeVisible();
+  await expect(page.getByText("No incident signals yet")).toBeVisible();
+  await expect(page.getByText("POST /api/webhooks/incidents?source=sentry")).toBeVisible();
+});

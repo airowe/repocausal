@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { POST } from "@/app/api/webhooks/incidents/route";
+import { IncidentInbox } from "@/lib/intake/store";
+import { verifyWebhookAuthorization } from "@/lib/intake/auth";
+import { normalizeIncident } from "@/lib/intake/normalize";
+
+let root = "";
+let previousSecret: string | undefined;
+let previousInbox: string | undefined;
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-inbox-"));
+  previousSecret = process.env.REPOCAUSAL_WEBHOOK_SECRET;
+  previousInbox = process.env.REPOCAUSAL_INBOX_DIR;
+  process.env.REPOCAUSAL_WEBHOOK_SECRET = "test-webhook-secret";
+  process.env.REPOCAUSAL_INBOX_DIR = root;
+});
+
+afterEach(async () => {
+  if (previousSecret === undefined) delete process.env.REPOCAUSAL_WEBHOOK_SECRET; else process.env.REPOCAUSAL_WEBHOOK_SECRET = previousSecret;
+  if (previousInbox === undefined) delete process.env.REPOCAUSAL_INBOX_DIR; else process.env.REPOCAUSAL_INBOX_DIR = previousInbox;
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+describe("webhook intake", () => {
+  it("authenticates with the configured shared secret", () => {
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer test-webhook-secret" })).ok).toBe(true);
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer wrong" })).ok).toBe(false);
+    const missing = verifyWebhookAuthorization(new Headers());
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.status).toBe(401);
+  });
+
+  it("accepts, deduplicates, and privately stores a normalized incident", async () => {
+    const payload = {
+      title: "Checkout crash on rotate",
+      description: "Crash after rotating the device. token=supersecretvalue",
+      severity: "fatal",
+      platform: "ios",
+      stack_trace: "at CheckoutViewController.viewDidLoad(Checkout.swift:88)",
+      repository: "ios/checkout"
+    };
+    const first = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      body: JSON.stringify(payload)
+    }));
+    expect(first.status).toBe(202);
+    const firstBody = await first.json() as { incidentId: string; occurrences: number };
+    expect(firstBody.occurrences).toBe(1);
+
+    const second = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-repocausal-secret": "test-webhook-secret" },
+      body: JSON.stringify(payload)
+    }));
+    expect(second.status).toBe(200);
+    const secondBody = await second.json() as { incidentId: string; occurrences: number };
+    expect(secondBody.incidentId).toBe(firstBody.incidentId);
+    expect(secondBody.occurrences).toBe(2);
+
+    const stored = await new IncidentInbox().get(firstBody.incidentId);
+    expect(stored?.platform).toBe("ios");
+    expect(stored?.description).not.toContain("supersecretvalue");
+    const file = path.join(root, "incidents", `${firstBody.incidentId}.json`);
+    const stat = await fs.stat(file);
+    expect(stat.mode & 0o777).toBe(0o600);
+  });
+
+  it("rejects missing authorization and oversized or malformed bodies", async () => {
+    const unauthorized = await POST(new Request("http://localhost/api/webhooks/incidents", {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{}"
+    }));
+    expect(unauthorized.status).toBe(401);
+    const malformed = await POST(new Request("http://localhost/api/webhooks/incidents", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" }, body: "{"
+    }));
+    expect(malformed.status).toBe(400);
+  });
+
+  it("keeps raw vendor payloads out of the stored record", async () => {
+    const signal = normalizeIncident("datadog", { id: "dd-1", title: "p95 latency", body: "latency above threshold", tags: ["service:api"] });
+    const stored = await new IncidentInbox().ingest(signal, { id: "dd-1", title: "p95 latency", secret: "do-not-store" });
+    const serialized = JSON.stringify(stored);
+    expect(serialized).not.toContain("do-not-store");
+    expect(stored.rawPayloadHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+});

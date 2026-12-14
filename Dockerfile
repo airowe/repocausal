@@ -4,7 +4,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV REPOCAUSAL_INBOX_DIR=/app/.repocausal/inbox
 RUN pnpm build
 ENV NODE_ENV=production
 USER node

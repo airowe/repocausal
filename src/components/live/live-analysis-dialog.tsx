@@ -11,11 +11,12 @@ interface LiveAnalysisDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultBugReport: string;
+  defaultRepositoryPath?: string;
   onComplete: (analysis: IncidentAnalysis, sources: Record<string,string>) => void;
 }
 
-export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, onComplete }: LiveAnalysisDialogProps) {
-  const [repositoryPath, setRepositoryPath] = useState("");
+export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defaultRepositoryPath = "", onComplete }: LiveAnalysisDialogProps) {
+  const [repositoryPath, setRepositoryPath] = useState(defaultRepositoryPath);
   const [bugReport, setBugReport] = useState(defaultBugReport);
   const [mode, setMode] = useState<AnalysisMode>("full-context");
   const [authorize, setAuthorize] = useState(false);

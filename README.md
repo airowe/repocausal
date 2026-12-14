@@ -36,6 +36,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Context atlas showing token composition, largest files, and documentation/ADR surfaces, plus a local context-pressure simulator.
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Independent Savant patch critiques for cached repairs, displayed separately from the deterministic local review.
+- Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a local inbox and investigation handoff.
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review, context delta, repair tournament and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.
@@ -97,7 +98,7 @@ pnpm build && pnpm start
 
 Deploy the repository with Node and its `data` and `benchmarks` directories. Use the container recipe for a replay-only server. Cache and API calls are unnecessary on that server.
 
-[Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
+[Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Integrations](docs/integrations.md) · [Performance](docs/performance.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
 
 Built with Next.js, React, Tailwind, React Flow, Radix, Lucide, Commander, Zod, Vitest and Playwright. The scale case uses a modified copy of [Zod](https://github.com/colinhacks/zod) under its [MIT license](docs/ZOD-LICENSE). The seeded defect belongs to this experiment.
 

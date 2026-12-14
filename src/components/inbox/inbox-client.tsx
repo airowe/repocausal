@@ -1,0 +1,190 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Search, Smartphone, TerminalSquare } from "lucide-react";
+import type { StoredIncident } from "@/lib/intake/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export function InboxClient({ incidents, initialId }: { incidents: StoredIncident[]; initialId?: string }) {
+  const [query, setQuery] = useState("");
+  const [source, setSource] = useState("all");
+  const [selectedId, setSelectedId] = useState(initialId ?? incidents[0]?.id ?? "");
+  const [copied, setCopied] = useState(false);
+  const sources = useMemo(() => [...new Set(incidents.map((incident) => incident.source))].sort(), [incidents]);
+  const filtered = incidents.filter((incident) => {
+    const matchesSource = source === "all" || incident.source === source;
+    const haystack = `${incident.title} ${incident.description} ${incident.service ?? ""} ${incident.repositoryHint ?? ""} ${incident.stackTrace ?? ""}`.toLowerCase();
+    return matchesSource && haystack.includes(query.toLowerCase());
+  });
+  const selected = incidents.find((incident) => incident.id === selectedId) ?? filtered[0] ?? incidents[0] ?? null;
+
+  async function copyBrief() {
+    if (!selected) return;
+    const brief = [
+      `# ${selected.title}`,
+      `Source: ${selected.source}`,
+      `Severity: ${selected.severity}`,
+      `Service: ${selected.service ?? "unknown"}`,
+      `Repository hint: ${selected.repositoryHint ?? "none"}`,
+      `Platform: ${selected.platform}`,
+      `Release: ${selected.release ?? "unknown"}`,
+      `Occurrences: ${selected.occurrences}`,
+      "",
+      selected.description,
+      selected.stackTrace ? `\n## Stack trace\n\n\`\`\`\n${selected.stackTrace}\n\`\`\`` : "",
+      "",
+      "## Links",
+      ...selected.links.map((link) => `- ${link.label}: ${link.url}`)
+    ].join("\n");
+    await navigator.clipboard.writeText(brief);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
+        <div className="flex items-center gap-4">
+          <Link href="/" className="flex items-center gap-1.5 text-[11px] text-faint hover:text-muted"><ArrowLeft className="size-3" /> Investigation</Link>
+          <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink"><Inbox className="size-3.5 text-amber" /> Incident inbox</span>
+          <Badge variant="outline">{incidents.length} signals</Badge>
+        </div>
+        <Link href="/benchmarks" className="text-[11px] text-faint hover:text-muted">Benchmarks</Link>
+      </div>
+
+      {incidents.length === 0 ? (
+        <EmptyInbox />
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <aside className="flex min-h-0 flex-col border-r border-line bg-panel/60">
+            <div className="space-y-2 border-b border-line p-3">
+              <label className="flex h-8 items-center gap-2 rounded border border-line bg-[#090c10] px-2">
+                <Search className="size-3.5 text-faint" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, stack, service" className="min-w-0 flex-1 bg-transparent text-[11px] text-ink placeholder:text-faint focus:outline-none" />
+              </label>
+              <div className="flex gap-1 overflow-x-auto">
+                {["all", ...sources].map((item) => (
+                  <button key={item} onClick={() => setSource(item)} className={cn("shrink-0 rounded border px-1.5 py-1 text-[9px] capitalize", source === item ? "border-amber/30 bg-amber/10 text-amber" : "border-line text-faint hover:text-muted")}>{item}</button>
+                ))}
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto">
+              {filtered.map((incident) => (
+                <button key={incident.id} onClick={() => setSelectedId(incident.id)} className={cn("w-full border-b border-line px-3 py-2.5 text-left hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant={severityVariant(incident.severity)}>{incident.severity}</Badge>
+                    <span className="mono text-[8px] uppercase text-faint">{incident.source}</span>
+                    {incident.triage.likelyMobile && <Smartphone className="size-2.5 text-cyan" />}
+                    <span className="ml-auto mono text-[8px] text-faint">{incident.occurrences}×</span>
+                  </div>
+                  <div className="mt-1.5 line-clamp-2 text-[10px] font-medium leading-4 text-ink">{incident.title}</div>
+                  <div className="mono mt-1 truncate text-[8px] text-faint">{incident.service ?? incident.repositoryHint ?? "unmapped service"}</div>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          {selected && (
+            <main className="min-h-0 overflow-auto">
+              <div className="mx-auto max-w-4xl p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={severityVariant(selected.severity)}>{selected.severity}</Badge>
+                      <Badge variant="outline">{selected.source}</Badge>
+                      <Badge variant="outline">{selected.platform}</Badge>
+                      <span className="mono text-[9px] text-faint">{selected.occurrences} occurrences · {selected.status}</span>
+                    </div>
+                    <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">{selected.title}</h1>
+                    <div className="mono mt-1 text-[9px] text-faint">{selected.service ?? "unknown service"} · {selected.repositoryHint ?? "no repository hint"} · last seen {new Date(selected.lastSeenAt).toLocaleString()}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="secondary" size="sm" onClick={copyBrief}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy brief"}</Button>
+                    <Button asChild variant="amber" size="sm"><Link href={`/?intake=${selected.id}`}>Investigate</Link></Button>
+                  </div>
+                </div>
+
+                <section className="mt-5 rounded-lg border border-line bg-panel p-4">
+                  <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Report</h2>
+                  <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-muted">{selected.description || "No description was supplied."}</p>
+                  {selected.stackTrace && (
+                    <div className="mt-4 overflow-hidden rounded border border-line bg-[#080b0f]">
+                      <div className="border-b border-line px-3 py-2 text-[9px] uppercase tracking-[0.08em] text-faint">Stack trace</div>
+                      <pre className="mono max-h-72 overflow-auto whitespace-pre-wrap p-3 text-[10px] leading-4 text-muted">{selected.stackTrace}</pre>
+                    </div>
+                  )}
+                </section>
+
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <section className="rounded-lg border border-line bg-panel p-4">
+                    <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Triage</h2>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <Triage label="mobile signal" value={selected.triage.likelyMobile ? "yes" : "no"} />
+                      <Triage label="stack trace" value={selected.triage.hasStackTrace ? "yes" : "no"} />
+                      <Triage label="human review" value={selected.triage.requiresHumanReview ? "required" : "optional"} />
+                      <Triage label="dedupe" value={selected.triage.dedupeConfidence} />
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1">{selected.triage.signalKinds.map((kind) => <Badge key={kind} variant="outline">{kind}</Badge>)}</div>
+                    <div className="mt-3 text-[9px] uppercase tracking-[0.08em] text-faint">Suggested investigation brief</div>
+                    <pre className="mono mt-1 max-h-52 overflow-auto whitespace-pre-wrap rounded border border-line bg-[#080b0f] p-2 text-[9px] leading-4 text-muted">{selected.triage.suggestedQuery}</pre>
+                  </section>
+
+                  <section className="rounded-lg border border-line bg-panel p-4">
+                    <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Provenance</h2>
+                    <dl className="mt-2 space-y-2 text-[10px]">
+                      <Row label="incident" value={selected.id} mono />
+                      <Row label="external" value={selected.externalId} mono />
+                      <Row label="fingerprint" value={selected.fingerprint ?? "none"} mono />
+                      <Row label="release" value={selected.release ?? "unknown"} />
+                      <Row label="environment" value={selected.environment ?? "unknown"} />
+                      <Row label="raw hash" value={selected.rawPayloadHash} mono />
+                    </dl>
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {Object.entries(selected.tags).map(([key, value]) => <span key={key} className="mono rounded border border-line bg-white/[0.02] px-1.5 py-0.5 text-[8px] text-faint">{key}={value}</span>)}
+                    </div>
+                    {selected.links.length > 0 && <div className="mt-3 space-y-1 border-t border-line pt-2">{selected.links.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[9px] text-cyan hover:underline">{link.label} <ExternalLink className="size-2.5" /></a>)}</div>}
+                  </section>
+                </div>
+              </div>
+            </main>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmptyInbox() {
+  return (
+    <div className="flex flex-1 items-center justify-center p-6">
+      <div className="max-w-xl text-center">
+        <Inbox className="mx-auto size-9 text-faint" />
+        <h1 className="mt-3 text-[16px] font-medium text-ink">No incident signals yet</h1>
+        <p className="mt-1 text-[11px] leading-4 text-muted">Send an authenticated Sentry, Datadog, PagerDuty, GitHub, Crashlytics, OpenTelemetry, or generic report to the webhook.</p>
+        <div className="mt-4 rounded border border-line bg-[#080b0f] p-3 text-left">
+          <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.08em] text-faint"><TerminalSquare className="size-3" /> Ingestion endpoint</div>
+          <pre className="mono mt-2 overflow-x-auto text-[9px] leading-4 text-muted">{`POST /api/webhooks/incidents?source=sentry\nAuthorization: Bearer $REPOCAUSAL_WEBHOOK_SECRET\nContent-Type: application/json`}</pre>
+        </div>
+        <p className="mt-3 text-[9px] text-faint">Automatic Savant analysis is intentionally off. A webhook stores a normalized, redacted signal for review.</p>
+      </div>
+    </div>
+  );
+}
+
+function Triage({ label, value }: { label: string; value: string }) {
+  return <div className="rounded border border-line bg-[#0a0d12] p-2"><div className="text-[8px] uppercase text-faint">{label}</div><div className="mono mt-0.5 text-[10px] text-muted">{value}</div></div>;
+}
+
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return <div className="flex items-start gap-2"><dt className="w-20 shrink-0 text-faint">{label}</dt><dd className={cn("min-w-0 break-all text-muted", mono && "mono text-[9px]")}>{value}</dd></div>;
+}
+
+function severityVariant(severity: StoredIncident["severity"]) {
+  if (severity === "critical" || severity === "high") return "red" as const;
+  if (severity === "medium") return "amber" as const;
+  if (severity === "low") return "cyan" as const;
+  return "outline" as const;
+}

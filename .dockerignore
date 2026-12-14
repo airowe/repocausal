@@ -10,5 +10,7 @@
 !data/demo/**
 !data/replays/**
 !data/scale/**
+!data/critics/**
+!data/variants/**
 !data/benchmark-results/latest.json
 !docs/ZOD-LICENSE

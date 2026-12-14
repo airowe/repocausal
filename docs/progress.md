@@ -68,3 +68,19 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Extended Markdown incident exports with the context comparison and repair tournament.
 - Made replay selection identity-based across the context arena, context delta and repair tournament so trace and falsification variants open the exact recorded response rather than the first run sharing their analysis mode.
 - Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 10 Playwright checks passed, the production build completed, and all 15 published benchmark cells replayed offline.
+
+## Incident intake
+
+- Added an authenticated webhook at `POST /api/webhooks/incidents` for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports.
+- Added normalization, redaction, raw-payload hashing, deduplication, occurrence merging, private atomic storage and a cross-process inbox lock.
+- Added the incident inbox interface and a prefilled investigation handoff.
+- Added Docker inbox permissions and persistent-volume guidance.
+- Webhook and inbox work is local. No additional Savant request was made for it.
+
+## Performance and ownership
+
+- Measured the production route before and after client code splitting. Warm TTFB fell from 40–43 ms to 24–29 ms, compressed JS from 325 KB to 273 KB, decoded JS from 1.05 MB to 852 KB, and heap from 18.2 MB to 16.1 MB.
+- Added ownership intelligence for git blame, CODEOWNERS resolution, rollback candidates and notification drafts.
+- Added lifecycle-managed red/green test environments with private metadata and before/after evidence.
+- Added `ownership`, `env redgreen`, `env list`, `env show` and `env destroy` CLI commands.
+- Documented the language tradeoff: keep TypeScript for orchestration and UI, add a native worker only for measured CPU-bound scale work.
