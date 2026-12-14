@@ -127,3 +127,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Ran the OCI adapter on real Docker for the first time. RC-02 failed before its known repair and passed after it with no network, and no container was left behind. This supersedes the earlier notes that Docker was unavailable.
 - Container removal failures are now reported, CircleCI `env` values and recognizable credentials are redacted from evidence, and CLI errors print one line instead of a stack trace.
 - Rewrote the provider gateway document to separate what is built from what is planned, and corrected the architecture, integration, submission and environment-variable documentation.
+
+## Competitive landscape research
+
+- Researched official documentation for Sentry Seer, Datadog Bits AI, Greptile, GitHub Copilot code review, Sourcegraph Cody, PagerDuty AIOps, Rootly, Revyl, Expo/EAS, BrowserStack, Crashlytics and Bugsnag.
+- Mapped RepoCausal against AI debugging, code review, incident response, mobile runtime and CI/sandbox categories.
+- Identified the strongest differentiation as auditable single-request context, counterfactual evidence, isolated patch verification and provider-neutral execution.
+- Identified the largest product gaps as PR creation, native telemetry/SDK ingestion, on-call lifecycle, real device execution and enterprise governance.
