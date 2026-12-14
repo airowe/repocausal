@@ -136,11 +136,16 @@ test("hypothesis tournament ranks explanations and opens their support", async (
 
 test("incident export carries the context delta and repair tournament", async ({ page }) => {
   await page.goto("/?case=RC-02");
-  const downloaded = page.waitForEvent("download");
-  await page.getByRole("button", { name: "MD", exact: true }).click();
-  const file = await downloaded;
-  expect(file.suggestedFilename()).toBe("RC-02-incident.md");
-  const text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
+  let text = "";
+  // A cold dev server can render the button before it is interactive.
+  await expect(async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent("download", { timeout: 2_000 }),
+      page.getByRole("button", { name: "MD", exact: true }).click()
+    ]);
+    expect(file.suggestedFilename()).toBe("RC-02-incident.md");
+    text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
+  }).toPass({ timeout: 20_000 });
   expect(text).toContain("## Context comparison");
   expect(text).toContain("### Repair tournament");
   expect(text).toContain("Multiple verified repairs use different patch surfaces");

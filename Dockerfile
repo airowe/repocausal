@@ -1,9 +1,9 @@
 FROM node:24-bookworm-slim
 WORKDIR /app
 RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY --chown=node:node . .
 RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV REPOCAUSAL_INBOX_DIR=/app/.repocausal/inbox
