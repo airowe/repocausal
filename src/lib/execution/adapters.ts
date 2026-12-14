@@ -8,6 +8,7 @@ import { ExecutionGateway } from "./gateway";
 import type { CommandResult, CommandRunner, ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
 
 const DOCKER_PROBE = ["info", "--format", "{{.ServerVersion}}"];
+const CONTAINER_ALREADY_GONE = /no such container|no container with/i;
 const INFRASTRUCTURE_EXIT_CODES = new Set([124, 125, 126, 127]);
 
 type Descriptor = Omit<ProviderDescriptor, "available" | "unavailableReason">;
@@ -157,15 +158,17 @@ export class OciContainerAdapter extends BaseAdapter {
     const startedAt = new Date().toISOString();
     const steps: ExecutionEvidence["steps"] = [];
     const testCommand = request.testCommand;
+    let cleanup: ExecutionEvidence["cleanup"] = "confirmed";
     const runTest = async (phase: "before" | "after") => {
       const name = `repocausal-${randomUUID()}`;
       const args = containerArgs(name, checkout, image, network, testCommand);
       const result = await runner.run(runtime, args, { cwd: scratch, timeoutMs: request.timeoutMs ?? 180_000 });
       steps.push({ phase, command: [runtime, ...args], ...step(result) });
-      await runner.run(runtime, ["rm", "-f", name], { cwd: scratch, timeoutMs: 30_000 });
+      const removed = await runner.run(runtime, ["rm", "-f", name], { cwd: scratch, timeoutMs: 30_000 });
+      if (removed.exitCode !== 0 && !CONTAINER_ALREADY_GONE.test(removed.stderr)) cleanup = "failed";
       return result.exitCode;
     };
-    const finish = (status: ExecutionEvidence["status"]): ExecutionEvidence => ({ ...this.evidence(request, steps, status, startedAt, { image, network }), cleanup: "confirmed" });
+    const finish = (status: ExecutionEvidence["status"]): ExecutionEvidence => ({ ...this.evidence(request, steps, status, startedAt, { image, network }), cleanup });
     const evidence = await (async () => {
       const before = await runTest("before");
       if (INFRASTRUCTURE_EXIT_CODES.has(before)) return finish("infrastructure-error");

@@ -45,8 +45,8 @@ program
   .option("--omit <file>", "repository-relative path to omit in counterfactual mode")
   .option("--offline", "replay from cache only")
   .option("--authorize", "authorize sending the packed repository to SubQ")
-  .option("--test-command <command>", "trusted test command for isolated patch verification")
-  .option("--verify-patch", "apply the patch and run tests in an isolated checkout")
+  .option("--test-command <command>", "test command; runs only for reviewed benchmark snapshots, other repositories get an applicability check")
+  .option("--verify-patch", "check the patch in an isolated checkout")
   .option("--out <file>", "write the incident analysis JSON")
   .option("--json", "print the full incident JSON")
   .action(async (repository: string, options: {
@@ -94,7 +94,7 @@ program
   .command("verify")
   .argument("<repository>", "repository path")
   .requiredOption("--patch <file>", "unified diff file")
-  .option("--test-command <command>", "trusted test command")
+  .option("--test-command <command>", "test command; runs only for reviewed benchmark snapshots (use env redgreen for other trusted code)")
   .option("--json", "print machine-readable output")
   .action(async (repository: string, options: { patch: string; testCommand?: string; json?: boolean }) => {
     const diff = await fs.readFile(path.resolve(options.patch), "utf8");
@@ -279,4 +279,7 @@ program
     console.log(`${analysis.title}\n${analysis.summary}\n\nRoot cause: ${analysis.rootCause.filePath}:${analysis.rootCause.startLine}\nEvidence: ${analysis.evidence.length} verified references\nMode: ${analysis.provenance.mode} (${analysis.provenance.label})`);
   });
 
-await program.parseAsync(process.argv);
+await program.parseAsync(process.argv).catch((error: unknown) => {
+  console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});

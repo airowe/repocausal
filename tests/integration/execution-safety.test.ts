@@ -75,6 +75,26 @@ describe("provider readiness", () => {
   });
 });
 
+describe("evidence redaction", () => {
+  const secret = "hunter2-correct-horse";
+
+  it("passes CircleCI env values to the job but keeps them out of evidence", async () => {
+    const runner = new FakeRunner((command) => command.startsWith("circleci local") ? { stdout: `connected with ${secret}`, stderr: `retry ${secret}` } : {});
+    const evidence = await createDefaultGateway(runner).execute({ providerId: "circleci", repositoryPath: REPO, parameters: { job: "test", env: { DB_PASS: secret, RETRIES: "1" } } });
+    expect(runner.calls).toContain(`circleci local execute test -e DB_PASS=${secret} -e RETRIES=1`);
+    expect(evidence.steps[0].command).toEqual(["circleci", "local", "execute", "test", "-e", "DB_PASS=[REDACTED]", "-e", "RETRIES=[REDACTED]"]);
+    expect(JSON.stringify(evidence)).not.toContain(secret);
+    expect(evidence.steps[0].stdout).toBe("connected with [REDACTED]");
+  });
+
+  it("redacts recognizable credentials that a provider prints", async () => {
+    const token = `ghp_${"a1".repeat(18)}`;
+    const runner = new FakeRunner((command) => command.startsWith("eas workflow:run") ? { stdout: `using ${token}` } : {});
+    const evidence = await createDefaultGateway(runner).execute({ providerId: "expo", allowExternal: true, repositoryPath: REPO, parameters: { workflowFile: "v.yml" } });
+    expect(evidence.steps[0].stdout).toBe("using [REDACTED]");
+  });
+});
+
 describe("GitHub Actions run identity", () => {
   const request = { providerId: "github-actions", allowExternal: true, repositoryPath: REPO, parameters: { workflow: "v.yml", ref: "main", inputs: { note: "@/etc/hosts" } } };
 
@@ -116,11 +136,35 @@ describe("red/green evidence", () => {
     for (const name of started) expect(runner.calls).toContain(`docker rm -f ${name}`);
   });
 
+  it.each([
+    [{ exitCode: 1, stderr: "permission denied" }, "failed"],
+    [{ exitCode: 1, stderr: "Error: No such container: repocausal-x" }, "confirmed"],
+    [{ exitCode: 0 }, "confirmed"]
+  ])("reports container removal %o as cleanup %s", async (removal, cleanup) => {
+    const runner = new FakeRunner((command) => command.startsWith("docker rm") ? removal : {});
+    const evidence = await createDefaultGateway(runner).execute({ providerId: "oci", repositoryPath: REPO, testCommand: "true" });
+    expect(evidence.cleanup).toBe(cleanup);
+  });
+
   it("falls back to podman when docker is down and rejects other runtimes", async () => {
     const runner = new FakeRunner((command) => command.startsWith("docker") ? { exitCode: 1 } : {});
     await createDefaultGateway(runner).execute({ providerId: "oci", repositoryPath: REPO, testCommand: "true" });
     expect(runner.calls.some((call) => call.startsWith("podman run"))).toBe(true);
     await expect(oci([1, 0], { runtime: "/bin/evil" }).run()).rejects.toThrow(/runtime/);
+  });
+
+  it("applies the patch when the environment lives inside another Git repository", async () => {
+    const parent = path.resolve(".repocausal");
+    await fs.mkdir(parent, { recursive: true });
+    const root = await fs.mkdtemp(path.join(parent, "nested-"));
+    tempDirs.push(root);
+    const record = await new TestEnvironmentManager(root).redGreen({
+      repositoryPath: REPO,
+      patch: await fs.readFile(PATCH_FILE, "utf8"),
+      testCommand: "grep -q 'userCache.delete' src/services/user-service.ts"
+    });
+    expect(record.evidence.map((item) => item.exitCode)).toEqual([1, 0]);
+    expect(record.status).toBe("verified");
   });
 
   it("does not verify a local repair when the test command never ran", async () => {

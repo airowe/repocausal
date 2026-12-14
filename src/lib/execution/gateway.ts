@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderCapability, ProviderDescriptor } from "./types";
+import { redactSecrets } from "@/lib/ingestion/redact";
 import { nodeCommandRunner } from "./runner";
+
+const REDACTED = "[REDACTED]";
+const SHORTEST_REDACTED_OUTPUT_VALUE = 6;
 
 export class ExecutionGateway {
   constructor(
@@ -23,7 +27,7 @@ export class ExecutionGateway {
       return unavailableEvidence(descriptor, request);
     }
     assertPermitted(descriptor, request);
-    return adapter.execute(request, this.runner);
+    return redactEvidence(await adapter.execute(request, this.runner), request);
   }
 
   private select(request: ExecutionRequest, providers: ProviderDescriptor[]): ProviderAdapter {
@@ -50,6 +54,24 @@ function assertPermitted(provider: ProviderDescriptor, request: ExecutionRequest
   if (provider.isolation === "managed-sandbox" && !request.allowExternal) {
     throw new Error(`${provider.label} runs outside this machine and may upload the repository; pass --allow-external to consent`);
   }
+}
+
+function redactEvidence(evidence: ExecutionEvidence, request: ExecutionRequest): ExecutionEvidence {
+  const env = request.parameters?.env;
+  const entries = env && typeof env === "object" && !Array.isArray(env) ? Object.entries(env) : [];
+  const assignments = new Map(entries.map(([key, value]) => [`${key}=${value}`, `${key}=${REDACTED}`]));
+  // Replacing a value such as "1" everywhere would corrupt unrelated output.
+  const values = entries.map(([, value]) => value).filter((value) => value.length >= SHORTEST_REDACTED_OUTPUT_VALUE).sort((left, right) => right.length - left.length);
+  const clean = (text: string) => redactSecrets(values.reduce((current, value) => current.replaceAll(value, REDACTED), text)).content;
+  return {
+    ...evidence,
+    steps: evidence.steps.map((step) => ({
+      ...step,
+      command: step.command.map((argument) => assignments.get(argument) ?? clean(argument)),
+      stdout: clean(step.stdout),
+      stderr: clean(step.stderr)
+    }))
+  };
 }
 
 function unavailableEvidence(provider: ProviderDescriptor, request: ExecutionRequest): ExecutionEvidence {

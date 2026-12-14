@@ -83,7 +83,8 @@ export class TestEnvironmentManager {
     await execute("git", ["apply", "--no-index", "--recount", patchFile], {
       cwd: checkout,
       timeout: 30_000,
-      env: restrictedEnv(environmentRoot)
+      // Inside an enclosing worktree, git apply silently skips paths outside its prefix.
+      env: { ...restrictedEnv(environmentRoot), GIT_CEILING_DIRECTORIES: environmentRoot }
     }).catch(async (error: { stderr?: string }) => {
       record.status = "failed";
       await this.write(record);
