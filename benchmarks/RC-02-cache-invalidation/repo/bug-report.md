@@ -1,0 +1,1 @@
+Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.

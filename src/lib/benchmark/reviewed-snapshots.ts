@@ -1,0 +1,14 @@
+// Only these reviewed fixture trees may execute on the host. Re-review source,
+// tests and repairs before updating either digest in a pair.
+export const reviewedRepairs = new Map([
+  // RC-01-config-precedence
+  ["78f809857472bdbc576b403f067e8876c5b08e338b23c086382ef9e79314c2f2", "93f08c1b570115259b6b0de3bfdc5abcba90c11e4f15874c18644bdfeb46b90d"],
+  // RC-02-cache-invalidation
+  ["3c54d616297b3f8253655b58798687d364828b562b40f5f164a395855d405699", "92569b09c5d0bbec43be77e82dabf90fe1d605aa3a1587cde09ab7270a4f9514"],
+  // RC-03-timezone-boundary
+  ["f74edab92e2a20e6587eade8488e433a1dae308a9f6f1e875fdf09159167c341", "bd3f8e02ef1c206461d82bc9e8c8883f4d693c5c16c4c0b91679d5eafeb93fb8"],
+  // RC-04-feature-flag-interaction
+  ["70c8c9f949a1c1ecb89a2624c74deb1da4dd455fe2d3f8fb1143b770da25234e", "d0470b38c24688085a86ef3857740bfcb3b0460c8ddadf86dd62cb99890bdd6c"],
+  // RC-05-schema-contract-drift
+  ["af9c2e9955a5413e391d2fc18611b31c2a465b4e2785bd69f440ba2e946c523e", "1f4993d7a7e96024fdc0aa402d31c00b14ea462bf8558c8eab8bf618b929a6a3"],
+]);

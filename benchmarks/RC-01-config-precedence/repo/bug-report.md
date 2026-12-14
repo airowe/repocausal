@@ -1,0 +1,1 @@
+After deploying with `REPO_REGION=eu-west-1`, API calls and telemetry move to the EU gateway, but cache keys remain in `us-east-1`. The mismatch causes cache misses and cross-region reads. The same override appears to be respected by some modules and ignored by others.

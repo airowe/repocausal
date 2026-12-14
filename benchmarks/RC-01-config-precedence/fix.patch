@@ -1,0 +1,16 @@
+diff --git a/src/cache/client.ts b/src/cache/client.ts
+--- a/src/cache/client.ts
++++ b/src/cache/client.ts
+@@ -1,9 +1,9 @@
+-import { defaults } from "../config/defaults";
++import { getRuntimeConfig } from "../config";
+ 
+ export function cacheNamespace(): string {
+-  return `cache:${defaults.region}`;
++  return `cache:${getRuntimeConfig().region}`;
+ }
+ 
+ export function cacheTtl(): number {
+-  return defaults.cacheTtlSeconds;
++  return getRuntimeConfig().cacheTtlSeconds;
+ }

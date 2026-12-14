@@ -1,0 +1,1 @@
+Enabling `NEW_CHECKOUT=true` and `LEGACY_PRICING=true` together crashes checkout with `cart.legacyItems is not iterable`. Each flag works alone. The new checkout supplies `items`, but the combined state selects the legacy pricing implementation.

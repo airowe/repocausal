@@ -1,0 +1,31 @@
+{
+  "id": "RC-02",
+  "title": "Mutation leaves a stale cache entry",
+  "category": "cache invalidation",
+  "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/cache-invalidation.test.ts",
+  "expectedRootCause": { "filePath": "src/services/user-service.ts", "startLine": 12, "endLine": 15 },
+  "expectedEvidence": [
+    { "filePath": "src/services/user-service.ts", "startLine": 12, "endLine": 15 },
+    { "filePath": "src/services/user-service.ts", "startLine": 4, "endLine": 10 },
+    { "filePath": "src/cache/user-cache.ts", "startLine": 5, "endLine": 15 },
+    { "filePath": "src/store/user-store.ts", "startLine": 17, "endLine": 23 }
+  ],
+  "expectedCausalHops": [
+    "getUser populates the cache",
+    "updateUser writes the authoritative store",
+    "the cached copy is never invalidated",
+    "the next read returns stale data"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": ["src/observability/cache-metrics.ts"],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

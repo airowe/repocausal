@@ -1,0 +1,14 @@
+diff --git a/src/domain/day.ts b/src/domain/day.ts
+--- a/src/domain/day.ts
++++ b/src/domain/day.ts
+@@ -1,6 +1,8 @@
+ export function parseDayKey(input: string): Date {
+-  const parsed = new Date(input);
+-  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
++  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input);
++  if (!match) throw new Error(`Invalid day key: ${input}`);
++  const [, year, month, day] = match.map(Number);
++  return new Date(year, month - 1, day);
+ }
+ 
+ export function formatDayKey(value: Date): string {

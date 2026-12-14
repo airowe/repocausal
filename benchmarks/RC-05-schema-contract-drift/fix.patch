@@ -1,0 +1,12 @@
+diff --git a/src/repositories/user-repository.ts b/src/repositories/user-repository.ts
+--- a/src/repositories/user-repository.ts
++++ b/src/repositories/user-repository.ts
+@@ -9,7 +9,7 @@ export interface User {
+ export function toUser(row: UserRow): User {
+   return {
+     id: row.id,
+-    email: (row as UserRow & { email: string }).email,
++    email: row.contact_email,
+     displayName: row.display_name
+   };
+ }

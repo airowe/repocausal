@@ -1,0 +1,5 @@
+{
+  "name": "rc-01-config-precedence",
+  "private": true,
+  "type": "module"
+}

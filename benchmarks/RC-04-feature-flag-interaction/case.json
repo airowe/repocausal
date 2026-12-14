@@ -1,0 +1,30 @@
+{
+  "id": "RC-04",
+  "title": "Two valid feature flags select an incompatible checkout path",
+  "category": "feature flag interaction",
+  "bugReport": "Enabling NEW_CHECKOUT=true and LEGACY_PRICING=true together crashes checkout with cart.legacyItems is not iterable. Each flag works alone. The new checkout supplies items, but the combined state selects the legacy pricing implementation.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/feature-flag-interaction.test.ts",
+  "expectedRootCause": { "filePath": "src/checkout/strategy.ts", "startLine": 5, "endLine": 9 },
+  "expectedEvidence": [
+    { "filePath": "src/checkout/strategy.ts", "startLine": 5, "endLine": 9 },
+    { "filePath": "src/checkout/flow.ts", "startLine": 5, "endLine": 8 },
+    { "filePath": "src/checkout/pricing.ts", "startLine": 9, "endLine": 15 }
+  ],
+  "expectedCausalHops": [
+    "both feature flags evaluate true",
+    "strategy resolution checks legacy pricing first",
+    "the modern cart is routed into legacy pricing",
+    "legacy pricing reads a missing legacyItems array"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": ["src/audit/flag-audit.ts"],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

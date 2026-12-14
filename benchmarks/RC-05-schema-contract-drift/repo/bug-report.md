@@ -1,0 +1,1 @@
+After migration 002, the user endpoint returns `{"email": null}` (or an invalid response) even though rows contain the address in `contact_email`. The database and repository disagree about the field name, and validation rejects the result.

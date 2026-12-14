@@ -1,0 +1,12 @@
+diff --git a/src/checkout/strategy.ts b/src/checkout/strategy.ts
+--- a/src/checkout/strategy.ts
++++ b/src/checkout/strategy.ts
+@@ -3,7 +3,7 @@ import type { CheckoutFlags } from "../flags";
+ export type CheckoutStrategy = "legacy" | "modern";
+ 
+ export function resolveCheckoutStrategy(flags: CheckoutFlags): CheckoutStrategy {
+-  if (flags.legacyPricing) return "legacy";
+   if (flags.newCheckout) return "modern";
++  if (flags.legacyPricing) return "legacy";
+   return "legacy";
+ }

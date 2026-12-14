@@ -1,0 +1,30 @@
+{
+  "id": "RC-01",
+  "title": "Configuration precedence diverges across subsystems",
+  "category": "configuration precedence",
+  "bugReport": "After deploying with REPO_REGION=eu-west-1, API calls and telemetry move to the EU gateway, but cache keys remain in us-east-1. The mismatch causes cache misses and cross-region reads. The same override is respected by some modules and ignored by others.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/config-precedence.test.ts",
+  "expectedRootCause": { "filePath": "src/cache/client.ts", "startLine": 1, "endLine": 8 },
+  "expectedEvidence": [
+    { "filePath": "src/cache/client.ts", "startLine": 1, "endLine": 8 },
+    { "filePath": "src/config/index.ts", "startLine": 10, "endLine": 15 },
+    { "filePath": "src/api/client.ts", "startLine": 3, "endLine": 5 }
+  ],
+  "expectedCausalHops": [
+    "environment override enters getRuntimeConfig",
+    "API and telemetry read the merged runtime config",
+    "cache bypasses the merged config and imports defaults directly",
+    "cache namespace remains in the default region"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": ["src/util/backoff.ts", "src/telemetry/tags.ts"],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

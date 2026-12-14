@@ -1,0 +1,10 @@
+diff --git a/src/services/user-service.ts b/src/services/user-service.ts
+--- a/src/services/user-service.ts
++++ b/src/services/user-service.ts
+@@ -12,6 +12,7 @@ export function getUser(id: string): UserRecord | undefined {
+ 
+ export function updateUser(id: string, patch: Partial<Omit<UserRecord, "id">>): UserRecord | undefined {
+   const updated = userStore.update(id, patch);
++  if (updated) userCache.delete(id);
+   return updated;
+ }

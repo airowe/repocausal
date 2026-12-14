@@ -1,0 +1,12 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "16mb"
+    }
+  },
+  serverExternalPackages: ["monaco-editor"]
+};
+
+export default nextConfig;

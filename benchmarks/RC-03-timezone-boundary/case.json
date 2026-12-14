@@ -1,0 +1,30 @@
+{
+  "id": "RC-03",
+  "title": "Date-only values shift across a DST boundary",
+  "category": "timezone normalization",
+  "bugReport": "On the first day of daylight saving time, an event entered as March 8 is persisted and displayed as March 7. The bug appears only in America/New_York and affects both the stored day and the formatted label.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/timezone-boundary.test.ts",
+  "expectedRootCause": { "filePath": "src/domain/day.ts", "startLine": 1, "endLine": 4 },
+  "expectedEvidence": [
+    { "filePath": "src/domain/day.ts", "startLine": 1, "endLine": 4 },
+    { "filePath": "src/persistence/event-repository.ts", "startLine": 11, "endLine": 14 },
+    { "filePath": "src/presentation/date-label.ts", "startLine": 3, "endLine": 8 }
+  ],
+  "expectedCausalHops": [
+    "date-only input is parsed as UTC midnight",
+    "local calendar getters run in America/New_York",
+    "the local day resolves to the prior date around DST",
+    "persistence and presentation both consume the shifted date"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": ["src/util/range.ts"],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

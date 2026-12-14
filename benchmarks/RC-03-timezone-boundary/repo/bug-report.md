@@ -1,0 +1,1 @@
+On the first day of daylight saving time, an event entered as March 8 is persisted and displayed as March 7. The bug appears only in `America/New_York` and affects both the stored day and the formatted label.
