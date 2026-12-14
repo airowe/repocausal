@@ -84,3 +84,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added lifecycle-managed red/green test environments with private metadata and before/after evidence.
 - Added `ownership`, `env redgreen`, `env list`, `env show` and `env destroy` CLI commands.
 - Documented the language tradeoff: keep TypeScript for orchestration and UI, add a native worker only for measured CPU-bound scale work.
+
+## Provider gateway design
+
+- Defined a deep `ExecutionGateway` interface with an internal `ProviderAdapter` seam.
+- Separated capability tiers for local checkouts, OCI containers, CI batch execution, mobile builds and device clouds.
+- Mapped concrete adapters for Docker/Podman, GitHub Actions, CircleCI, Expo, Shipyard, Revyl and E2E Testing Army with explicit current-status limits.
+- Added normalized execution evidence, credential handles, failure classes, lifecycle reconciliation and a provider contract suite.
+- Recommended implementing Phase 0 before adding named cloud adapters.
