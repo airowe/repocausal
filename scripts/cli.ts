@@ -10,6 +10,8 @@ import { verifyPatch } from "../src/lib/analysis/verify-patch";
 import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
 import { collectOwnership } from "../src/lib/ownership/ownership";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
+import { createDefaultGateway } from "../src/lib/execution/adapters";
+import type { ProviderCapability } from "../src/lib/execution/types";
 
 const program = new Command()
   .name("repocausal")
@@ -177,6 +179,44 @@ environment
     }
     if (options.cleanup) await manager.destroy(record.id);
     if (record.status !== "verified") process.exitCode = 1;
+  });
+
+environment
+  .command("providers")
+  .option("--json", "print machine-readable output")
+  .action(async (options: { json?: boolean }) => {
+    const providers = await createDefaultGateway().providers();
+    if (options.json) console.log(JSON.stringify(providers, null, 2));
+    else for (const provider of providers) console.log(`${provider.available ? "ready" : "off  "}  ${provider.id.padEnd(18)} ${provider.isolation.padEnd(16)} ${provider.capabilities.join(",")}${provider.unavailableReason ? `  (${provider.unavailableReason})` : ""}`);
+  });
+
+environment
+  .command("run")
+  .argument("<repository>", "repository path")
+  .option("--provider <id>", "provider ID")
+  .option("--capabilities <list>", "comma-separated required capabilities")
+  .option("--params <json>", "provider parameters as a JSON object", "{}")
+  .option("--patch <file>", "unified diff for local or OCI red/green execution")
+  .option("--test-command <command>", "trusted test command")
+  .option("--json", "print machine-readable output")
+  .action(async (repository: string, options: { provider?: string; capabilities?: string; params: string; patch?: string; testCommand?: string; json?: boolean }) => {
+    const parameters = JSON.parse(options.params) as Record<string, string | boolean | string[] | Record<string, string>>;
+    const evidence = await createDefaultGateway().execute({
+      providerId: options.provider,
+      requiredCapabilities: options.capabilities ? options.capabilities.split(",").map((item) => item.trim()) as ProviderCapability[] : undefined,
+      repositoryPath: repository,
+      patch: options.patch ? await fs.readFile(options.patch, "utf8") : undefined,
+      testCommand: options.testCommand,
+      parameters
+    });
+    if (options.json) {
+      console.log(JSON.stringify(evidence, null, 2));
+    } else {
+      console.log(`${evidence.provider.label}: ${evidence.status}`);
+      console.log(`Environment: ${evidence.environmentId} · cleanup ${evidence.cleanup}`);
+      for (const step of evidence.steps) console.log(`- ${step.phase}: exit ${step.exitCode}, ${step.durationMs}ms ${step.command.join(" ")}`);
+    }
+    if (!["verified", "completed"].includes(evidence.status)) process.exitCode = 1;
   });
 
 environment

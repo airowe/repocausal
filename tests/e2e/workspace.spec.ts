@@ -23,7 +23,12 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await page.goto("/?case=RC-02&tab=context");
   const budget = page.getByRole("slider", { name: "Context budget percentage" });
   await expect(budget).toBeVisible();
-  await budget.fill("45");
+  await budget.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, "45");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await expect(page.getByText(/projected out/)).toBeVisible();
 });
 

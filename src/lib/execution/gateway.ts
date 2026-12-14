@@ -1,0 +1,59 @@
+import { randomUUID } from "node:crypto";
+import type { ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderCapability, ProviderDescriptor } from "./types";
+import { nodeCommandRunner } from "./runner";
+
+export class ExecutionGateway {
+  constructor(
+    private readonly adapters: ProviderAdapter[],
+    private readonly runner = nodeCommandRunner
+  ) {}
+
+  async providers(): Promise<ProviderDescriptor[]> {
+    return Promise.all(this.adapters.map(async (adapter) => {
+      const availability = await adapter.availability(this.runner).catch((error) => ({ available: false, reason: error instanceof Error ? error.message : "availability check failed" }));
+      return { ...adapter.descriptor, available: availability.available, unavailableReason: availability.available ? null : availability.reason ?? "provider unavailable" };
+    }));
+  }
+
+  async execute(request: ExecutionRequest): Promise<ExecutionEvidence> {
+    const providers = await this.providers();
+    const adapter = this.select(request, providers);
+    const descriptor = providers.find((provider) => provider.id === adapter.descriptor.id)!;
+    if (!descriptor.available) {
+      return unavailableEvidence(descriptor, request);
+    }
+    return adapter.execute(request, this.runner);
+  }
+
+  private select(request: ExecutionRequest, providers: ProviderDescriptor[]): ProviderAdapter {
+    if (request.providerId) {
+      const adapter = this.adapters.find((candidate) => candidate.descriptor.id === request.providerId);
+      if (!adapter) throw new Error(`Unknown provider: ${request.providerId}`);
+      return adapter;
+    }
+    const required = request.requiredCapabilities ?? ["run-command"];
+    const matches = this.adapters.filter((adapter) => required.every((capability) => adapter.descriptor.capabilities.includes(capability)));
+    const available = matches.find((adapter) => providers.find((provider) => provider.id === adapter.descriptor.id)?.available);
+    if (!available) throw new Error(`No available provider supports: ${required.join(", ")}`);
+    return available;
+  }
+}
+
+function unavailableEvidence(provider: ProviderDescriptor, request: ExecutionRequest): ExecutionEvidence {
+  const now = new Date().toISOString();
+  return {
+    environmentId: `unavailable-${randomUUID().slice(0, 8)}`,
+    provider: { id: provider.id, label: provider.label, kind: provider.kind, isolation: provider.isolation },
+    status: "capability-unavailable",
+    steps: [{ phase: "provider", command: [], exitCode: 1, durationMs: 0, stdout: "", stderr: provider.unavailableReason ?? "provider unavailable" }],
+    artifacts: [],
+    startedAt: now,
+    completedAt: now,
+    cleanup: "not-required",
+    metadata: { repositoryPath: request.repositoryPath }
+  };
+}
+
+export function supports(provider: ProviderDescriptor, capabilities: ProviderCapability[]): boolean {
+  return capabilities.every((capability) => provider.capabilities.includes(capability));
+}
