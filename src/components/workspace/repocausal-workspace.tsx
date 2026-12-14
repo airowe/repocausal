@@ -18,6 +18,7 @@ import { IncidentHeader } from "./incident-header";
 import { RepositorySidebar } from "./repository-sidebar";
 import { EvidencePanel } from "./evidence-panel";
 import { CausalGraph } from "@/components/graph/causal-graph";
+import { CausalPathPanel } from "@/components/graph/causal-path-panel";
 import { SourceViewer } from "@/components/inspector/source-viewer";
 import { PatchPanel } from "./patch-panel";
 import { VerificationTimeline } from "./verification-timeline";
@@ -228,15 +229,23 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
               </div>
             </TabsList>
 
-            <TabsContent value="graph" className="min-h-0 flex-1 p-3">
-              <CausalGraph
-                nodes={analysis.causalChain.nodes}
-                edges={analysis.causalChain.edges}
-                selectedNodeId={selectedNodeId}
-                onSelectNode={selectNode}
-                revealCount={judgeOpen ? judgeReveal : undefined}
-                className="h-full"
-              />
+            <TabsContent value="graph" className="min-h-0 flex-1 overflow-auto p-3">
+              <div className="grid min-h-[420px] gap-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_300px]">
+                <CausalGraph
+                  nodes={analysis.causalChain.nodes}
+                  edges={analysis.causalChain.edges}
+                  selectedNodeId={selectedNodeId}
+                  onSelectNode={selectNode}
+                  revealCount={judgeOpen ? judgeReveal : undefined}
+                  className="h-[420px] xl:h-full"
+                />
+                <CausalPathPanel
+                  nodes={analysis.causalChain.nodes}
+                  edges={analysis.causalChain.edges}
+                  selectedNodeId={selectedNodeId}
+                  onSelectNode={selectNode}
+                />
+              </div>
             </TabsContent>
 
             <TabsContent value="source" className="min-h-0 flex-1 p-3">

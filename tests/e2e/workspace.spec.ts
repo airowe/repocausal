@@ -20,6 +20,11 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await expect(page.getByText("Provenance hashes")).toBeVisible();
   await expect(page.getByText("Context atlas")).toBeVisible();
   await expect(page.getByText("Documentation and ADR surfaces")).toBeVisible();
+  await page.goto("/?case=RC-02&tab=context");
+  const budget = page.getByRole("slider", { name: "Context budget percentage" });
+  await expect(budget).toBeVisible();
+  await budget.fill("45");
+  await expect(page.getByText(/projected out/)).toBeVisible();
 });
 
 test("judge mode drives the workspace and can be paused", async ({ page }) => {
@@ -85,4 +90,31 @@ test("shareable replay state opens the autonomous review and stays in the URL", 
   await page.getByRole("tab", { name: /Source/ }).click();
   await expect.poll(() => page.url()).toContain("tab=source");
   await expect.poll(() => page.url()).toContain("case=RC-02");
+});
+
+test("context delta and repair tournament explain what fragmented context missed", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=compare");
+  await expect(page.getByRole("region", { name: "Context delta" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repair tournament" })).toBeVisible();
+  await expect(page.getByText("decisive file missing").first()).toBeVisible();
+  await expect(page.getByText(/More than one repair passes the regression/)).toBeVisible();
+  await expect(page.getByText("src/services/user-service.ts").first()).toBeVisible();
+});
+
+test("causal path panel walks from a contributing node to the root-cause spine", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=graph");
+  const panel = page.getByRole("complementary", { name: "Causal paths" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("Root-cause spine").first()).toBeVisible();
+  await expect(panel.getByText("Contributing path").first()).toBeVisible();
+  await panel.getByRole("button", { name: /Missing cache invalidation/ }).first().click();
+  await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("hypothesis tournament ranks explanations and opens their support", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=evidence");
+  await expect(page.getByText("Hypothesis tournament").first()).toBeVisible();
+  await expect(page.getByText(/Supported explanations rank first/).first()).toBeVisible();
+  await page.getByRole("button", { name: /E1/ }).first().click();
+  await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
 });

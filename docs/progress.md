@@ -52,3 +52,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Linked hypotheses to their supporting evidence and added live request timing with cancellation.
 - Added unit and Playwright coverage for the new review, unsafe-patch rejection, impact map and shareable state.
 - Full verification remains green after the extension.
+
+## Final competition polish
+
+- Added a causal-path panel that ranks the root-cause spine ahead of contributing paths and opens any node in source.
+- Added a context delta across full, retrieval and counterfactual runs, including a file-visibility matrix centered on the decisive source file.
+- Added a repair tournament that ranks patches by verified behavior, root-cause agreement, patch scope and decisive-file coverage. It explicitly flags when multiple repairs pass the same test with different patch surfaces.
+- Added a context-pressure simulator derived from the recorded manifest. It shows retained files, protected evidence and the point where the root-cause file would be projected out. It is labeled as a projection and does not claim reduced-context accuracy.
+- Turned the hypothesis list into a ranked tournament with support links for every cited evidence item.
+- Extended Judge Mode narration to point at the context delta and repair tournament.
+- Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 9 Playwright checks passed, and the production build completed.

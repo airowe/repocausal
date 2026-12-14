@@ -2,6 +2,8 @@ import { AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, FlaskConical, Inf
 import type { BenchmarkReport, IncidentAnalysis } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { ContextDelta } from "./context-delta";
+import { RepairTournament } from "./repair-tournament";
 
 export function BenchmarkComparison({ report, className, incidents, onOpenMode }: { incidents?: IncidentAnalysis[]; report: BenchmarkReport | null; className?: string; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
   if (!report || report.aggregates.length === 0) {
@@ -58,6 +60,8 @@ export function BenchmarkComparison({ report, className, incidents, onOpenMode }
           <p className="text-[11px] text-muted">The last response used line zero. We excluded it from scoring. The five smaller cases below are a separate experiment.</p>
         </section>}
         {incidents && incidents.length > 1 && <ContextArena incidents={incidents} onOpenMode={onOpenMode} />}
+        {incidents && incidents.length > 1 && <ContextDelta incidents={incidents} onOpenMode={onOpenMode} />}
+        {incidents && incidents.length > 1 && <RepairTournament incidents={incidents} onOpenMode={onOpenMode} />}
         <div className="grid gap-3 md:grid-cols-3">
           {report.aggregates.map((aggregate) => (
             <div key={aggregate.mode} className="panel rounded-lg p-3">

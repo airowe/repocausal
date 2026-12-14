@@ -25,13 +25,15 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 
 ## Investigation features
 
-- Interactive causal graph with verified cross-file evidence.
+- Interactive causal graph with verified cross-file evidence and a ranked causal-path walkthrough.
 - Source inspector with exact line highlighting and repository evidence heat ranking.
+- Hypothesis tournament that ranks explanations and links every supporting citation.
 - Proposed unified diff, regression recommendations and isolated red-to-green verification.
 - Autonomous local review with accept/review/reject decisions, risk scoring, findings and a cross-case triage queue.
 - Test impact map covering blast radius, impacted subsystems, protective tests and the recommended command.
 - Side-by-side context arena for full, retrieval-limited and counterfactual replays.
-- Context atlas showing token composition, largest files, and documentation/ADR surfaces.
+- Context delta and repair tournament showing what each policy saw and which patch it produced.
+- Context atlas showing token composition, largest files, and documentation/ADR surfaces, plus a local context-pressure simulator.
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review and context receipt.

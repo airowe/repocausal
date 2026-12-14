@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Download, FileWarning, Fingerprint, Layers3, ShieldCheck } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, Download, FileWarning, Fingerprint, Gauge, Layers3, ShieldCheck } from "lucide-react";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { formatBytes, formatNumber } from "@/lib/utils";
+import { projectContextBudget } from "@/lib/analysis/comparison-insights";
 
 export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }) {
   const [showExcluded, setShowExcluded] = useState(false);
+  const [budgetPct, setBudgetPct] = useState(100);
   const receipt = analysis.contextReceipt;
   const excludedCounts = receipt.filesExcluded.reduce<Record<string, number>>((counts, file) => {
     counts[file.reason] = (counts[file.reason] ?? 0) + 1;
@@ -24,6 +26,11 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
   const totalEstimated = Math.max(1, categoryEntries.reduce((sum, [, value]) => sum + value.tokens, 0));
   const topFiles = [...receipt.filesIncluded].sort((left, right) => right.estimatedTokens - left.estimatedTokens).slice(0, 8);
   const knowledgeFiles = receipt.filesIncluded.filter((file) => file.category === "documentation" || /(?:^|\/)(?:adr|architecture|design|decision)/i.test(file.path)).slice(0, 10);
+  const protectedPaths = useMemo(() => [...new Set([analysis.rootCause.filePath, ...analysis.evidence.map((item) => item.filePath)])], [analysis]);
+  const projection = useMemo(() => projectContextBudget(receipt, receipt.estimatedTokens * budgetPct / 100, protectedPaths), [budgetPct, protectedPaths, receipt]);
+  const protectedRetained = Object.values(projection.protectedRetained).filter(Boolean).length;
+  const rootCauseRetained = projection.protectedRetained[analysis.rootCause.filePath] ?? false;
+  const droppedByPath = new Map(receipt.filesIncluded.map((file) => [file.path, file]));
 
   function exportReceipt() {
     download(`${analysis.caseId ?? analysis.id}-context-receipt.json`, JSON.stringify(receipt, null, 2), "application/json");
@@ -67,6 +74,55 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
           <div className="mono mt-2 flex justify-between text-[9px] text-faint">
             <span>0</span>
             <span>{formatNumber(receipt.contextWindowTokens)} token window</span>
+          </div>
+        </section>
+
+        <section className="panel rounded-lg p-4" aria-label="Context pressure simulator">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-[12px] font-medium text-ink"><Gauge className="size-3.5 text-amber" /> Context pressure simulator</h3>
+              <p className="mt-1 text-[10px] text-faint">Project what survives a smaller budget from this recorded manifest. This does not rerun Savant or claim accuracy at the reduced size.</p>
+            </div>
+            <Badge variant="outline">local projection</Badge>
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_270px]">
+            <div>
+              <div className="flex items-center justify-between text-[10px] text-faint">
+                <label htmlFor="context-budget">Budget retained from this package</label>
+                <span className="mono text-amber">{budgetPct}%</span>
+              </div>
+              <input
+                id="context-budget"
+                aria-label="Context budget percentage"
+                type="range"
+                min={5}
+                max={100}
+                step={5}
+                value={budgetPct}
+                onChange={(event) => setBudgetPct(Number(event.target.value))}
+                className="mt-3 w-full accent-[#d9ad63]"
+              />
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <ProjectionMetric label="files kept" value={`${projection.retained.length}/${receipt.filesIncluded.length}`} />
+                <ProjectionMetric label="tokens" value={formatNumber(projection.retainedTokens)} />
+                <ProjectionMetric label="protected" value={`${protectedRetained}/${protectedPaths.length}`} tone={protectedRetained === protectedPaths.length ? "green" : "red"} />
+              </div>
+              <div className={rootCauseRetained ? "mt-3 rounded border border-green/20 bg-green/[0.04] px-3 py-2 text-[10px] text-green" : "mt-3 rounded border border-red/20 bg-red/[0.04] px-3 py-2 text-[10px] text-red"}>
+                {rootCauseRetained ? "The diagnosed root-cause file remains in the projected context." : "The diagnosed root-cause file is projected out. Accuracy at this budget is not claimed."}
+              </div>
+            </div>
+            <div className="rounded border border-line bg-[#0a0d12] p-2">
+              <div className="flex items-center justify-between text-[9px] text-faint"><span>Projected exclusions</span><span className="mono">{projection.dropped.length}</span></div>
+              <div className="mt-1.5 max-h-28 space-y-1 overflow-auto">
+                {projection.dropped.slice(0, 8).map((path) => (
+                  <div key={path} className="mono flex items-center justify-between gap-2 text-[8px]">
+                    <span className="truncate text-muted" title={path}>{path}</span>
+                    <span className="shrink-0 text-faint">{formatNumber(droppedByPath.get(path)?.estimatedTokens ?? 0)}</span>
+                  </div>
+                ))}
+                {projection.dropped.length === 0 && <div className="text-[8px] text-green">Nothing excluded at the recorded size.</div>}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -197,6 +253,10 @@ function categoryColor(category: string): string {
   if (category === "documentation") return "#8b95a7";
   if (category === "manifest") return "#df7d7d";
   return "#5d6676";
+}
+
+function ProjectionMetric({ label, value, tone }: { label: string; value: string; tone?: "green" | "red" }) {
+  return <div className="rounded border border-line bg-[#0a0d12] px-2 py-1.5"><div className={`mono text-[11px] ${tone === "green" ? "text-green" : tone === "red" ? "text-red" : "text-ink"}`}>{value}</div><div className="text-[7px] uppercase text-faint">{label}</div></div>;
 }
 
 function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {

@@ -22,6 +22,9 @@ interface EvidencePanelProps {
 }
 
 export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }: EvidencePanelProps) {
+  const rankedHypotheses = [...analysis.hypotheses].sort((left, right) =>
+    hypothesisRank(left.status) - hypothesisRank(right.status) || right.confidence - left.confidence
+  );
   return (
     <aside className="flex min-h-0 min-w-0 w-full flex-col border-l border-line bg-panel/70">
       <div className="border-b border-line px-3 py-3">
@@ -79,15 +82,17 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
 
         <section className="px-3 py-3">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-[10px] font-medium uppercase tracking-[0.1em] text-faint">Alternative hypotheses</h3>
-            <GitBranch className="size-3 text-faint" />
+            <h3 className="text-[10px] font-medium uppercase tracking-[0.1em] text-faint">Hypothesis tournament</h3>
+            <div className="flex items-center gap-1"><span className="mono text-[8px] text-faint">{rankedHypotheses.length} ranked</span><GitBranch className="size-3 text-faint" /></div>
           </div>
+          <p className="mb-2 text-[9px] leading-3.5 text-faint">Supported explanations rank first, then open hypotheses, then rejected alternatives. Confidence breaks ties.</p>
           <div className="space-y-2">
-            {analysis.hypotheses.map((hypothesis) => {
+            {rankedHypotheses.map((hypothesis, rank) => {
               const Icon = hypothesis.status === "supported" ? CheckCircle2 : hypothesis.status === "rejected" ? XCircle : CircleHelp;
               return (
                 <div key={hypothesis.id} className={cn("rounded border border-line bg-[#0a0d12] p-2", hypothesis.supportingEvidenceIds.includes(selectedEvidenceId ?? "") && "border-cyan/40")}>
                   <div className="flex items-start gap-1.5">
+                    <span className="mono mt-0.5 flex size-4 shrink-0 items-center justify-center rounded bg-white/[0.045] text-[8px] text-faint">#{rank + 1}</span>
                     <Icon className={cn("mt-0.5 size-3 shrink-0", hypothesis.status === "supported" ? "text-green" : hypothesis.status === "rejected" ? "text-red" : "text-amber")} />
                     <p className="text-[10px] leading-4 text-muted">{hypothesis.statement}</p>
                   </div>
@@ -101,10 +106,15 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
                     <Quote className="mt-0.5 size-2.5 shrink-0 text-faint" />
                     <p className="text-[9px] leading-3.5 text-faint"><strong>Check</strong> {hypothesis.falsificationCheck}<br />{hypothesis.result}</p>
                   </div>
-                  {hypothesis.supportingEvidenceIds[0] && (
-                    <button onClick={() => onSelectEvidence(hypothesis.supportingEvidenceIds[0])} className="mt-1.5 flex items-center gap-1 text-[8px] text-cyan hover:text-ink">
-                      Open supporting evidence <ArrowUpRight className="size-2.5" />
-                    </button>
+                  {hypothesis.supportingEvidenceIds.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                      <span className="text-[8px] text-faint">support</span>
+                      {hypothesis.supportingEvidenceIds.map((evidenceId, index) => (
+                        <button key={evidenceId} onClick={() => onSelectEvidence(evidenceId)} className="flex items-center gap-0.5 rounded border border-cyan/20 bg-cyan/[0.035] px-1 py-0.5 text-[8px] text-cyan hover:border-cyan/40 hover:text-ink">
+                          E{index + 1}<ArrowUpRight className="size-2" />
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               );
@@ -114,4 +124,10 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
       </div>
     </aside>
   );
+}
+
+function hypothesisRank(status: "supported" | "open" | "rejected"): number {
+  if (status === "supported") return 0;
+  if (status === "open") return 1;
+  return 2;
 }

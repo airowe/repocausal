@@ -107,7 +107,7 @@ The Next.js App Router interface has seven primary views:
 - benchmark comparison,
 - autonomous review and test impact.
 
-The repository sidebar ranks files by evidence heat. Workspace state for case, tab and evidence is mirrored into the URL for shareable replay links. The autonomous review is a deterministic local critic, not a second Savant call. The comparison view places full-context, retrieval and counterfactual replays side by side. The context view adds a token-composition atlas and identifies documentation/ADR surfaces. Live requests expose elapsed time and cancellation without pretending to stream server sub-stages.
+The repository sidebar ranks files by evidence heat. Workspace state for case, tab and evidence is mirrored into the URL for shareable replay links. The autonomous review is a deterministic local critic, not a second Savant call. The comparison view places full-context, retrieval and counterfactual replays side by side, then exposes a file-visibility delta and a repair tournament. The graph view ranks root-cause and contributing paths. The context view adds a token-composition atlas, identifies documentation/ADR surfaces, and projects how a reduced budget changes file retention. The evidence rail ranks hypotheses and links each supporting citation. Live requests expose elapsed time and cancellation without pretending to stream server sub-stages.
 
 Judge Mode drives those views through an eight-step, sub-90-second sequence. It is replayable from local data. Curated fixtures are labeled separately from cached or live Savant output.
 
