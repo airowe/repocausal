@@ -134,3 +134,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Mapped RepoCausal against AI debugging, code review, incident response, mobile runtime and CI/sandbox categories.
 - Identified the strongest differentiation as auditable single-request context, counterfactual evidence, isolated patch verification and provider-neutral execution.
 - Identified the largest product gaps as PR creation, native telemetry/SDK ingestion, on-call lifecycle, real device execution and enterprise governance.
+
+## Competitive gap roadmap
+
+- Sequenced the competitive gaps into five milestones from trustworthy baseline through enterprise deployment.
+- Defined control-plane, execution-plane and evidence-plane responsibilities.
+- Prioritized inbox security and CI before broader integrations.
+- Set GitHub PR workflow, a real mobile provider run and signed telemetry intake as the next product milestones.
