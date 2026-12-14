@@ -12,7 +12,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -24,7 +24,6 @@
     "build:cli": "esbuild scripts/cli.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js && chmod +x dist/cli.js"
   },
   "dependencies": {
-    "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-slot": "^1.2.4",
     "@radix-ui/react-tabs": "^1.1.13",
@@ -35,7 +34,6 @@
     "commander": "^14.0.2",
     "ignore": "^7.0.5",
     "lucide-react": "^0.468.0",
-    "monaco-editor": "^0.55.1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

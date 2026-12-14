@@ -14,3 +14,27 @@ Started the remaining comparison calls and two seeded Zod requests. Initial ceil
 - Next highest-value action is owner review of the recording, eligibility, public repository and X copy. The deadline is December 15 at 23:59 Pacific. The free offer ends earlier.
 
 Final accounting at 17:28 Pacific · 30 ledger entries including failures, repeats, smoke and scale. The local request guard reserves 33 of 38 slots to allow for earlier concurrent work. Exact provider billing cannot be reconstructed from timeouts. No benchmark processes remain. The published replay set is pinned independently of later private cache writes.
+
+## December 13, evening ET · continuation
+
+- Re-ran the offline verification pass. Typecheck, lint, 11 unit/integration tests, and all five benchmark red-to-green checks passed.
+- Sent one small Savant smoke request. It returned `SMOKE_OK` with 48 input and 62 output tokens.
+- Rebuilt the complete 15-cell benchmark report from cached Savant responses. No new benchmark calls were needed for the final report.
+- Final five-case aggregates: full context 100% root-cause location, 100% evidence recall, 100% verified fixes. Two-file retrieval 60%, 53%, 100%. Decisive-file counterfactual 0%, 65%, 20%.
+- Preserved the 750,300-token seeded Zod replay as the real-world scale case. Savant located `core/regexes.ts:14-16`; its patch restored the pinned upstream tree and passed the eight/nine/default boundary checks.
+- Request accounting is conservative. The sanitized ledger has 30 entries. The atomic local guard reserved 33 of the 38-attempt ceiling for earlier concurrent, aborted or in-flight work. No further live requests are planned.
+- Reconciled documentation with the measured artifacts, including the honest RC-01 retrieval nuance and the limits of one run per cell.
+- Remaining blockers are external: public repository, recorded demo, X post, entry form, eligibility confirmation and owner authorization. No technical blocker remains.
+- Next highest-value action is final QA and a clean commit, followed by recording the approved demo.
+
+## Final QA
+
+- `pnpm install --frozen-lockfile --offline` passed.
+- `pnpm typecheck` passed with Next type generation.
+- `pnpm lint` passed.
+- `pnpm test` passed, 10 files and 19 tests.
+- `pnpm build` passed.
+- `pnpm test:e2e` passed, 5 Playwright tests.
+- `pnpm benchmark:offline --published --verify-patches` reproduced all 15 published cells from `data/replays` with no API calls.
+- Secret scan found only intentional fake credentials in the redaction test. No `.env` file is tracked.
+- Ready for a local milestone commit. External publication and submission still require owner authorization.

@@ -23,3 +23,54 @@ The three conditions use the same model, schema and core instructions. A short i
 ## Controlled live runs
 
 After confirming billing, use `pnpm benchmark --live --verify-patches --max-calls 15`. Restrict with --cases and --modes. Use `pnpm tsx scripts/experiments.ts --cases RC-02 --critic` for offline variant replay. A live experiment additionally requires --live --confirm-free and a maximum call count. The trace and falsification prompts are separate primary diagnoses. The critic receives the baseline candidate in a separate request. Failures stop the experiment. The initial 38-attempt guard uses atomic local slots, including timeouts. Do not delete that state during a sprint.
+
+## Recorded five-case results
+
+Five deterministic fixtures, `subq-savant-1.4`, one Savant run per case and mode.
+
+| Mode | Root cause | Evidence recall | Causal coverage | Patch applicable | Tests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full context | 100% | 100% | 90% | 100% | 100% |
+| Retrieval, 2 files | 60% | 53% | 75% | 100% | 100% |
+| Counterfactual, decisive file removed | 0% | 65% | 75% | 20% | 20% |
+
+All 15 structured outputs were valid. Full context averaged about 1,486 provider input tokens, retrieval about 801, and counterfactual about 1,351. Latency was long and variable.
+
+| Case | Mode | Root cause | Evidence P | Evidence R | Causal | Patch | Tests | Input tokens | Latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RC-01 | counterfactual | 0.0% | 25.0% | 66.7% | 100.0% | no | 0.0% | 1515 | 151s |
+| RC-01 | full-context | 100.0% | 50.0% | 100.0% | 75.0% | yes | 100.0% | 1600 | 121s |
+| RC-01 | retrieval | 100.0% | 100.0% | 66.7% | 100.0% | yes | 100.0% | 785 | 97s |
+| RC-02 | counterfactual | 0.0% | 37.5% | 50.0% | 50.0% | no | 0.0% | 1346 | 121s |
+| RC-02 | full-context | 100.0% | 66.7% | 100.0% | 75.0% | yes | 100.0% | 1509 | 33s |
+| RC-02 | retrieval | 0.0% | 50.0% | 50.0% | 25.0% | yes | 100.0% | 855 | 179s |
+| RC-03 | counterfactual | 0.0% | 28.6% | 66.7% | 50.0% | no | 0.0% | 1217 | 174s |
+| RC-03 | full-context | 100.0% | 42.9% | 100.0% | 100.0% | yes | 100.0% | 1364 | 285s |
+| RC-03 | retrieval | 100.0% | 75.0% | 66.7% | 100.0% | yes | 100.0% | 821 | 171s |
+| RC-04 | counterfactual | 0.0% | 37.5% | 66.7% | 100.0% | yes | 100.0% | 1399 | 107s |
+| RC-04 | full-context | 100.0% | 42.9% | 100.0% | 100.0% | yes | 100.0% | 1515 | 111s |
+| RC-04 | retrieval | 0.0% | 33.3% | 33.3% | 75.0% | yes | 100.0% | 771 | 171s |
+| RC-05 | counterfactual | 0.0% | 60.0% | 75.0% | 75.0% | no | 0.0% | 1277 | 217s |
+| RC-05 | full-context | 100.0% | 50.0% | 100.0% | 100.0% | yes | 100.0% | 1443 | 91s |
+| RC-05 | retrieval | 100.0% | 50.0% | 50.0% | 75.0% | yes | 100.0% | 774 | 138s |
+
+The strongest signal is localization. Full context found 5/5 root causes, retrieval found 3/5, and removing the decisive file produced 0/5. Retrieval still succeeded on RC-01, RC-03 and RC-05. On RC-01 it scored higher overall because it cited less extraneous evidence. That nuance stays in the report.
+
+The counterfactual is a negative control, not proof that the model cannot infer. RC-04 still produced an applicable passing patch without the true root-cause file. Tests alone can be satisfied without the correct causal location.
+
+## Verified Zod scale replay
+
+`data/scale/full-context.json` records a seeded off-by-one regression in the MIT-licensed Zod 4.6.7 v4 source tree. The snapshot is 245 files and 750,300 provider input tokens. Savant cited `core/regexes.ts:14–16` with a verified root cause.
+
+`pnpm tsx scripts/verify-scale.ts` applies the recorded diff in a temporary copy and requires the repaired tree to match the pinned upstream digest before executing anything. It then exercises the public API for eight, nine and default-length inputs. The result was red to green, and the restored tree hash matched. This is a seeded regression in real code, not an upstream Zod bug.
+
+Two retrieval attempts around the scale case failed schema validation, one for empty regression paths and one for a zero root line. One full-context attempt timed out. Those attempts are in the ledger and do not contribute to the five-case averages. The successful replay is separated from the scored fixtures.
+
+## API accounting
+
+- `data/api-call-ledger.jsonl` has 30 entries, including timeouts, invalid outputs, repeats, smoke and scale work.
+- `.repocausal/requests` reserved 33 request slots for earlier concurrent, aborted or in-flight work.
+- The sprint ceiling was 38 attempts.
+- Conservatively, at most five slots remain by the reserved count, or eight by the completed ledger.
+- No further live requests were made during documentation and QA.
+- The promotion banner gave a free Savant cutoff of `2026-12-14T08:00:00Z`. Paid usage also qualifies. No paid usage was intentionally incurred.

@@ -14,3 +14,142 @@ A Next.js App Router server loads reviewed JSON snapshots. The browser receives 
 ## Storage
 
 The private cache lives under .repocausal/cache/analyses. Portable fixture responses live under data/replays. data/demo supplies default investigations. data/scale contains the seeded Zod experiment. data/benchmark-results/latest.json supplies the comparison panel. Each artifact records its own provenance. Raw model JSON is retained separately from normalized citations in replay records. The response hash covers the provider payload, which is not redistributed.
+
+## System view
+
+```mermaid
+flowchart LR
+  A[Repository] --> B[Ingestion]
+  B --> C[Filter and redact]
+  C --> D[Deterministic context pack]
+  D --> E[Context receipt]
+  D --> F[Savant Responses API]
+  G[Bug report] --> F
+  F --> H[Structured output validation]
+  H --> I[Evidence verification]
+  I --> J[Causal incident]
+  H --> K[Patch proposal]
+  K --> L[Isolated verification]
+  L --> J
+  J --> M[Next.js investigation UI]
+  J --> N[CLI and exports]
+  J --> O[Filesystem cache]
+```
+
+## Modules
+
+### Ingestion
+
+`src/lib/ingestion` owns repository discovery and context construction.
+
+- Recursive deterministic walk with sorted entries.
+- `.gitignore` support plus default exclusions for VCS metadata, dependencies, build output, caches, lockfiles, minified assets, source maps, and logs.
+- Symlinks are not followed.
+- Binary detection uses NUL bytes and control-character density.
+- Secret-bearing paths such as `.env`, credentials, private keys, and keystores are excluded. `.env.example` remains eligible.
+- Content redaction covers private keys, bearer tokens, common API key shapes, AWS access keys, assigned secret values, and URL credentials.
+- Per-file SHA-256 hashes feed a repository hash and a context manifest hash.
+- Token counts are conservative estimates. They are labeled as estimates because Savant's tokenizer is not exposed.
+
+### Context packing
+
+`packRepositoryContext` renders one fenced repository block with explicit untrusted-data instructions. File markers are sanitized so repository content cannot close the fence.
+
+Supported policies:
+
+- **Full context.** Deterministic priority order until the context budget is reached.
+- **Retrieval baseline.** Top files by lexical score over the incident and file content. The benchmark uses two whole files as an intentionally constrained baseline.
+- **Counterfactual.** Full context with specified decisive paths removed.
+
+The receipt records included files, exclusion reasons, redactions, estimated utilization, packing strategy, and hashes. Ground truth is never part of this input.
+
+### Savant intelligence
+
+`src/lib/analysis` owns the model boundary.
+
+- Direct server-side `fetch` to `POST https://api.subq.ai/v1/responses`.
+- Model defaults to `subq-savant-1.4`.
+- Strict JSON Schema response format using only the documented structured-output keywords.
+- Zod validates the response after JSON extraction.
+- Reasoning text is ignored. Only the final message text is parsed.
+- Timeouts, retryable `429`/`5xx` responses, and exponential backoff are bounded.
+- The API key is read from the server environment and never included in errors or logs.
+
+### Evidence verification
+
+`verifyModelAnalysis` checks every model reference against the exact files supplied to the model.
+
+Rejected references include missing paths, absolute paths, traversal, inverted ranges, and ranges beyond the file. Accepted evidence gets its real excerpt and a verified flag. Causal nodes with invalid locations lose their path and half their confidence. Edges with missing endpoints are removed. Hypothesis support IDs are pruned when their evidence was rejected.
+
+The UI never presents an unverified path as verified evidence.
+
+### Patch verification
+
+`verifyPatch` copies the repository into `.repocausal/verification/<run>/repo`. It validates every diff path, performs a patch dry run, optionally runs the trusted test command before the repair, applies the patch, and optionally runs the test again.
+
+The user's working tree is never patched. Test commands come from benchmark metadata or an explicit user option, not from model output.
+
+### Persistence
+
+`FileAnalysisCache` stores validated analyses under `.repocausal/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version.
+
+Cached incident reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
+
+### Presentation
+
+The Next.js App Router interface has six primary views:
+
+- causal graph,
+- source evidence,
+- proposed patch,
+- verification timeline,
+- context receipt,
+- benchmark comparison.
+
+Judge Mode drives those views through an eight-step, sub-90-second sequence. It is replayable from local data. Curated fixtures are labeled separately from cached or live Savant output.
+
+## Shared contracts
+
+`src/lib/contracts.ts` is the boundary between modules. It defines:
+
+- model-output schemas,
+- verified incident schemas,
+- evidence and causal graph shapes,
+- context receipts,
+- benchmark manifests and metrics,
+- API request validation.
+
+The model-facing JSON Schema is intentionally separate from the domain schema. The model does not get to assert fields such as `verified`, `excerpt`, usage, latency, or provenance.
+
+## Security boundaries
+
+| Boundary | Control |
+| --- | --- |
+| Repository to context | Ignore rules, binary checks, secret-path exclusion, content redaction, fencing, untrusted-data instructions |
+| Context to Savant | Explicit authorization, server-only key, no browser credential |
+| Savant to filesystem | Zod validation, relative-path checks, line-range verification against included source |
+| Patch to execution | Isolated copy, trusted command source, dry run, path validation |
+| Cache to replay | Hashed key, strict file mode, provenance relabeling |
+| UI to API | Runtime request validation, no key in response |
+
+## Key decisions
+
+**Single primary request.** The diagnosis is not a chain of retrieval agents. One Savant request sees the packed repository and returns the complete structured analysis. Secondary critic or experiment passes are separate and labeled.
+
+**Deterministic packing.** The same repository, ignore rules, policy, and incident produce the same manifest hash. Priority ordering avoids filesystem-dependent input.
+
+**Structured output plus post-validation.** JSON Schema improves shape reliability, while local validation handles truthfulness about paths and lines.
+
+**Ground truth outside the repository.** Benchmark manifests live beside each fixture, not inside the directory that is packed for the model.
+
+**Offline judge experience.** A live API is not required to demonstrate the interface. The provenance label prevents fixture replay from being mistaken for a model response.
+
+## Known limits
+
+- Token estimates can differ from Savant's actual tokenization.
+- The retrieval baseline is deliberately small and lexical. It is a controlled comparison, not a claim about every production RAG system.
+- The five benchmark fixtures are small. They test cross-file reasoning mechanics, not performance on multi-million-token monorepos.
+- One run per benchmark cell is directional evidence. There is no confidence interval.
+- Patch verification depends on the fixture's trusted test command.
+- Local filesystem caching is not a multi-tenant store.
+- The real-world OSS scale case is a seeded regression in a Zod snapshot. Its recorded 750,300-token replay is verified, while surrounding retrieval attempts were mixed. It is reported separately in [evaluation.md](evaluation.md).

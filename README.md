@@ -1,8 +1,10 @@
 # RepoCausal
 
-**750,300 input tokens. 245 files. One extra character.** We seeded a regression in Zod 4.6.7. In one request Savant traced it to lines 14–16 of core/regexes.ts. Its proposed diff restored the upstream tree byte for byte. The default validator and both boundary cases were checked against the public API.
+**750,300 input tokens. 245 files. One extra character.** We seeded a regression in Zod 4.6.7. In one request Savant traced it to lines 14–16 of `core/regexes.ts`. Its proposed diff restored the upstream tree byte for byte. The default validator and both boundary cases were checked against the public API.
 
 [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
+
+RepoCausal is a repository-scale root-cause analysis engine built for Subquadratic's Contextmaxxing Competition. It gives Savant the whole filtered repository in one request, asks for a causal chain, verifies every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
 ## Run the offline demo
 
@@ -17,7 +19,21 @@ Open [the investigation](http://127.0.0.1:3000). Choose **Judge mode** for a gui
 
 ## How we use Savant
 
-One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-text/) request gives subq-savant-1.4 an incident and a deterministic repository package. Savant returns a graph, evidence, alternative explanations, a unified diff and regression checks under a strict schema. RepoCausal resolves citations against the actual input, caches results and verifies eligible repairs locally. Retrieval and evidence-removal runs are independent calls. No second model supplies the primary answer.
+One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-text/) request gives `subq-savant-1.4` an incident and a deterministic repository package. Savant returns a graph, evidence, alternative explanations, a unified diff and regression checks under a strict schema. RepoCausal resolves citations against the actual input, caches results and verifies eligible repairs locally. Retrieval and evidence-removal runs are independent calls. No second model supplies the primary answer.
+
+The API key stays server-side. Repository content is fenced as untrusted data. Secret paths are excluded and common credentials are redacted. Private repository material is sent only after explicit authorization.
+
+## Measured five-case comparison
+
+Five deterministic debugging repositories, the same model and instruction contract, one run per cell.
+
+| Mode | Root cause | Evidence recall | Causal coverage | Patch applicable | Tests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full context | 100% | 100% | 90% | 100% | 100% |
+| Retrieval, 2 files | 60% | 53% | 75% | 100% | 100% |
+| Counterfactual, decisive file removed | 0% | 65% | 75% | 20% | 20% |
+
+Small fixtures and one run per cell make this directional, not statistically conclusive. On RC-01 the retrieval baseline scored higher overall because it returned less extraneous evidence. See [evaluation](docs/evaluation.md) and [paired results](docs/results.md).
 
 ## Local use
 
@@ -30,13 +46,27 @@ pnpm tsx scripts/replay.ts
 pnpm benchmark:offline --published --verify-patches
 ```
 
-For live analysis, provide SUBQ_API_KEY to the server process through your secret manager. Check billing first. Inspect the repository and report for confidential data. Only authorize material you can share with SubQ.
+For live analysis, provide `SUBQ_API_KEY` to the server process through your secret manager. Check billing first. Inspect the repository and report for confidential data. Only authorize material you can share with SubQ.
 
 ```sh
 pnpm cli analyze ./my-project --bug "Profile returns the old email after an update" --authorize --verify-patch --out incident.json
 ```
 
-Repeat with --offline in place of --authorize for a cache-only run. For local browser analysis launch with REPOCAUSAL_ROOT set to the directory containing authorized repositories. Use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space. Only reviewed benchmark tree pairs can run tests.
+Repeat with `--offline` in place of `--authorize` for a cache-only run. For local browser analysis launch with `REPOCAUSAL_ROOT` set to the directory containing authorized repositories. Use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space. Only reviewed benchmark tree pairs can run tests.
+
+## Project map
+
+```text
+src/lib/ingestion       scan, filtering, redaction, token estimate, context packing
+src/lib/analysis        Savant client, prompt, JSON Schema, evidence and patch verification
+src/lib/benchmark       reviewed snapshots and deterministic scoring
+src/lib/persistence     private cache and portable replay storage
+src/lib/demo            replay loading and fixture construction
+src/components          investigation workspace, graph, inspector, Judge Mode, live analysis
+benchmarks              five failing repositories with ground truth and known-good repairs
+scripts                 CLI, benchmark, replay, reporting, scale, smoke and recording
+docs                    architecture, evaluation, results, competition, demo, submission
+```
 
 ## Checks and deployment
 
@@ -47,8 +77,12 @@ pnpm test:e2e
 pnpm build && pnpm start
 ```
 
-Deploy the repository with Node and its data and benchmarks directories. Use the container recipe for a replay-only server. Cache and API calls are unnecessary on that server.
+Deploy the repository with Node and its `data` and `benchmarks` directories. Use the container recipe for a replay-only server. Cache and API calls are unnecessary on that server.
 
 [Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
 
 Built with Next.js, React, Tailwind, React Flow, Radix, Lucide, Commander, Zod, Vitest and Playwright. The scale case uses a modified copy of [Zod](https://github.com/colinhacks/zod) under its [MIT license](docs/ZOD-LICENSE). The seeded defect belongs to this experiment.
+
+## License
+
+RepoCausal is released under the MIT license. See [`LICENSE`](LICENSE).

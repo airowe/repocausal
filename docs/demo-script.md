@@ -31,3 +31,23 @@ Start at 1600 × 1000 on ZOD-01. The recording is silent. This is the accompanyi
 
 **81–90 · Close**
 “Try RC-02. In that case two different patches pass the same test. RepoCausal shows you where they differ so you can decide which one belongs in your codebase.”
+
+## Alternate RC-02 segment
+
+Use this when the recording focuses on the scored five-case comparison rather than Zod.
+
+1. **Incident.** A user update succeeded, but the next profile read returned the old email.
+2. **Receipt.** The single request is auditable by repository hash, manifest hash, token estimate and redactions.
+3. **Graph.** The mutation writes the authoritative store while a process-level cache retains the old record.
+4. **Evidence.** `src/services/user-service.ts:12–15` updates the store without invalidating the cache.
+5. **Retrieval.** The two-file baseline missed this root cause. Across five cases, full context located 5/5 and retrieval located 3/5.
+6. **Repair.** The diff calls the existing cache invalidation method at the mutation boundary.
+7. **Verification.** The trusted regression test failed before the patch and passed after it in an isolated copy.
+8. **Export.** The incident, evidence, hypotheses, patch, verification and context receipt download as one report.
+
+## Recording checks
+
+- Keep the provenance badge visible. Curated fixtures are not Savant responses.
+- Do not show API keys, private repository paths, or hidden ground truth.
+- Use the measured numbers from `data/benchmark-results/latest.json`.
+- Prefer the Zod scale replay for the long-context hook and RC-02 for the causal-invalidation explanation.
