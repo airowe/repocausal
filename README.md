@@ -27,7 +27,7 @@ pnpm build:cli
 dist/cli.js --help
 pnpm tsx scripts/verify-scale.ts
 pnpm tsx scripts/replay.ts
-pnpm benchmark:offline --verify-patches
+pnpm benchmark:offline --published --verify-patches
 ```
 
 For live analysis, provide SUBQ_API_KEY to the server process through your secret manager. Check billing first. Inspect the repository and report for confidential data. Only authorize material you can share with SubQ.

@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-Run `pnpm tsx scripts/replay.ts` to restore portable analyses and independently check proposed diffs. Run `pnpm benchmark:offline --verify-patches`, then `pnpm tsx scripts/report.ts`. See [paired results](results.md). Private cache entries take precedence during development. Run from a clean checkout to reproduce the distributed selection.
+Run `pnpm tsx scripts/replay.ts` to restore portable analyses and independently check proposed diffs. Run `pnpm benchmark:offline --published --verify-patches`, then `pnpm tsx scripts/report.ts`. See [paired results](results.md). Private cache entries take precedence during development. Run from a clean checkout to reproduce the distributed selection.
 
 ## Cases and controls
 

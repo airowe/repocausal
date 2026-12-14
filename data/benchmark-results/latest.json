@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T01:26:51.854Z",
+  "generatedAt": "2026-12-14T01:28:25.005Z",
   "cases": [
     "RC-01",
     "RC-02",
@@ -16,7 +16,7 @@
     {
       "caseId": "RC-01",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-01-full-context",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -38,7 +38,7 @@
     {
       "caseId": "RC-01",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-01-retrieval",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -60,7 +60,7 @@
     {
       "caseId": "RC-01",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-01-counterfactual",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -82,7 +82,7 @@
     {
       "caseId": "RC-02",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-02-full-context",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -104,7 +104,7 @@
     {
       "caseId": "RC-02",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-02-retrieval",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -126,7 +126,7 @@
     {
       "caseId": "RC-02",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-02-counterfactual",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -148,7 +148,7 @@
     {
       "caseId": "RC-03",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-03-full-context",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -170,7 +170,7 @@
     {
       "caseId": "RC-03",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-03-retrieval",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -192,7 +192,7 @@
     {
       "caseId": "RC-03",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-03-counterfactual",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -214,7 +214,7 @@
     {
       "caseId": "RC-04",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-04-full-context",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -236,7 +236,7 @@
     {
       "caseId": "RC-04",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-04-retrieval",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -258,7 +258,7 @@
     {
       "caseId": "RC-04",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-04-counterfactual",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -280,7 +280,7 @@
     {
       "caseId": "RC-05",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-05-full-context",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -302,7 +302,7 @@
     {
       "caseId": "RC-05",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-05-retrieval",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",
@@ -324,7 +324,7 @@
     {
       "caseId": "RC-05",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-26-51-634Z-RC-05-counterfactual",
+      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "repocausal.prompt.v1",
       "schemaVersion": "repocausal.analysis.v1",

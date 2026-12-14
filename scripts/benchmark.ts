@@ -12,10 +12,11 @@ import {
 import { analyzeWithSavant } from "../src/lib/analysis/savant-client";
 import { analyzeRepository } from "../src/lib/analysis/analysis-service";
 import { scoreIncident } from "../src/lib/benchmark/scoring";
-import { writeJsonFile } from "../src/lib/persistence/file-store";
+import { FileAnalysisCache, writeJsonFile } from "../src/lib/persistence/file-store";
 
 interface Options {
   offline?: boolean;
+  published?: boolean;
   live?: boolean;
   cases?: string;
   modes?: string;
@@ -24,6 +25,7 @@ interface Options {
 }
 
 const program = new Command()
+  .option("--published", "score only the portable benchmark snapshots")
   .option("--offline", "use cached analyses only")
   .option("--live", "make authorized Savant API requests")
   .option("--cases <ids>", "comma-separated case IDs")
@@ -32,7 +34,7 @@ const program = new Command()
   .option("--verify-patches", "apply patches and run tests in isolated checkouts")
   .parse();
 const options = program.opts<Options>();
-const live = Boolean(options.live) && !options.offline;
+const live = Boolean(options.live) && !options.offline && !options.published;
 const maxCalls = Math.max(0, Number(options.maxCalls));
 if (!Number.isInteger(maxCalls) || maxCalls > 38) throw Error("Invalid request budget");
 let calls = 0;
@@ -74,6 +76,7 @@ for (const directory of allCaseDirs) {
         bugReport: manifest.bugReport,
         mode,
         offline: !live,
+        cache: options.published ? new FileAnalysisCache(path.join(root, "data", "replays")) : undefined,
         authorizeRemoteAnalysis: live,
         savant: async request => {
           const count = (await fs.readFile("data/api-call-ledger.jsonl", "utf8")).trim().split("\n").length;
