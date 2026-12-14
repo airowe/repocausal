@@ -12,3 +12,5 @@ Started the remaining comparison calls and two seeded Zod requests. Initial ceil
 - The trace variant failed. The experiment stopped before falsification and critic requests. Separate earlier runners overlapped, so the ledger includes repeated attempts. The initial budget reserves space conservatively for in-flight and interrupted work. No more live work is scheduled by this run.
 - Production build, typecheck, lint, compiled CLI replay, 19 Vitest checks, five Playwright checks, and a 69.56-second silent recording passed. Container build remains untested without Docker. No publishing, credentials changes or submission.
 - Next highest-value action is owner review of the recording, eligibility, public repository and X copy. The deadline is December 15 at 23:59 Pacific. The free offer ends earlier.
+
+Final accounting at 17:28 Pacific · 30 ledger entries including failures, repeats, smoke and scale. The local request guard reserves 33 of 38 slots to allow for earlier concurrent work. Exact provider billing cannot be reconstructed from timeouts. No benchmark processes remain. The published replay set is pinned independently of later private cache writes.

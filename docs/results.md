@@ -18,11 +18,11 @@ Matched cases RC-01, RC-02, RC-03, RC-04, RC-05
 |Input|Root location|Evidence precision|Recall|Hop coverage|Diff applied|Verified fixes|Mean input|Mean output|Mean seconds|
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 |full-context|100.0%|50.5%|100.0%|90.0%|100.0%|100.0%|1486.2|9977.8|128.3|
-|counterfactual|0.0%|37.7%|65.0%|75.0%|20.0%|20.0%|1350.8|15138.4|154.0|
+|counterfactual|0.0%|35.7%|65.0%|75.0%|40.0%|20.0%|1350.8|14911.2|153.5|
 
 ## Attempt accounting
 
-The ledger contains 29 entries, including 19 validated outputs. Transport failures and invalid responses are distinct from localization misses. No dollar estimate was supplied by the endpoint.
+The ledger contains 30 entries, including 20 validated outputs. Transport failures and invalid responses are distinct from localization misses. No dollar estimate was supplied by the endpoint.
 
 ## Seeded Zod experiment
 
