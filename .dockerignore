@@ -1,0 +1,14 @@
+**
+!package.json
+!pnpm-lock.yaml
+!*.config.*
+!tsconfig.json
+!next-env.d.ts
+!src/**
+!public/**
+!benchmarks/**
+!data/demo/**
+!data/replays/**
+!data/scale/**
+!data/benchmark-results/latest.json
+!docs/ZOD-LICENSE

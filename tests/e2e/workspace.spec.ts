@@ -1,0 +1,72 @@
+import { test, expect } from "@playwright/test";
+
+test("investigation workspace renders a verified causal replay", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("RepoCausal", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Root cause", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Causal graph")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Patch/ }).click();
+  await expect(page.getByText("Repair proposal")).toBeVisible();
+  await expect(page.getByText("proposed.patch")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Verify/ }).click();
+  await expect(page.getByText("Patch verification")).toBeVisible();
+  await expect(page.getByText("Regression suite after repair")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Context/ }).click();
+  await expect(page.getByText("Auditable context receipt")).toBeVisible();
+  await expect(page.getByText("Provenance hashes")).toBeVisible();
+});
+
+test("judge mode drives the workspace and can be paused", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Judge mode/i }).first().click();
+  await expect(page.getByText(/JUDGE 1\/8/)).toBeVisible();
+  await expect(page.getByText("A repository-scale incident")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText(/JUDGE 2\/8/)).toBeVisible();
+  await page.getByRole("button", { name: /Pause/ }).click();
+  await expect(page.getByRole("button", { name: /Resume/ })).toBeVisible();
+});
+
+test("replay exports the demonstrated incident and provenance", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Judge mode" }).click();
+  const replay = page.getByRole("region", { name: "Guided replay" });
+  await replay.getByRole("button", { name: "Pause" }).click();
+  for (let index = 2; index <= 8; index++) {
+    await replay.getByRole("button", { name: "Next" }).click();
+    await expect(replay.getByText(`JUDGE ${index}/8`)).toBeVisible();
+    if (index === 4) await expect(page.locator("code").first()).toBeVisible();
+  }
+  const downloaded = page.waitForEvent("download");
+  await replay.getByRole("button", { name: "Export report" }).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe("RC-02-incident.md");
+  const text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
+  expect(text).toContain("## Provenance");
+  expect(text).toContain("## Regression recommendations");
+  expect(text).toContain("## Source evidence");
+});
+
+test("mobile incident stays within viewport and exports JSON", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "Causal graph" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  expect((await downloaded).suggestedFilename()).toMatch(/-incident.json$/);
+});
+
+test("input switch changes the replay and restores the full-context repair", async ({page})=>{
+  await page.goto("/");
+  const nav = page.getByRole("navigation",{name:"Context policy"});
+  const original = await page.locator("h1").innerText();
+  await nav.getByRole("button",{name:/Top two/}).click();
+  await expect(page.locator("h1")).not.toHaveText(original);
+  await nav.getByRole("button",{name:/Full context/}).click();
+  await expect(page.locator("h1")).toHaveText(original);
+});

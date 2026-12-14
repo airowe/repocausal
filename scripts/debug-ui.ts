@@ -1,0 +1,14 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+await page.goto("http://localhost:3000");
+await page.waitForTimeout(800);
+await page.screenshot({ path: "artifacts/main.png", fullPage: true });
+await page.getByRole("button", { name: /Judge mode/i }).first().click();
+await page.waitForTimeout(800);
+await page.screenshot({ path: "artifacts/judge.png", fullPage: true });
+await page.keyboard.press("Escape");
+await page.getByRole("tab", { name: /Context/ }).click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: "artifacts/context.png", fullPage: true });
+await browser.close();

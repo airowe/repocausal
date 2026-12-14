@@ -1,0 +1,152 @@
+import { redactSecrets } from "@/lib/ingestion/redact";
+import { IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
+import { sha256, shortHash, stableStringify } from "@/lib/hash";
+import { packRepositoryContext } from "@/lib/ingestion/pack-context";
+import { scanRepository } from "@/lib/ingestion/scan-repository";
+import { FileAnalysisCache } from "@/lib/persistence/file-store";
+import { analyzeWithSavant, type SavantResult } from "./savant-client";
+import { verifyModelAnalysis } from "./verify-analysis";
+import { verifyPatch } from "./verify-patch";
+
+export interface AnalyzeRepositoryOptions {
+  repositoryPath: string;
+  bugReport: string;
+  mode?: AnalysisMode;
+  offline?: boolean;
+  authorizeRemoteAnalysis?: boolean;
+  testCommand?: string | null;
+  caseId?: string | null;
+  retrievalComparison?: RetrievalComparison | null;
+  contextWindowTokens?: number;
+  retrievalFileLimit?: number;
+  omitPaths?: string[];
+  cache?: FileAnalysisCache;
+  savant?: (input: Parameters<typeof analyzeWithSavant>[0]) => Promise<SavantResult>;
+  verifyPatchResult?: boolean;
+}
+
+export interface AnalyzeRepositoryResult {
+  incident: IncidentAnalysis;
+  sources: Record<string, string>;
+  cacheHit: boolean;
+  cacheKey: string;
+}
+
+export async function analyzeRepository(options: AnalyzeRepositoryOptions): Promise<AnalyzeRepositoryResult> {
+  const bugReport = redactSecrets(options.bugReport).content;
+  const mode = options.mode ?? "full-context";
+  const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+  const scan = await scanRepository(options.repositoryPath);
+  if (mode === "counterfactual" && !options.omitPaths?.some(name => scan.files.some(file=>file.path===name))) {
+    throw Error("Counterfactual analysis requires an included repository-relative path to omit.");
+  }
+  const packed = packRepositoryContext(scan, {
+    mode,
+    bugReport,
+    contextWindowTokens: options.contextWindowTokens,
+    retrievalFileLimit: options.retrievalFileLimit,
+    omitPaths: options.omitPaths
+  });
+  const sources = Object.fromEntries(packed.includedFiles.map(file => [file.path, file.content]));
+  const cacheKey = sha256(stableStringify({
+    repositoryHash: packed.repositoryHash,
+    contextManifest: packed.receipt.manifestSha256,
+    packingStrategy: packed.receipt.packingStrategy,
+    bugReport,
+    mode,
+    model,
+    promptVersion: PROMPT_VERSION,
+    schemaVersion: SCHEMA_VERSION
+  }));
+  const cache = options.cache ?? new FileAnalysisCache();
+  const cached = await cache.get(cacheKey);
+  if (cached?.incident) {
+    const replay = IncidentAnalysisSchema.parse(cached.incident);
+    if (options.verifyPatchResult && replay.patch.diff) {
+      replay.verification = await verifyPatch({ repositoryPath: scan.root, diff: replay.patch.diff, testCommand: options.testCommand });
+    }
+    return {
+      sources,
+      cacheHit: true,
+      cacheKey,
+      incident: {
+        ...replay,
+        provenance: {
+          ...cached.incident.provenance,
+          mode: "cached",
+          label: "Cached Savant analysis"
+        }
+      }
+    };
+  }
+  if (options.offline) {
+    throw new Error("No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.");
+  }
+  if (!options.authorizeRemoteAnalysis) {
+    throw new Error("Remote analysis requires explicit authorization to send repository context to SubQ.");
+  }
+
+  const savant = options.savant ?? analyzeWithSavant;
+  const result = await savant({
+    context: packed.context,
+    bugReport,
+    mode
+  });
+  const verified = verifyModelAnalysis(result.analysis, packed.includedFiles);
+  const responseHash = sha256(result.responseHashInput);
+  let verification: VerificationResult | null = null;
+  if (options.verifyPatchResult && verified.patch.diff) {
+    verification = await verifyPatch({
+      repositoryPath: scan.root,
+      diff: verified.patch.diff,
+      testCommand: options.testCommand
+    });
+  }
+  const incident: IncidentAnalysis = {
+    id: `rc-${shortHash(cacheKey, 14)}`,
+    caseId: options.caseId ?? null,
+    title: verified.rootCause.title,
+    repositoryName: scan.name,
+    repositoryHash: packed.repositoryHash,
+    bugReport,
+    rootCause: verified.rootCause,
+    causalChain: verified.causalChain,
+    evidence: verified.evidence,
+    hypotheses: verified.hypotheses,
+    patch: verified.patch,
+    regressionTests: verified.regressionTests,
+    contextReceipt: packed.receipt,
+    provenance: {
+      mode: "live",
+      analysisMode: mode,
+      model,
+      promptVersion: PROMPT_VERSION,
+      schemaVersion: SCHEMA_VERSION,
+      generatedAt: new Date().toISOString(),
+      responseHash,
+      cacheKey,
+      latencyMs: result.latencyMs,
+      usage: result.usage,
+      label: mode === "full-context" ? "Live Savant full-context analysis" : `Live Savant ${mode} analysis`
+    },
+    verification,
+    retrievalComparison: options.retrievalComparison ?? null,
+    summary: verified.summary,
+    unknowns: verified.unknowns
+  };
+
+  await cache.set({
+    cacheKey,
+    createdAt: new Date().toISOString(),
+    model,
+    promptVersion: PROMPT_VERSION,
+    schemaVersion: SCHEMA_VERSION,
+    responseHash,
+    latencyMs: result.latencyMs,
+    usage: result.usage,
+    modelAnalysis: result.analysis,
+    incident
+  });
+
+  return { sources, incident, cacheHit: false, cacheKey };
+}

@@ -4,7 +4,7 @@ import path from "node:path";
 import { BenchmarkCaseManifestSchema } from "@/lib/contracts";
 import { verifyPatch } from "@/lib/analysis/verify-patch";
 import { scoreIncident } from "@/lib/benchmark/scoring";
-import { IncidentAnalysisSchema } from "@/lib/contracts";
+import { buildFixtureAnalysis } from "@/lib/demo/build-fixture-analysis";
 
 const root = process.cwd();
 
@@ -20,7 +20,7 @@ describe("benchmark fixtures", () => {
       expect(verification.failingBefore, `${manifest.id} should fail before`).toBe(true);
       expect(verification.passingAfter, `${manifest.id} should pass after`).toBe(true);
       expect(verification.status).toBe("passed");
-      const demo = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "demo", `${manifest.id}.json`), "utf8")));
+      const demo = { ...await buildFixtureAnalysis(caseDirectory), verification };
       const score = scoreIncident(demo, manifest);
       expect(score.rootCauseAccuracy).toBe(1);
       expect(score.overall).toBeGreaterThan(0.9);
@@ -41,7 +41,7 @@ describe("verification boundaries", () => {
       repositoryPath, diff: diff.replace("+  if (updated)", "+  if (true)"), testCommand: manifest.testCommand
     });
     expect(changed).toMatchObject({ patchApplied: true, status: "not-run", testsRun: false });
-    const demo = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data/demo/RC-02.json"), "utf8")));
+    const demo = await buildFixtureAnalysis(directory);
     expect(scoreIncident({ ...demo, verification: changed }, manifest).regressionTestPassRate).toBe(0);
     expect(scoreIncident({ ...demo, verification: { ...changed, testsRun: true, passingAfter: false } }, manifest).regressionTestPassRate).toBe(0);
   });

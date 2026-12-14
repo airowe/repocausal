@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #07090c;
+  --color-panel: #0b0e13;
+  --color-panel-raised: #10141b;
+  --color-line: #1b212b;
+  --color-line-strong: #2a3340;
+  --color-ink: #e7eaf0;
+  --color-muted: #abb6c8;
+  --color-faint: #8994a7;
+  --color-amber: #d9ad63;
+  --color-amber-soft: #2a2114;
+  --color-cyan: #69b7d6;
+  --color-green: #72c99a;
+  --color-red: #df7d7d;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", "Cascadia Code", Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --grid: rgba(255, 255, 255, 0.035);
+}
+
+* {
+  border-color: var(--color-line);
+}
+
+html {
+  background: var(--color-canvas);
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 50% -20%, rgba(217, 173, 99, 0.08), transparent 36rem),
+    var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(217, 173, 99, 0.28);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #252d39;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #354050;
+}
+
+button, a, input, textarea, select {
+  outline-color: var(--color-amber);
+}
+
+.panel {
+  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.025) inset;
+}
+
+.panel-raised {
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-line);
+}
+
+.hairline {
+  border-color: var(--color-line);
+}
+
+.grid-surface {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.fade-in {
+  animation: fade-in 300ms ease both;
+}
+
+.slide-up {
+  animation: slide-up 380ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pulse-amber {
+  animation: pulse-amber 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse-amber {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217,173,99,0); }
+  50% { box-shadow: 0 0 0 4px rgba(217,173,99,0.08); }
+}
+
+.react-flow__controls {
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.react-flow__controls-button {
+  background: var(--color-panel-raised);
+  border-bottom-color: var(--color-line);
+  fill: var(--color-muted);
+}
+.react-flow__controls-button:hover {
+  background: #171c25;
+}
+.react-flow__minimap {
+  background: var(--color-panel) !important;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .react-flow__minimap { display: none; }
+}

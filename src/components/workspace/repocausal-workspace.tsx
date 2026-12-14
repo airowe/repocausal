@@ -1,0 +1,381 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  BarChart3,
+  FileCode2,
+  FileDiff,
+  FlaskConical,
+  GitFork,
+  Layers3,
+  ListTree
+} from "lucide-react";
+import type { CausalNode, IncidentAnalysis } from "@/lib/contracts";
+import type { DemoDataset, DemoInvestigation } from "@/lib/demo/types";
+import { Topbar } from "./topbar";
+import { IncidentHeader } from "./incident-header";
+import { RepositorySidebar } from "./repository-sidebar";
+import { EvidencePanel } from "./evidence-panel";
+import { CausalGraph } from "@/components/graph/causal-graph";
+import { SourceViewer } from "@/components/inspector/source-viewer";
+import { PatchPanel } from "./patch-panel";
+import { VerificationTimeline } from "./verification-timeline";
+import { ContextReceiptPanel } from "./context-receipt-panel";
+import { BenchmarkComparison } from "./benchmark-comparison";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { buildJudgeSteps, JudgeMode, type JudgeStep, type WorkspaceTab } from "@/components/judge/judge-mode";
+import { LiveAnalysisDialog } from "@/components/live/live-analysis-dialog";
+
+export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
+  const [investigations, setInvestigations] = useState<DemoInvestigation[]>(dataset.investigations);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("graph");
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(() => dataset.investigations[0]?.analysis.evidence[0]?.id ?? null);
+  const [selectedFilePath, setSelectedFilePath] = useState(() => dataset.investigations[0]?.analysis.rootCause.filePath ?? "");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [judgeOpen, setJudgeOpen] = useState(false);
+  const [judgeReveal, setJudgeReveal] = useState<number | undefined>(undefined);
+  const [liveOpen, setLiveOpen] = useState(false);
+
+  const [variant, setVariant] = useState<IncidentAnalysis | null>(null);
+  const base = investigations[selectedIndex] ?? investigations[0];
+  const current = variant && variant.caseId === base?.analysis.caseId && !judgeOpen ? { ...base, analysis: variant } : base;
+  const analysis = current?.analysis;
+  const sources = current?.sources ?? {};
+
+  const selectCase = useCallback((index: number) => {
+    const next = investigations[index];
+    if (!next) return;
+    setVariant(null);
+    setSelectedIndex(index);
+    setActiveTab("graph");
+    setSelectedEvidenceId(next.analysis.evidence[0]?.id ?? null);
+    setSelectedFilePath(next.analysis.rootCause.filePath);
+    setSelectedNodeId(null);
+    setJudgeReveal(undefined);
+  }, [investigations]);
+
+  const selectEvidence = useCallback((id: string) => {
+    const evidence = analysis?.evidence.find((item) => item.id === id);
+    setSelectedEvidenceId(id);
+    if (evidence) setSelectedFilePath(evidence.filePath);
+    setActiveTab("source");
+  }, [analysis]);
+
+  const selectFile = useCallback((path: string) => {
+    setSelectedFilePath(path);
+    const evidence = analysis?.evidence.find((item) => item.filePath === path);
+    if (evidence) setSelectedEvidenceId(evidence.id);
+    setActiveTab("source");
+  }, [analysis]);
+
+  const selectNode = useCallback((node: CausalNode) => {
+    setSelectedNodeId(node.id);
+    if (node.filePath) {
+      const evidence = analysis?.evidence.find((item) => item.filePath === node.filePath);
+      if (evidence) setSelectedEvidenceId(evidence.id);
+      setSelectedFilePath(node.filePath);
+      setActiveTab("source");
+    }
+  }, [analysis]);
+
+  const applyJudgeStep = useCallback((step: JudgeStep) => {
+    setSelectedIndex(step.caseIndex);
+    setActiveTab(step.tab);
+    setJudgeReveal(step.revealCount);
+    setSelectedNodeId(null);
+    const next = investigations[step.caseIndex]?.analysis;
+    if (!next) return;
+    if (step.evidenceIndex !== undefined) {
+      const evidence = next.evidence[step.evidenceIndex];
+      if (evidence) {
+        setSelectedEvidenceId(evidence.id);
+        setSelectedFilePath(evidence.filePath);
+      }
+    } else {
+      setSelectedEvidenceId(next.evidence.find(item => item.filePath === next.rootCause.filePath)?.id ?? null);
+      setSelectedFilePath(next.rootCause.filePath);
+    }
+  }, [investigations]);
+
+  const openJudge = useCallback(() => {
+    setVariant(null);
+    setJudgeReveal(undefined);
+    applyJudgeStep(buildJudgeSteps(investigations)[0]);
+    setJudgeOpen(true);
+  }, [applyJudgeStep, investigations]);
+
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (event.key === "Escape") {
+        setJudgeOpen(false);
+        setLiveOpen(false);
+        return;
+      }
+      if (judgeOpen || liveOpen) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && window.innerWidth >= 1024) {
+          event.preventDefault();
+          document.getElementById("repo-filter")?.focus();
+        }
+        return;
+      }
+      if (event.key === "[") selectCase(Math.max(0, selectedIndex - 1));
+      if (event.key === "]") selectCase(Math.min(investigations.length - 1, selectedIndex + 1));
+      const tabKeys: Record<string, WorkspaceTab> = { g: "graph", s: "source", p: "patch", v: "verification", c: "context", b: "compare", e: "evidence" };
+      const tab = tabKeys[event.key.toLowerCase()];
+      if (tab) setActiveTab(tab);
+      if ((event.key === "j" || event.key === "k") && analysis) {
+        const index = Math.max(0, analysis.evidence.findIndex((item) => item.id === selectedEvidenceId));
+        const nextIndex = event.key === "j" ? Math.min(analysis.evidence.length - 1, index + 1) : Math.max(0, index - 1);
+        const evidence = analysis.evidence[nextIndex];
+        if (evidence) selectEvidence(evidence.id);
+      }
+    };
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  }, [analysis, investigations.length, judgeOpen, liveOpen, selectedEvidenceId, selectedIndex, selectCase, selectEvidence]);
+
+  if (!analysis) {
+    return <div className="flex min-h-screen items-center justify-center text-muted">No investigations available.</div>;
+  }
+
+  const selectedEvidence = analysis.evidence.find((item) => item.id === selectedEvidenceId) ?? analysis.evidence[0] ?? null;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas lg:h-screen lg:overflow-hidden">
+      <Topbar model={analysis.provenance.mode === "fixture" ? "Offline fixture" : analysis.provenance.model} onJudge={openJudge} onLive={() => setLiveOpen(true)} />
+      <IncidentHeader
+        investigations={investigations.map((item,i) => i === selectedIndex ? current : item)}
+        selectedIndex={selectedIndex}
+        onSelectCase={selectCase}
+        onJudge={openJudge}
+        onExportMarkdown={() => exportMarkdown(analysis)}
+        onExportJson={() => exportJson(analysis)}
+      />
+
+      {!judgeOpen && !!base.alternatives?.length && (
+        <nav aria-label="Context policy" className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-1.5 text-[11px]">
+          <span className="text-faint">Replay input</span>
+          {[base.analysis, ...base.alternatives].map(item => (
+            <button key={item.id} aria-pressed={item.id === analysis.id}
+              className="rounded border border-line px-2 py-1 text-muted hover:text-ink aria-pressed:border-cyan/40 aria-pressed:text-cyan"
+              onClick={() => {
+                setVariant(item);
+                setSelectedFilePath(item.rootCause.filePath);
+                setSelectedEvidenceId(item.evidence[0]?.id ?? null);
+                setSelectedNodeId(null);
+                setActiveTab("graph");
+              }}>
+              {{ "full-context": "Full context", retrieval: "Top two", counterfactual: "Root file removed" }[item.provenance.analysisMode]} · {item.contextReceipt.filesIncluded.length} files
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_330px]">
+        <div className="hidden min-h-0 lg:flex"><RepositorySidebar analysis={analysis} selectedFilePath={selectedFilePath} onSelectFile={selectFile} onOpenReceipt={() => setActiveTab("context")} /></div>
+
+        <main className="min-h-0 min-w-0 bg-canvas max-lg:h-[70dvh]">
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as WorkspaceTab)} className="flex h-full min-h-0 flex-col">
+            <TabsList className="shrink-0 justify-between overflow-x-auto px-2">
+              <div className="flex items-center gap-1">
+                <TabsTrigger value="graph"><GitFork className="size-3" /> Causal graph</TabsTrigger>
+                <TabsTrigger value="source"><FileCode2 className="size-3" /> Source</TabsTrigger>
+                <TabsTrigger value="patch"><FileDiff className="size-3" /> Patch</TabsTrigger>
+                <TabsTrigger value="verification"><FlaskConical className="size-3" /> Verify</TabsTrigger>
+                <TabsTrigger value="context"><Layers3 className="size-3" /> Context</TabsTrigger>
+                <TabsTrigger value="compare"><BarChart3 className="size-3" /> Compare</TabsTrigger>
+                <TabsTrigger value="evidence" className="xl:hidden"><ListTree className="size-3" /> Evidence</TabsTrigger>
+              </div>
+              <div className="mono hidden items-center gap-2 pr-2 text-[9px] text-faint xl:flex">
+                <span>{analysis.provenance.label}</span>
+              </div>
+            </TabsList>
+
+            <TabsContent value="graph" className="min-h-0 flex-1 p-3">
+              <CausalGraph
+                nodes={analysis.causalChain.nodes}
+                edges={analysis.causalChain.edges}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={selectNode}
+                revealCount={judgeOpen ? judgeReveal : undefined}
+                className="h-full"
+              />
+            </TabsContent>
+
+            <TabsContent value="source" className="min-h-0 flex-1 p-3">
+              <SourcePanel analysis={analysis} sources={sources} selectedFilePath={selectedFilePath} selectedEvidence={selectedEvidence} />
+            </TabsContent>
+
+            <TabsContent value="patch" className="min-h-0 flex-1">
+              <PatchPanel analysis={analysis} />
+            </TabsContent>
+
+            <TabsContent value="verification" className="min-h-0 flex-1">
+              <VerificationTimeline analysis={analysis} />
+            </TabsContent>
+
+            <TabsContent value="context" className="min-h-0 flex-1">
+              <ContextReceiptPanel analysis={analysis} />
+            </TabsContent>
+
+            <TabsContent value="compare" className="min-h-0 flex-1">
+              <BenchmarkComparison report={dataset.benchmarkReport} incidents={[base.analysis, ...base.alternatives ?? []]} />
+            </TabsContent>
+
+            <TabsContent value="evidence" className="min-h-0 flex-1">
+              <EvidencePanel analysis={analysis} selectedEvidenceId={selectedEvidenceId} onSelectEvidence={selectEvidence} />
+            </TabsContent>
+          </Tabs>
+        </main>
+
+        <div className="hidden min-h-0 xl:flex"><EvidencePanel analysis={analysis} selectedEvidenceId={selectedEvidenceId} onSelectEvidence={selectEvidence} /></div>
+      </div>
+
+      {judgeOpen && (
+        <JudgeMode
+          investigations={investigations}
+          onClose={() => {
+            setJudgeOpen(false);
+            setJudgeReveal(undefined);
+          }}
+          onStep={applyJudgeStep}
+          onExport={() => exportMarkdown(analysis)}
+        />
+      )}
+      {liveOpen && (
+        <LiveAnalysisDialog
+          open
+          onOpenChange={setLiveOpen}
+          defaultBugReport={analysis.bugReport}
+          onComplete={(next, sources) => {
+            const investigation: DemoInvestigation = { analysis: next, sources, manifest: null, retrievalPaths: [] };
+            setInvestigations((items) => [...items, investigation]);
+            setSelectedIndex(investigations.length);
+            setActiveTab("graph");
+            setSelectedEvidenceId(next.evidence[0]?.id ?? null);
+            setSelectedFilePath(next.rootCause.filePath);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SourcePanel({
+  analysis,
+  sources,
+  selectedFilePath,
+  selectedEvidence
+}: {
+  analysis: IncidentAnalysis;
+  sources: Record<string, string>;
+  selectedFilePath: string;
+  selectedEvidence: IncidentAnalysis["evidence"][number] | null;
+}) {
+  const content = sources[selectedFilePath];
+  const evidenceForFile = selectedEvidence?.filePath === selectedFilePath
+    ? selectedEvidence
+    : analysis.evidence.find((item) => item.filePath === selectedFilePath);
+  const path = selectedFilePath || analysis.rootCause.filePath;
+  if (!content) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden rounded-md border border-line bg-[#080b0f]">
+        <div className="flex h-9 items-center justify-between border-b border-line bg-panel px-3">
+          <span className="mono truncate text-[11px] text-muted">{path}</span>
+          <span className="mono text-[9px] text-faint">{evidenceForFile?.verified ? "checked excerpt" : "source unavailable"}</span>
+        </div>
+        <pre className="mono flex-1 overflow-auto whitespace-pre-wrap p-4 text-[11px] leading-5 text-muted">{evidenceForFile?.excerpt ?? "Source content is unavailable for this file."}</pre>
+      </div>
+    );
+  }
+  return <SourceViewer path={path} content={content} startLine={evidenceForFile?.startLine} endLine={evidenceForFile?.endLine} className="h-full" />;
+}
+
+function exportJson(analysis: IncidentAnalysis) {
+  download(`${analysis.caseId ?? analysis.id}-incident.json`, JSON.stringify(analysis, null, 2), "application/json");
+}
+
+function exportMarkdown(analysis: IncidentAnalysis) {
+  const lines = [
+    `# ${analysis.caseId ?? analysis.id}: ${analysis.title}`,
+    "",
+    `> ${analysis.summary}`,
+    "",
+    "## Root cause",
+    "",
+    `**${analysis.rootCause.title}**`,
+    "",
+    `${analysis.rootCause.explanation}`,
+    "",
+    `- Evidence: \`${analysis.rootCause.filePath}:${analysis.rootCause.startLine}-${analysis.rootCause.endLine}\``,
+    `- Confidence: ${(analysis.rootCause.confidence * 100).toFixed(0)}%`,
+    `- Citation verified: ${analysis.rootCause.verified}`,
+    "",
+    "## Bug report",
+    "",
+    analysis.bugReport,
+    "",
+    "## Causal chain",
+    "",
+    ...analysis.causalChain.nodes.map((node) => `- **${node.kind}** ${node.label}: ${node.summary}${node.filePath ? ` (\`${node.filePath}${node.startLine ? `:${node.startLine}` : ""}\`)` : ""}`),
+    "",
+    "## Source evidence",
+    "",
+    ...analysis.evidence.map((item) => `- \`${item.filePath}:${item.startLine}-${item.endLine}\` (${item.kind}, ${item.verified ? "checked" : "unchecked"}) ${item.claim}`),
+    "",
+    "## Hypotheses",
+    "",
+    ...analysis.hypotheses.map((hypothesis) => `- **${hypothesis.status}** (${(hypothesis.confidence * 100).toFixed(0)}%) ${hypothesis.statement}\n  - Falsification: ${hypothesis.falsificationCheck}\n  - Result: ${hypothesis.result}`),
+    "",
+    "## Proposed patch",
+    "",
+    "```diff",
+    analysis.patch.diff,
+    "```",
+    "",
+    analysis.patch.rationale,
+    "",
+    "## Regression recommendations",
+    "",
+    ...analysis.regressionTests.map(test => `- **${test.name}** (\`${test.filePath}\`) ${test.rationale}`),
+    "",
+    "## Verification",
+    "",
+    analysis.verification
+      ? `- Status: **${analysis.verification.status}**\n- Patch applied: ${analysis.verification.patchApplied}\n- Failing before: ${analysis.verification.failingBefore}\n- Passing after: ${analysis.verification.passingAfter}\n- Command: \`${analysis.verification.command ?? "not supplied"}\``
+      : "- Not run.",
+    "",
+    "## Context receipt",
+    "",
+    `- Repository hash: \`${analysis.contextReceipt.repositoryHash}\``,
+    `- Manifest hash: \`${analysis.contextReceipt.manifestSha256}\``,
+    `- Estimated tokens: ${analysis.contextReceipt.estimatedTokens.toLocaleString()} of ${analysis.contextReceipt.contextWindowTokens.toLocaleString()}`,
+    `- Files included: ${analysis.contextReceipt.filesIncluded.length}`,
+    `- Redactions: ${analysis.contextReceipt.redactions}`,
+    "",
+    "## Provenance",
+    "",
+    `- Mode: ${analysis.provenance.mode}`,
+    `- Label: ${analysis.provenance.label}`,
+    `- Model: ${analysis.provenance.model}`,
+    `- Context mode: ${analysis.provenance.analysisMode}`,
+    `- Prompt and schema: ${analysis.provenance.promptVersion} / ${analysis.provenance.schemaVersion}`,
+    `- Usage: ${JSON.stringify(analysis.provenance.usage)}`,
+    `- Response hash: \`${analysis.provenance.responseHash}\``,
+    ""
+  ];
+  download(`${analysis.caseId ?? analysis.id}-incident.md`, lines.join("\n"), "text/markdown");
+}
+
+function download(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}

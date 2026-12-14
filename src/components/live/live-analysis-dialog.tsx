@@ -1,0 +1,125 @@
+"use client";
+
+import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { AlertTriangle, CheckCircle2, Loader2, LockKeyhole, X } from "lucide-react";
+import { AnalysisModeSchema, IncidentAnalysisSchema, type AnalysisMode, type IncidentAnalysis } from "@/lib/contracts";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+interface LiveAnalysisDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaultBugReport: string;
+  onComplete: (analysis: IncidentAnalysis, sources: Record<string,string>) => void;
+}
+
+export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, onComplete }: LiveAnalysisDialogProps) {
+  const [repositoryPath, setRepositoryPath] = useState("");
+  const [bugReport, setBugReport] = useState(defaultBugReport);
+  const [mode, setMode] = useState<AnalysisMode>("full-context");
+  const [authorize, setAuthorize] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [omitPath, setOmitPath] = useState("");
+  const [verifyPatch, setVerifyPatch] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repositoryPath,
+          bugReport,
+          mode: AnalysisModeSchema.parse(mode),
+          authorizeRemoteAnalysis: authorize,
+          offline,
+          omitPath: mode === "counterfactual" ? omitPath.trim() : undefined,
+          verifyPatch
+        })
+      });
+      const payload = await response.json() as { incident?: unknown; sources?: Record<string,string>; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? `Analysis failed with ${response.status}`);
+      const analysis = IncidentAnalysisSchema.parse(payload.incident);
+      onComplete(analysis, payload.sources ?? {});
+      onOpenChange(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm fade-in" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] overflow-y-auto w-[min(620px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line-strong bg-[#0b0f14] p-0 shadow-[0_30px_100px_rgba(0,0,0,0.65)] slide-up focus:outline-none">
+          <div className="flex items-start justify-between border-b border-line px-4 py-3">
+            <div>
+              <Dialog.Title className="text-[14px] font-medium text-ink">New causal analysis</Dialog.Title>
+              <Dialog.Description className="mt-1 text-[10px] text-faint">Pack a repository and send one authorized Savant request, or replay a matching cache entry.</Dialog.Description>
+            </div>
+            <Dialog.Close aria-label="Close analysis" className="rounded p-1 text-faint hover:bg-white/[0.04] hover:text-ink"><X className="size-4" /></Dialog.Close>
+          </div>
+          <form onSubmit={submit} className="space-y-3 p-4">
+            <Field label="Repository path">
+              <input value={repositoryPath} onChange={(event) => setRepositoryPath(event.target.value)} required placeholder="Path under REPOCAUSAL_ROOT" className={inputClass} />
+            </Field>
+            <Field label="Bug report, failing test, or incident">
+              <textarea value={bugReport} onChange={(event) => setBugReport(event.target.value)} required rows={4} className={`${inputClass} resize-none leading-5`} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Analysis mode">
+                <select value={mode} onChange={(event) => setMode(event.target.value as AnalysisMode)} className={inputClass}>
+                  <option value="full-context">Full context</option>
+                  <option value="retrieval">Retrieval baseline</option>
+                  <option value="counterfactual">Counterfactual</option>
+                </select>
+              </Field>
+              <Field label="File to omit for counterfactual">
+                <input value={omitPath} required disabled={mode !== "counterfactual"} onChange={(event) => setOmitPath(event.target.value)} placeholder="src/config.ts" className={inputClass} />
+              </Field>
+            </div>
+            <div className="rounded border border-line bg-white/[0.02] p-3">
+              <label className="flex items-start gap-2 text-[10px] leading-4 text-muted">
+                <input type="checkbox" checked={offline} onChange={(event) => setOffline(event.target.checked)} className="mt-0.5 accent-amber" />
+                Replay from cache only. Do not make an API request.
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-[10px] leading-4 text-muted">
+                <input type="checkbox" checked={authorize} onChange={(event) => setAuthorize(event.target.checked)} disabled={offline} className="mt-0.5 accent-amber" />
+                I authorize sending the filtered, redacted repository context to SubQ for this analysis.
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-[10px] leading-4 text-muted">
+                <input type="checkbox" checked={verifyPatch} onChange={(event) => setVerifyPatch(event.target.checked)} className="mt-0.5 accent-amber" />
+                Check patch applicability in a disposable checkout. No project code will run.
+              </label>
+            </div>
+            <div className="flex items-center gap-1.5 text-[9px] text-faint"><LockKeyhole className="size-3 text-green" /> SUBQ_API_KEY is read server-side and never sent to the browser.</div>
+            {error && <div className="flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
+            <div className="flex items-center justify-between border-t border-line pt-3">
+              <Badge variant="outline">{offline ? "cache replay" : authorize ? "remote authorized" : "authorization required"}</Badge>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button type="submit" variant="amber" disabled={loading || (!offline && !authorize) || !repositoryPath.trim()}>
+                  {loading ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {offline ? "Replay analysis" : "Run analysis"}
+                </Button>
+              </div>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+const inputClass = "mt-1 w-full rounded border border-line bg-[#080b0f] px-2.5 py-2 text-[11px] text-ink placeholder:text-faint focus:border-line-strong focus:outline-none";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block"><span className="text-[10px] font-medium uppercase tracking-[0.08em] text-faint">{label}</span>{children}</label>;
+}

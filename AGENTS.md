@@ -15,3 +15,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## RepoCausal
+Keep fixtures and solutions outside each packed repo. Default to offline replay. Never send private sources, publish an entry, or incur charges without authorization. Preserve raw outcomes including misses. Review tree digests before changing execution allowlists. Run pnpm typecheck, pnpm lint, pnpm test, pnpm build and pnpm test:e2e after integration changes. Update docs/progress.md with measured results.

@@ -1,0 +1,58 @@
+import { CheckCircle2, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
+import type { IncidentAnalysis } from "@/lib/contracts";
+import { Badge } from "@/components/ui/badge";
+import { DiffViewer } from "@/components/inspector/diff-viewer";
+
+export function PatchPanel({ analysis }: { analysis: IncidentAnalysis }) {
+  return (
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_280px] xl:grid-rows-1">
+      <DiffViewer diff={analysis.patch.diff || "(no patch proposed)"} className="m-3 min-h-0" />
+      <aside className="min-h-0 overflow-auto border-t border-line p-3 xl:border-l xl:border-t-0">
+        <div className="flex items-center gap-2">
+          <Wrench className="size-3.5 text-amber" />
+          <h3 className="text-[11px] font-medium uppercase tracking-[0.1em] text-faint">Repair proposal</h3>
+        </div>
+        <p className="mt-2 text-[12px] leading-5 text-ink">{analysis.patch.summary}</p>
+        <p className="mt-2 text-[10px] leading-4 text-muted">{analysis.patch.rationale}</p>
+        <div className="mt-3 flex items-center gap-2">
+          <Badge variant={analysis.patch.risk === "low" ? "green" : analysis.patch.risk === "high" ? "red" : "amber"}>{analysis.patch.risk} risk</Badge>
+          <Badge variant="outline">{analysis.patch.touchedFiles.length} files</Badge>
+        </div>
+
+        <div className="mt-4 border-t border-line pt-3">
+          <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><FileDiff className="size-3" /> Touched files</h4>
+          <div className="mt-2 space-y-1">
+            {analysis.patch.touchedFiles.map((file) => (
+              <div key={file} className="mono truncate rounded bg-white/[0.025] px-2 py-1 text-[9px] text-muted">{file}</div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-line pt-3">
+          <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><FlaskConical className="size-3" /> Regression tests</h4>
+          <div className="mt-2 space-y-2">
+            {analysis.regressionTests.map((test) => (
+              <div key={`${test.filePath}-${test.name}`} className="rounded border border-line bg-[#0a0d12] p-2">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3 text-green" />
+                  <span className="text-[10px] text-muted">{test.name}</span>
+                </div>
+                <div className="mono mt-1 truncate text-[8px] text-faint">{test.filePath}</div>
+                <p className="mt-1 text-[9px] leading-3.5 text-faint">{test.rationale}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {analysis.unknowns.length > 0 && (
+          <div className="mt-4 border-t border-line pt-3">
+            <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><ShieldAlert className="size-3 text-amber" /> Unknowns</h4>
+            <ul className="mt-2 space-y-1.5">
+              {analysis.unknowns.map((unknown) => <li key={unknown} className="text-[9px] leading-3.5 text-faint">• {unknown}</li>)}
+            </ul>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
