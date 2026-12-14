@@ -12,3 +12,9 @@ export interface DemoDataset {
   investigations: DemoInvestigation[];
   benchmarkReport: BenchmarkReport | null;
 }
+
+export interface ReplayLinkState {
+  caseId?: string;
+  tab?: string;
+  evidenceId?: string;
+}

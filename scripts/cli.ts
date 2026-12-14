@@ -7,6 +7,7 @@ import { analyzeRepository } from "../src/lib/analysis/analysis-service";
 import { scanRepository } from "../src/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { verifyPatch } from "../src/lib/analysis/verify-patch";
+import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
 
 const program = new Command()
   .name("repocausal")
@@ -100,6 +101,29 @@ program
     });
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
+  });
+
+program
+  .command("review")
+  .argument("<analysis>", "incident analysis JSON")
+  .option("--json", "print machine-readable output")
+  .action(async (analysisPath: string, options: { json?: boolean }) => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
+    const review = buildAutonomousReview(analysis);
+    if (options.json) {
+      console.log(JSON.stringify(review, null, 2));
+      return;
+    }
+    const passes = review.checks.filter((check) => check.status === "pass").length;
+    const warnings = review.checks.filter((check) => check.status === "warn").length;
+    const failures = review.checks.filter((check) => check.status === "fail").length;
+    console.log(`${analysis.caseId ?? analysis.id}: ${review.decision.toUpperCase()} · risk ${review.riskScore}/100 · confidence ${(review.confidence * 100).toFixed(0)}%`);
+    console.log(review.summary);
+    console.log(`Checks: ${passes} pass, ${warnings} warn, ${failures} fail`);
+    console.log(`Test impact: ${review.testImpact.coverageStatus} · blast radius ${review.testImpact.blastRadius} · ${review.testImpact.impactedAreas.join(", ")}`);
+    if (review.testImpact.recommendedCommand) console.log(`Recommended command: ${review.testImpact.recommendedCommand}`);
+    for (const finding of review.findings) console.log(`[${finding.severity}] ${finding.title} — ${finding.recommendation}`);
+    if (review.decision === "reject") process.exitCode = 1;
   });
 
 program

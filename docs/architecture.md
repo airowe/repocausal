@@ -97,14 +97,17 @@ Cached incident reports can be replayed with no API connection. The provenance m
 
 ### Presentation
 
-The Next.js App Router interface has six primary views:
+The Next.js App Router interface has seven primary views:
 
 - causal graph,
 - source evidence,
 - proposed patch,
 - verification timeline,
 - context receipt,
-- benchmark comparison.
+- benchmark comparison,
+- autonomous review and test impact.
+
+The repository sidebar ranks files by evidence heat. Workspace state for case, tab and evidence is mirrored into the URL for shareable replay links. The autonomous review is a deterministic local critic, not a second Savant call.
 
 Judge Mode drives those views through an eight-step, sub-90-second sequence. It is replayable from local data. Curated fixtures are labeled separately from cached or live Savant output.
 

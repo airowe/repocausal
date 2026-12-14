@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, CircleDot, Download, FileJson2, FlaskConical, Layers3, Play } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Check, CheckCircle2, CircleDot, Download, FileJson2, FlaskConical, Layers3, Link2, Play } from "lucide-react";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import type { DemoInvestigation } from "@/lib/demo/types";
 import { Badge } from "@/components/ui/badge";
@@ -14,10 +15,21 @@ interface IncidentHeaderProps {
   onJudge: () => void;
   onExportMarkdown: () => void;
   onExportJson: () => void;
+  onCopyLink: () => Promise<void>;
 }
 
-export function IncidentHeader({ investigations, selectedIndex, onSelectCase, onJudge, onExportMarkdown, onExportJson }: IncidentHeaderProps) {
+export function IncidentHeader({ investigations, selectedIndex, onSelectCase, onJudge, onExportMarkdown, onExportJson, onCopyLink }: IncidentHeaderProps) {
+  const [copied, setCopied] = useState(false);
   const analysis = investigations[selectedIndex]?.analysis;
+  async function copyLink() {
+    try {
+      await onCopyLink();
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  }
   if (!analysis) return null;
   return (
     <section className="shrink-0 border-b border-line bg-panel/40 px-3 py-3">
@@ -60,6 +72,9 @@ export function IncidentHeader({ investigations, selectedIndex, onSelectCase, on
             <div className="mono text-[15px] text-ink">{Math.round(analysis.rootCause.confidence * 100)}%</div>
             <div className="text-[9px] uppercase tracking-[0.08em] text-faint">confidence</div>
           </div>
+          <Button variant="secondary" size="sm" onClick={copyLink} title="Copy a shareable replay link" aria-label="Copy shareable replay link">
+            {copied ? <Check className="text-green" /> : <Link2 />}<span className="hidden xl:inline">{copied ? "Copied" : "Link"}</span>
+          </Button>
           <Button variant="secondary" size="sm" onClick={onExportMarkdown}><Download /> MD</Button>
           <Button variant="secondary" size="sm" onClick={onExportJson}><FileJson2 /> JSON</Button>
           <Button variant="amber" size="sm" onClick={onJudge}><Play /> Guided replay</Button>

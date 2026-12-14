@@ -38,3 +38,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - `pnpm benchmark:offline --published --verify-patches` reproduced all 15 published cells from `data/replays` with no API calls.
 - Secret scan found only intentional fake credentials in the redaction test. No `.env` file is tracked.
 - Ready for a local milestone commit. External publication and submission still require owner authorization.
+
+## Autonomous review extension
+
+- Added a deterministic local review engine with accept/review/reject decisions, risk scoring, findings, hypothesis and provenance checks, and an autonomy trace.
+- Added a test-impact map covering blast radius, impacted areas, protective tests, coverage status and the recommended command.
+- Added repository evidence heat ranking and a cross-case triage queue.
+- Added shareable replay state for case, tab and evidence through the URL.
+- Extended Markdown incident exports with the autonomous review and test impact sections.
+- Added a `repocausal review <incident.json>` CLI command with text and JSON output.
+- Added unit and Playwright coverage for the new review, unsafe-patch rejection, impact map and shareable state.
+- Full verification remains green after the extension.

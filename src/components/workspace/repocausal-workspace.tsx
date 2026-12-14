@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
+  Bot,
   FileCode2,
   FileDiff,
   FlaskConical,
@@ -11,7 +12,7 @@ import {
   ListTree
 } from "lucide-react";
 import type { CausalNode, IncidentAnalysis } from "@/lib/contracts";
-import type { DemoDataset, DemoInvestigation } from "@/lib/demo/types";
+import type { DemoDataset, DemoInvestigation, ReplayLinkState } from "@/lib/demo/types";
 import { Topbar } from "./topbar";
 import { IncidentHeader } from "./incident-header";
 import { RepositorySidebar } from "./repository-sidebar";
@@ -23,15 +24,22 @@ import { VerificationTimeline } from "./verification-timeline";
 import { ContextReceiptPanel } from "./context-receipt-panel";
 import { BenchmarkComparison } from "./benchmark-comparison";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { buildJudgeSteps, JudgeMode, type JudgeStep, type WorkspaceTab } from "@/components/judge/judge-mode";
+import { buildJudgeSteps, isWorkspaceTab, JudgeMode, type JudgeStep, type WorkspaceTab } from "@/components/judge/judge-mode";
 import { LiveAnalysisDialog } from "@/components/live/live-analysis-dialog";
+import { AutonomousReviewPanel } from "./autonomous-review-panel";
+import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
 
-export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
+export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDataset; initialState?: ReplayLinkState }) {
+  const linkedIndex = initialState?.caseId
+    ? dataset.investigations.findIndex((item) => item.analysis.caseId === initialState.caseId)
+    : -1;
+  const initialIndex = linkedIndex >= 0 ? linkedIndex : 0;
+  const initialAnalysis = dataset.investigations[initialIndex]?.analysis;
   const [investigations, setInvestigations] = useState<DemoInvestigation[]>(dataset.investigations);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("graph");
-  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(() => dataset.investigations[0]?.analysis.evidence[0]?.id ?? null);
-  const [selectedFilePath, setSelectedFilePath] = useState(() => dataset.investigations[0]?.analysis.rootCause.filePath ?? "");
+  const [selectedIndex, setSelectedIndex] = useState(initialIndex);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => isWorkspaceTab(initialState?.tab) ? initialState.tab : "graph");
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(() => initialAnalysis?.evidence.find((item) => item.id === initialState?.evidenceId)?.id ?? initialAnalysis?.evidence[0]?.id ?? null);
+  const [selectedFilePath, setSelectedFilePath] = useState(() => initialAnalysis?.rootCause.filePath ?? "");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [judgeOpen, setJudgeOpen] = useState(false);
   const [judgeReveal, setJudgeReveal] = useState<number | undefined>(undefined);
@@ -44,6 +52,7 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
   const sources = Object.fromEntries((analysis?.contextReceipt.filesIncluded ?? [])
     .filter(file => Object.hasOwn(current.sources, file.path))
     .map(file => [file.path,current.sources[file.path]]));
+  const activeCaseId = analysis?.caseId ?? null;
 
   const selectCase = useCallback((index: number) => {
     const next = investigations[index];
@@ -56,6 +65,25 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
     setSelectedNodeId(null);
     setJudgeReveal(undefined);
   }, [investigations]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (activeCaseId) params.set("case", activeCaseId); else params.delete("case");
+    params.set("tab", activeTab);
+    if (selectedEvidenceId) params.set("evidence", selectedEvidenceId); else params.delete("evidence");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [activeCaseId, activeTab, selectedEvidenceId]);
+
+  const copyLink = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (activeCaseId) params.set("case", activeCaseId);
+    params.set("tab", activeTab);
+    if (selectedEvidenceId) params.set("evidence", selectedEvidenceId);
+    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    window.history.replaceState(null, "", url);
+    await navigator.clipboard.writeText(url);
+  }, [activeCaseId, activeTab, selectedEvidenceId]);
 
   const selectEvidence = useCallback((id: string) => {
     const evidence = analysis?.evidence.find((item) => item.id === id);
@@ -126,7 +154,7 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
       }
       if (event.key === "[") selectCase(Math.max(0, selectedIndex - 1));
       if (event.key === "]") selectCase(Math.min(investigations.length - 1, selectedIndex + 1));
-      const tabKeys: Record<string, WorkspaceTab> = { g: "graph", s: "source", p: "patch", v: "verification", c: "context", b: "compare", e: "evidence" };
+      const tabKeys: Record<string, WorkspaceTab> = { g: "graph", s: "source", p: "patch", v: "verification", c: "context", b: "compare", e: "evidence", r: "review" };
       const tab = tabKeys[event.key.toLowerCase()];
       if (tab) setActiveTab(tab);
       if ((event.key === "j" || event.key === "k") && analysis) {
@@ -156,6 +184,7 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
         onJudge={openJudge}
         onExportMarkdown={() => exportMarkdown(analysis)}
         onExportJson={() => exportJson(analysis)}
+        onCopyLink={copyLink}
       />
 
       {!judgeOpen && !!base.alternatives?.length && (
@@ -189,6 +218,7 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
                 <TabsTrigger value="verification"><FlaskConical className="size-3" /> Verify</TabsTrigger>
                 <TabsTrigger value="context"><Layers3 className="size-3" /> Context</TabsTrigger>
                 <TabsTrigger value="compare"><BarChart3 className="size-3" /> Compare</TabsTrigger>
+                <TabsTrigger value="review"><Bot className="size-3" /> Review</TabsTrigger>
                 <TabsTrigger value="evidence" className="xl:hidden"><ListTree className="size-3" /> Evidence</TabsTrigger>
               </div>
               <div className="mono hidden items-center gap-2 pr-2 text-[9px] text-faint xl:flex">
@@ -225,6 +255,10 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
 
             <TabsContent value="compare" className="min-h-0 flex-1">
               <BenchmarkComparison report={dataset.benchmarkReport} incidents={[base.analysis, ...base.alternatives ?? []]} />
+            </TabsContent>
+
+            <TabsContent value="review" className="min-h-0 flex-1">
+              <AutonomousReviewPanel investigations={investigations} activeIndex={selectedIndex} activeAnalysis={analysis} onSelectCase={selectCase} />
             </TabsContent>
 
             <TabsContent value="evidence" className="min-h-0 flex-1">
@@ -311,6 +345,7 @@ function exportJson(analysis: IncidentAnalysis) {
 }
 
 function exportMarkdown(analysis: IncidentAnalysis) {
+  const review = buildAutonomousReview(analysis);
   const lines = [
     `# ${analysis.caseId ?? analysis.id}: ${analysis.title}`,
     "",
@@ -359,6 +394,23 @@ function exportMarkdown(analysis: IncidentAnalysis) {
     analysis.verification
       ? `- Status: **${analysis.verification.status}**\n- Patch applied: ${analysis.verification.patchApplied}\n- Failing before: ${analysis.verification.failingBefore}\n- Passing after: ${analysis.verification.passingAfter}\n- Command: \`${analysis.verification.command ?? "not supplied"}\``
       : "- Not run.",
+    "",
+    "## Autonomous review",
+    "",
+    `- Decision: **${review.decision}**`,
+    `- Risk score: ${review.riskScore}/100`,
+    `- Review confidence: ${(review.confidence * 100).toFixed(0)}%`,
+    ...review.checks.map((check) => `- ${check.status.toUpperCase()} **${check.label}** ${check.detail}`),
+    "",
+    ...review.findings.map((finding) => `- **${finding.severity}** ${finding.title}. ${finding.detail} Recommendation: ${finding.recommendation}`),
+    "",
+    "## Test impact",
+    "",
+    `- Coverage: ${review.testImpact.coverageStatus}`,
+    `- Blast radius: ${review.testImpact.blastRadius} source file(s)`,
+    `- Impacted areas: ${review.testImpact.impactedAreas.join(", ")}`,
+    `- Test files: ${review.testImpact.testFiles.join(", ") || "none"}`,
+    `- Recommended command: \`${review.testImpact.recommendedCommand ?? "none"}\``,
     "",
     "## Context receipt",
     "",

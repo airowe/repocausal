@@ -7,7 +7,12 @@ import { Kbd } from "@/components/ui/kbd";
 import type { DemoInvestigation } from "@/lib/demo/types";
 import { cn } from "@/lib/utils";
 
-export type WorkspaceTab = "graph" | "source" | "patch" | "verification" | "context" | "compare" | "evidence";
+export const WORKSPACE_TABS = ["graph", "source", "patch", "verification", "context", "compare", "evidence", "review"] as const;
+export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+
+export function isWorkspaceTab(value: string | undefined): value is WorkspaceTab {
+  return Boolean(value && (WORKSPACE_TABS as readonly string[]).includes(value));
+}
 
 export interface JudgeStep {
   title: string;

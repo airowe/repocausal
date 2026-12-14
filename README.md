@@ -23,6 +23,17 @@ One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-tex
 
 The API key stays server-side. Repository content is fenced as untrusted data. Secret paths are excluded and common credentials are redacted. Private repository material is sent only after explicit authorization.
 
+## Investigation features
+
+- Interactive causal graph with verified cross-file evidence.
+- Source inspector with exact line highlighting and repository evidence heat ranking.
+- Proposed unified diff, regression recommendations and isolated red-to-green verification.
+- Autonomous local review with accept/review/reject decisions, risk scoring, findings and a cross-case triage queue.
+- Test impact map covering blast radius, impacted subsystems, protective tests and the recommended command.
+- Shareable replay links for case, workspace tab and selected evidence.
+- Markdown and JSON incident exports, including the review and context receipt.
+- Offline Judge Mode and a 750,300-token real-world scale replay.
+
 ## Measured five-case comparison
 
 Five deterministic debugging repositories, the same model and instruction contract, one run per cell.
@@ -41,6 +52,7 @@ Small fixtures and one run per cell make this directional, not statistically con
 pnpm cli scan benchmarks/RC-02-cache-invalidation/repo --json
 pnpm build:cli
 dist/cli.js --help
+dist/cli.js review data/demo/RC-02.json
 pnpm tsx scripts/verify-scale.ts
 pnpm tsx scripts/replay.ts
 pnpm benchmark:offline --published --verify-patches

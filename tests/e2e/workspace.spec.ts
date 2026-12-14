@@ -71,3 +71,13 @@ test("input switch changes the replay and restores the full-context repair", asy
   await nav.getByRole("button",{name:/Full context/}).click();
   await expect(page.locator("h1")).toHaveText(original);
 });
+
+test("shareable replay state opens the autonomous review and stays in the URL", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=review");
+  await expect(page.getByText("Autonomous local review")).toBeVisible();
+  await expect(page.getByText("Test impact map")).toBeVisible();
+  await expect(page.getByText("Triage queue")).toBeVisible();
+  await page.getByRole("tab", { name: /Source/ }).click();
+  await expect.poll(() => page.url()).toContain("tab=source");
+  await expect.poll(() => page.url()).toContain("case=RC-02");
+});

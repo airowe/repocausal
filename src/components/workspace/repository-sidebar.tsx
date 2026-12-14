@@ -7,6 +7,7 @@ import {
   FileCode2,
   FileJson2,
   FileText,
+  Flame,
   FlaskConical,
   FolderCog,
   GitCommitHorizontal,
@@ -27,8 +28,22 @@ interface RepositorySidebarProps {
 
 export function RepositorySidebar({ analysis, selectedFilePath, onSelectFile, onOpenReceipt }: RepositorySidebarProps) {
   const [query, setQuery] = useState("");
+  const [rankByHeat, setRankByHeat] = useState(false);
   const evidencePaths = useMemo(() => new Set(analysis.evidence.map((item) => item.filePath)), [analysis.evidence]);
-  const files = analysis.contextReceipt.filesIncluded.filter((file) => file.path.toLowerCase().includes(query.toLowerCase()));
+  const heat = useMemo(() => {
+    const scores = new Map<string, number>();
+    const bump = (path: string, value: number) => scores.set(path, (scores.get(path) ?? 0) + value);
+    for (const item of analysis.evidence) bump(item.filePath, 0.6 + item.relevance);
+    for (const node of analysis.causalChain.nodes) if (node.filePath) bump(node.filePath, 0.3);
+    bump(analysis.rootCause.filePath, 1.4);
+    const max = Math.max(1, ...scores.values());
+    return { scores, max };
+  }, [analysis]);
+  const files = analysis.contextReceipt.filesIncluded
+    .filter((file) => file.path.toLowerCase().includes(query.toLowerCase()))
+    .sort((left, right) => rankByHeat
+      ? (heat.scores.get(right.path) ?? 0) - (heat.scores.get(left.path) ?? 0) || left.path.localeCompare(right.path)
+      : 0);
 
   return (
     <aside className="flex min-h-0 min-w-0 w-full flex-col border-r border-line bg-panel/70">
@@ -38,7 +53,17 @@ export function RepositorySidebar({ analysis, selectedFilePath, onSelectFile, on
             <GitCommitHorizontal className="size-4 text-amber" />
             <span className="text-[12px] font-medium text-ink">{analysis.repositoryName}</span>
           </div>
-          <Badge variant="outline">{analysis.caseId ?? "local"}</Badge>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setRankByHeat((value) => !value)}
+              aria-pressed={rankByHeat}
+              title={rankByHeat ? "Return to repository order" : "Rank files by evidence heat"}
+              className="rounded p-1 text-faint hover:bg-white/[0.04] hover:text-muted aria-pressed:text-amber"
+            >
+              <Flame className="size-3.5" />
+            </button>
+            <Badge variant="outline">{analysis.caseId ?? "local"}</Badge>
+          </div>
         </div>
         <div className="mono mt-2 flex items-center justify-between text-[10px] text-faint">
           <span>{analysis.repositoryHash.slice(0, 10)}</span>
@@ -78,11 +103,20 @@ export function RepositorySidebar({ analysis, selectedFilePath, onSelectFile, on
                 {truncateMiddle(file.path, 34)}
               </span>
               {hasEvidence && <span className="size-1.5 shrink-0 rounded-full bg-cyan" />}
+              <span className="h-1 w-7 shrink-0 overflow-hidden rounded bg-white/[0.05]" title={`Evidence heat ${(heat.scores.get(file.path) ?? 0).toFixed(1)}`}>
+                <span className="block h-full rounded bg-gradient-to-r from-cyan to-amber" style={{ width: `${((heat.scores.get(file.path) ?? 0) / heat.max) * 100}%` }} />
+              </span>
               <span className="mono shrink-0 text-[9px] text-faint">{formatNumber(file.estimatedTokens)}</span>
               <ChevronRight className="size-3 shrink-0 text-transparent group-hover:text-faint" />
             </button>
           );
         })}
+      </div>
+
+      <div className="flex items-center justify-between border-t border-line px-3 py-2 text-[9px] text-faint">
+        <span>Evidence heat</span>
+        <span className="h-1 w-20 rounded bg-gradient-to-r from-cyan/30 via-amber/60 to-amber" />
+        <button onClick={() => setRankByHeat((value) => !value)} className="hover:text-muted">{rankByHeat ? "Ranked" : "Rank"}</button>
       </div>
 
       <button onClick={onOpenReceipt} className="border-t border-line px-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
