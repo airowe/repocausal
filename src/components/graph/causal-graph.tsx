@@ -69,7 +69,7 @@ export function CausalGraph({ nodes, edges, selectedNodeId, onSelectNode, reveal
         edges={flowEdges}
         nodeTypes={{ causal: CausalNodeCard }}
         fitView
-        fitViewOptions={{ padding: 0.09 }}
+        fitViewOptions={{ padding: "6%" }}
         minZoom={0.25}
         maxZoom={1.6}
         onNodeClick={(_, node) => {

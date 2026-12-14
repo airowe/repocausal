@@ -160,7 +160,16 @@ export interface CausalPath {
   score: number;
 }
 
+// Models record edges either cause-first or symptom-first. Read symptom-first
+// chains backwards so a path always runs from cause to symptom.
 export function buildCausalPaths(nodes: CausalNode[], edges: CausalEdge[], limit = 3): CausalPath[] {
+  const recorded = walkCausalPaths(nodes, edges, limit);
+  if (recorded.some((path) => path.includesRootCause)) return recorded;
+  const reversed = walkCausalPaths(nodes, edges.map((edge) => ({ ...edge, source: edge.target, target: edge.source })), limit);
+  return reversed.some((path) => path.includesRootCause) ? reversed : recorded;
+}
+
+function walkCausalPaths(nodes: CausalNode[], edges: CausalEdge[], limit: number): CausalPath[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const symptoms = new Set(nodes.filter((node) => node.kind === "symptom").map((node) => node.id));
   const rootCauses = new Set(nodes.filter((node) => node.kind === "root-cause").map((node) => node.id));

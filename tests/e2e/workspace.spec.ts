@@ -159,3 +159,15 @@ test("incident inbox exposes the authenticated ingestion contract", async ({ pag
   await expect(page.getByText("No incident signals yet")).toBeVisible();
   await expect(page.getByText("POST /api/webhooks/incidents?source=sentry")).toBeVisible();
 });
+
+test("flagship graph opens with every node inside the frame and a root-cause spine", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/?case=ZOD-01&tab=graph");
+  await expect(page.getByRole("complementary", { name: "Causal paths" }).getByText("Root-cause spine").first()).toBeVisible();
+  const minimumMargin = 8;
+  await expect.poll(async () => {
+    const frame = (await page.locator(".react-flow").boundingBox())!;
+    const nodes = await Promise.all((await page.locator(".react-flow__node").all()).map((node) => node.boundingBox()));
+    return Math.min(...nodes.flatMap((node) => [node!.x - frame.x, frame.x + frame.width - node!.x - node!.width]));
+  }).toBeGreaterThan(minimumMargin);
+});
