@@ -36,7 +36,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Context atlas showing token composition, largest files, and documentation/ADR surfaces, plus a local context-pressure simulator.
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Shareable replay links for case, workspace tab and selected evidence.
-- Markdown and JSON incident exports, including the review and context receipt.
+- Markdown and JSON incident exports, including the review, context delta, repair tournament and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.
 
 ## Measured five-case comparison

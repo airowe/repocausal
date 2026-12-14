@@ -164,8 +164,10 @@ export function buildCausalPaths(nodes: CausalNode[], edges: CausalEdge[], limit
   const outgoing = new Map<string, CausalEdge[]>();
   for (const edge of edges) outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge]);
   const paths: CausalPath[] = [];
+  let explored = 0;
   const walk = (nodeId: string, nodeIds: string[], edgeIds: string[]) => {
-    if (nodeIds.length > 7) return;
+    explored += 1;
+    if (explored > 5000 || nodeIds.length > 7) return;
     if (symptoms.has(nodeId) && nodeIds.length > 1) {
       const pathNodes = nodeIds.map((id) => byId.get(id)).filter((node): node is CausalNode => Boolean(node));
       const confidence = pathNodes.reduce((product, node) => product * node.confidence, 1);

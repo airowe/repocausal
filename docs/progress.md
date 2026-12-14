@@ -61,4 +61,6 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a context-pressure simulator derived from the recorded manifest. It shows retained files, protected evidence and the point where the root-cause file would be projected out. It is labeled as a projection and does not claim reduced-context accuracy.
 - Turned the hypothesis list into a ranked tournament with support links for every cited evidence item.
 - Extended Judge Mode narration to point at the context delta and repair tournament.
-- Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 9 Playwright checks passed, and the production build completed.
+- Bounded causal-path exploration at 5,000 states so an untrusted model graph cannot trigger unbounded traversal.
+- Extended Markdown incident exports with the context comparison and repair tournament.
+- Verification after the feature pass: typecheck and lint passed, 26 Vitest checks passed, 10 Playwright checks passed, and the production build completed.

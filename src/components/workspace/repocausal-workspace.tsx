@@ -29,6 +29,7 @@ import { buildJudgeSteps, isWorkspaceTab, JudgeMode, type JudgeStep, type Worksp
 import { LiveAnalysisDialog } from "@/components/live/live-analysis-dialog";
 import { AutonomousReviewPanel } from "./autonomous-review-panel";
 import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
+import { buildContextDelta, buildRepairTournament } from "@/lib/analysis/comparison-insights";
 
 export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDataset; initialState?: ReplayLinkState }) {
   const linkedIndex = initialState?.caseId
@@ -191,7 +192,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
         selectedIndex={selectedIndex}
         onSelectCase={selectCase}
         onJudge={openJudge}
-        onExportMarkdown={() => exportMarkdown(analysis)}
+        onExportMarkdown={() => exportMarkdown(analysis, [base.analysis, ...(base.alternatives ?? [])])}
         onExportJson={() => exportJson(analysis)}
         onCopyLink={copyLink}
       />
@@ -296,7 +297,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
             setJudgeReveal(undefined);
           }}
           onStep={applyJudgeStep}
-          onExport={() => exportMarkdown(analysis)}
+          onExport={() => exportMarkdown(analysis, [base.analysis, ...(base.alternatives ?? [])])}
         />
       )}
       {liveOpen && (
@@ -362,8 +363,10 @@ function exportJson(analysis: IncidentAnalysis) {
   download(`${analysis.caseId ?? analysis.id}-incident.json`, JSON.stringify(analysis, null, 2), "application/json");
 }
 
-function exportMarkdown(analysis: IncidentAnalysis) {
+function exportMarkdown(analysis: IncidentAnalysis, comparisonIncidents: IncidentAnalysis[] = [analysis]) {
   const review = buildAutonomousReview(analysis);
+  const contextDelta = buildContextDelta(comparisonIncidents);
+  const repairTournament = buildRepairTournament(comparisonIncidents);
   const lines = [
     `# ${analysis.caseId ?? analysis.id}: ${analysis.title}`,
     "",
@@ -430,6 +433,21 @@ function exportMarkdown(analysis: IncidentAnalysis) {
     `- Test files: ${review.testImpact.testFiles.join(", ") || "none"}`,
     `- Recommended command: \`${review.testImpact.recommendedCommand ?? "none"}\``,
     "",
+    ...(contextDelta && comparisonIncidents.length > 1 ? [
+      "## Context comparison",
+      "",
+      `- Decisive path: \`${contextDelta.decisivePath}\``,
+      `- Files visible only with full context: ${contextDelta.fullOnlyCount}`,
+      ...contextDelta.modes.map((mode) => `- **${mode.mode}**: ${mode.fileCount} files, ${mode.inputTokens?.toLocaleString() ?? "unknown"} input tokens, decisive file ${mode.decisivePresent ? "present" : "missing"}, repair ${mode.verifiedRepair ? "verified" : "not verified"}`),
+      ""
+    ] : []),
+    ...(repairTournament && comparisonIncidents.length > 1 ? [
+      "### Repair tournament",
+      "",
+      ...repairTournament.candidates.map((candidate, index) => `- **#${index + 1} ${candidate.mode} · ${candidate.verdict}**: diagnosed \`${candidate.rootCausePath}\`; patch files ${candidate.patchFiles.map((file) => `\`${file}\``).join(", ") || "none"}; test ${candidate.verified ? "passed after failing before" : "not verified"}`),
+      repairTournament.divergentVerifiedRepairs ? "- Multiple verified repairs use different patch surfaces. A passing test does not settle architectural intent by itself." : "",
+      ""
+    ] : []),
     "## Context receipt",
     "",
     `- Repository hash: \`${analysis.contextReceipt.repositoryHash}\``,
