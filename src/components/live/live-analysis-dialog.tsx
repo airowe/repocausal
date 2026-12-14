@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, CheckCircle2, Loader2, LockKeyhole, X } from "lucide-react";
 import { AnalysisModeSchema, IncidentAnalysisSchema, type AnalysisMode, type IncidentAnalysis } from "@/lib/contracts";
@@ -24,13 +24,27 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, onCom
   const [verifyPatch, setVerifyPatch] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [controller, setController] = useState<AbortController | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!loading || !startedAt) return;
+    const timer = window.setInterval(() => setElapsed(Date.now() - startedAt), 250);
+    return () => window.clearInterval(timer);
+  }, [loading, startedAt]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const nextController = new AbortController();
+    setController(nextController);
+    setStartedAt(Date.now());
+    setElapsed(0);
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/analyze", {
+        signal: nextController.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -49,10 +63,16 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, onCom
       onComplete(analysis, payload.sources ?? {});
       onOpenChange(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(caught instanceof Error && caught.name === "AbortError" ? "Analysis canceled before completion." : caught instanceof Error ? caught.message : String(caught));
     } finally {
       setLoading(false);
+      setController(null);
+      setStartedAt(null);
     }
+  }
+
+  function cancel() {
+    controller?.abort();
   }
 
   return (
@@ -101,11 +121,21 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, onCom
               </label>
             </div>
             <div className="flex items-center gap-1.5 text-[9px] text-faint"><LockKeyhole className="size-3 text-green" /> SUBQ_API_KEY is read server-side and never sent to the browser.</div>
+            {loading && (
+              <div className="rounded border border-line bg-[#080b0f] p-2.5">
+                <div className="flex items-center justify-between text-[9px] text-muted">
+                  <span className="flex items-center gap-1.5"><Loader2 className="size-3 animate-spin text-amber" /> Analysis request in flight</span>
+                  <span className="mono text-faint">{(elapsed / 1000).toFixed(1)}s</span>
+                </div>
+                <div className="mt-2 h-1 overflow-hidden rounded bg-white/[0.05]"><div className="h-full w-1/3 animate-pulse rounded bg-amber" /></div>
+                <p className="mt-2 text-[8px] leading-3 text-faint">The server scans, packs, checks the cache, and waits on Savant when needed. Sub-stages are not streamed to the browser.</p>
+              </div>
+            )}
             {error && <div className="flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
             <div className="flex items-center justify-between border-t border-line pt-3">
               <Badge variant="outline">{offline ? "cache replay" : authorize ? "remote authorized" : "authorization required"}</Badge>
               <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                {loading ? <Button type="button" variant="secondary" onClick={cancel}>Cancel request</Button> : <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>}
                 <Button type="submit" variant="amber" disabled={loading || (!offline && !authorize) || !repositoryPath.trim()}>
                   {loading ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {offline ? "Replay analysis" : "Run analysis"}
                 </Button>

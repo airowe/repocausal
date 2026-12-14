@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   CircleHelp,
@@ -85,7 +86,7 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
             {analysis.hypotheses.map((hypothesis) => {
               const Icon = hypothesis.status === "supported" ? CheckCircle2 : hypothesis.status === "rejected" ? XCircle : CircleHelp;
               return (
-                <div key={hypothesis.id} className="rounded border border-line bg-[#0a0d12] p-2">
+                <div key={hypothesis.id} className={cn("rounded border border-line bg-[#0a0d12] p-2", hypothesis.supportingEvidenceIds.includes(selectedEvidenceId ?? "") && "border-cyan/40")}>
                   <div className="flex items-start gap-1.5">
                     <Icon className={cn("mt-0.5 size-3 shrink-0", hypothesis.status === "supported" ? "text-green" : hypothesis.status === "rejected" ? "text-red" : "text-amber")} />
                     <p className="text-[10px] leading-4 text-muted">{hypothesis.statement}</p>
@@ -100,6 +101,11 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
                     <Quote className="mt-0.5 size-2.5 shrink-0 text-faint" />
                     <p className="text-[9px] leading-3.5 text-faint"><strong>Check</strong> {hypothesis.falsificationCheck}<br />{hypothesis.result}</p>
                   </div>
+                  {hypothesis.supportingEvidenceIds[0] && (
+                    <button onClick={() => onSelectEvidence(hypothesis.supportingEvidenceIds[0])} className="mt-1.5 flex items-center gap-1 text-[8px] text-cyan hover:text-ink">
+                      Open supporting evidence <ArrowUpRight className="size-2.5" />
+                    </button>
+                  )}
                 </div>
               );
             })}

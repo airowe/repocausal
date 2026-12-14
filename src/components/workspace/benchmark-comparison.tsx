@@ -1,9 +1,9 @@
-import { BarChart3, FlaskConical, Info } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, FlaskConical, Info, XCircle } from "lucide-react";
 import type { BenchmarkReport, IncidentAnalysis } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-export function BenchmarkComparison({ report, className, incidents }: { incidents?: IncidentAnalysis[]; report: BenchmarkReport | null; className?: string }) {
+export function BenchmarkComparison({ report, className, incidents, onOpenMode }: { incidents?: IncidentAnalysis[]; report: BenchmarkReport | null; className?: string; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
   if (!report || report.aggregates.length === 0) {
     return (
       <div className={cn("flex h-full items-center justify-center p-6", className)}>
@@ -57,19 +57,7 @@ export function BenchmarkComparison({ report, className, incidents }: { incident
           </div>
           <p className="text-[11px] text-muted">The last response used line zero. We excluded it from scoring. The five smaller cases below are a separate experiment.</p>
         </section>}
-        {incidents && incidents.length > 1 && <section className="panel rounded-lg p-3">
-          <h3 className="mb-2 text-xs font-medium">{incidents[0].caseId} · Where each run located the fault</h3>
-          {incidents.map(item => (
-            <div key={item.id} className="grid gap-1 border-t border-line py-2 text-[11px] md:grid-cols-[130px_1fr]">
-              <div className="text-muted">{labelMode(item.provenance.analysisMode)}
-                <div className="mono text-[10px] text-faint">{item.provenance.usage.inputTokens?.toLocaleString()} input tokens</div>
-              </div>
-              <div className="min-w-0 break-words">{item.rootCause.title}
-                <div className="mono mt-1 text-cyan">{item.rootCause.filePath}:{item.rootCause.startLine} · {item.verification?.status === "passed" ? "red → green" : "fix unconfirmed"}</div>
-              </div>
-            </div>
-          ))}
-        </section>}
+        {incidents && incidents.length > 1 && <ContextArena incidents={incidents} onOpenMode={onOpenMode} />}
         <div className="grid gap-3 md:grid-cols-3">
           {report.aggregates.map((aggregate) => (
             <div key={aggregate.mode} className="panel rounded-lg p-3">
@@ -159,4 +147,56 @@ function colorFor(mode: string): string {
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
+}
+
+function ContextArena({ incidents, onOpenMode }: { incidents: IncidentAnalysis[]; onOpenMode?: (mode: IncidentAnalysis["provenance"]["analysisMode"]) => void }) {
+  const order = { "full-context": 0, retrieval: 1, counterfactual: 2 } as const;
+  const ordered = [...incidents].sort((left, right) => order[left.provenance.analysisMode] - order[right.provenance.analysisMode]);
+  const reference = ordered.find((item) => item.provenance.analysisMode === "full-context") ?? ordered[0];
+  return (
+    <section className="panel overflow-hidden rounded-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+        <div>
+          <h3 className="text-[11px] font-medium text-ink">{reference.caseId ?? reference.repositoryName} · Context arena</h3>
+          <p className="mt-0.5 text-[9px] text-faint">Same model and instructions, different amount of repository visible before reasoning.</p>
+        </div>
+        <Badge variant="outline">{ordered.length} recorded inputs</Badge>
+      </div>
+      <div className="grid gap-px bg-line md:grid-cols-3">
+        {ordered.map((item) => {
+          const missed = item.provenance.analysisMode !== "full-context" && item.rootCause.filePath !== reference.rootCause.filePath;
+          const verified = item.verification?.status === "passed";
+          return (
+            <article key={item.id} className="min-w-0 bg-panel p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-ink">{labelMode(item.provenance.analysisMode)}</span>
+                <Badge variant={item.provenance.analysisMode === "full-context" ? "amber" : item.provenance.analysisMode === "retrieval" ? "cyan" : "red"}>{missed ? "missed" : "localized"}</Badge>
+              </div>
+              <div className="mono mt-2 truncate text-[9px] text-cyan" title={`${item.rootCause.filePath}:${item.rootCause.startLine}`}>{item.rootCause.filePath}:{item.rootCause.startLine}</div>
+              <p className="mt-1 line-clamp-2 min-h-8 text-[10px] leading-4 text-muted">{item.rootCause.title}</p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <MiniStat label="files" value={`${item.contextReceipt.filesIncluded.length}`} />
+                <MiniStat label="evidence" value={`${item.evidence.length}`} />
+                <MiniStat label="input tok" value={item.provenance.usage.inputTokens?.toLocaleString() ?? "n/a"} />
+                <MiniStat label="latency" value={item.provenance.latencyMs ? `${(item.provenance.latencyMs / 1000).toFixed(0)}s` : "n/a"} />
+              </div>
+              <div className={`mt-2 flex items-center gap-1.5 rounded border px-2 py-1.5 text-[9px] ${verified ? "border-green/20 bg-green/[0.04] text-green" : "border-red/20 bg-red/[0.04] text-red"}`}>
+                {verified ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3" />}
+                {verified ? "red → green" : item.verification?.patchApplied ? "patch applied, fix unconfirmed" : "no verified repair"}
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="mono text-[8px] text-faint">{Math.round(item.rootCause.confidence * 100)}% confidence</span>
+                {onOpenMode && <button onClick={() => onOpenMode(item.provenance.analysisMode)} className="flex items-center gap-1 text-[9px] text-muted hover:text-ink">Open <ArrowUpRight className="size-2.5" /></button>}
+              </div>
+              {missed && <div className="mt-2 flex items-start gap-1 text-[8px] leading-3 text-amber"><AlertTriangle className="mt-0.5 size-2.5 shrink-0" /> Different root cause from the full-context replay.</div>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return <div className="rounded border border-line bg-[#0a0d12] px-1.5 py-1"><div className="mono text-[9px] text-muted">{value}</div><div className="text-[7px] uppercase text-faint">{label}</div></div>;
 }

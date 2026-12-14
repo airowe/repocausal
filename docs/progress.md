@@ -47,5 +47,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added shareable replay state for case, tab and evidence through the URL.
 - Extended Markdown incident exports with the autonomous review and test impact sections.
 - Added a `repocausal review <incident.json>` CLI command with text and JSON output.
+- Added a side-by-side context arena with direct navigation into each recorded replay.
+- Added a context atlas for token composition, largest files and documentation/ADR surfaces.
+- Linked hypotheses to their supporting evidence and added live request timing with cancellation.
 - Added unit and Playwright coverage for the new review, unsafe-patch rejection, impact map and shareable state.
 - Full verification remains green after the extension.

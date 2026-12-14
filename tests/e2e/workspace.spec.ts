@@ -18,6 +18,8 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await page.getByRole("tab", { name: /Context/ }).click();
   await expect(page.getByText("Auditable context receipt")).toBeVisible();
   await expect(page.getByText("Provenance hashes")).toBeVisible();
+  await expect(page.getByText("Context atlas")).toBeVisible();
+  await expect(page.getByText("Documentation and ADR surfaces")).toBeVisible();
 });
 
 test("judge mode drives the workspace and can be paused", async ({ page }) => {
@@ -70,6 +72,9 @@ test("input switch changes the replay and restores the full-context repair", asy
   await expect(page.locator("h1")).not.toHaveText(original);
   await nav.getByRole("button",{name:/Full context/}).click();
   await expect(page.locator("h1")).toHaveText(original);
+  await page.getByRole("tab", { name: /Compare/ }).click();
+  await expect(page.getByText("Context arena")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open/ }).first()).toBeVisible();
 });
 
 test("shareable replay state opens the autonomous review and stays in the URL", async ({ page }) => {

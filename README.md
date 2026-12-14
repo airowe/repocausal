@@ -30,6 +30,9 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Proposed unified diff, regression recommendations and isolated red-to-green verification.
 - Autonomous local review with accept/review/reject decisions, risk scoring, findings and a cross-case triage queue.
 - Test impact map covering blast radius, impacted subsystems, protective tests and the recommended command.
+- Side-by-side context arena for full, retrieval-limited and counterfactual replays.
+- Context atlas showing token composition, largest files, and documentation/ADR surfaces.
+- Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.

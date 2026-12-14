@@ -15,6 +15,15 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
     counts[file.reason] = (counts[file.reason] ?? 0) + 1;
     return counts;
   }, {});
+  const categoryTotals = receipt.filesIncluded.reduce<Record<string, { files: number; tokens: number }>>((totals, file) => {
+    const current = totals[file.category] ?? { files: 0, tokens: 0 };
+    totals[file.category] = { files: current.files + 1, tokens: current.tokens + file.estimatedTokens };
+    return totals;
+  }, {});
+  const categoryEntries = Object.entries(categoryTotals).sort((left, right) => right[1].tokens - left[1].tokens);
+  const totalEstimated = Math.max(1, categoryEntries.reduce((sum, [, value]) => sum + value.tokens, 0));
+  const topFiles = [...receipt.filesIncluded].sort((left, right) => right.estimatedTokens - left.estimatedTokens).slice(0, 8);
+  const knowledgeFiles = receipt.filesIncluded.filter((file) => file.category === "documentation" || /(?:^|\/)(?:adr|architecture|design|decision)/i.test(file.path)).slice(0, 10);
 
   function exportReceipt() {
     download(`${analysis.caseId ?? analysis.id}-context-receipt.json`, JSON.stringify(receipt, null, 2), "application/json");
@@ -58,6 +67,52 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
           <div className="mono mt-2 flex justify-between text-[9px] text-faint">
             <span>0</span>
             <span>{formatNumber(receipt.contextWindowTokens)} token window</span>
+          </div>
+        </section>
+
+        <section className="panel rounded-lg p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[12px] font-medium text-ink">Context atlas</h3>
+              <p className="mt-1 text-[10px] text-faint">Composition of the {receipt.filesIncluded.length}-file package by estimated tokens.</p>
+            </div>
+            <span className="mono text-[9px] text-faint">{formatNumber(totalEstimated)} tok</span>
+          </div>
+          <div className="mt-4 flex h-3 overflow-hidden rounded-full border border-line bg-[#080b0f]">
+            {categoryEntries.map(([category, value]) => (
+              <div key={category} className="h-full border-r border-black/20 last:border-0" style={{ width: `${(value.tokens / totalEstimated) * 100}%`, background: categoryColor(category) }} title={`${category}: ${formatNumber(value.tokens)} tokens`} />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {categoryEntries.map(([category, value]) => (
+              <div key={category} className="flex items-center gap-1.5 rounded border border-line bg-white/[0.02] px-2 py-1">
+                <span className="size-1.5 rounded-full" style={{ background: categoryColor(category) }} />
+                <span className="text-[9px] text-muted">{category}</span>
+                <span className="mono text-[8px] text-faint">{value.files} · {((value.tokens / totalEstimated) * 100).toFixed(1)}%</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-2 md:grid-cols-2">
+            {topFiles.map((file) => (
+              <div key={file.path} className="min-w-0 rounded border border-line bg-[#0a0d12] px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="mono truncate text-[8px] text-muted" title={file.path}>{file.path}</span>
+                  <span className="mono shrink-0 text-[8px] text-faint">{formatNumber(file.estimatedTokens)}</span>
+                </div>
+                <div className="mt-1 h-0.5 overflow-hidden rounded bg-white/[0.05]"><div className="h-full rounded bg-amber/70" style={{ width: `${(file.estimatedTokens / (topFiles[0]?.estimatedTokens || 1)) * 100}%` }} /></div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 border-t border-line pt-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-medium text-ink">Documentation and ADR surfaces</span>
+              <span className="mono text-[8px] text-faint">{knowledgeFiles.length} included</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {knowledgeFiles.length > 0 ? knowledgeFiles.map((file) => (
+                <span key={file.path} className="mono max-w-[260px] truncate rounded border border-line bg-white/[0.02] px-1.5 py-1 text-[8px] text-muted" title={file.path}>{file.path}</span>
+              )) : <span className="text-[9px] text-faint">No documentation or ADR file entered this context package.</span>}
+            </div>
           </div>
         </section>
 
@@ -132,6 +187,16 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
       </div>
     </div>
   );
+}
+
+function categoryColor(category: string): string {
+  if (category === "source") return "#d9ad63";
+  if (category === "test") return "#72c99a";
+  if (category === "config") return "#69b7d6";
+  if (category === "schema") return "#b69ce8";
+  if (category === "documentation") return "#8b95a7";
+  if (category === "manifest") return "#df7d7d";
+  return "#5d6676";
 }
 
 function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {

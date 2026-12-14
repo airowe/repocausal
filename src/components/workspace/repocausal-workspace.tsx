@@ -85,6 +85,14 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
     await navigator.clipboard.writeText(url);
   }, [activeCaseId, activeTab, selectedEvidenceId]);
 
+  const openVariant = useCallback((item: IncidentAnalysis) => {
+    setVariant(item);
+    setSelectedFilePath(item.rootCause.filePath);
+    setSelectedEvidenceId(item.evidence[0]?.id ?? null);
+    setSelectedNodeId(null);
+    setActiveTab("graph");
+  }, []);
+
   const selectEvidence = useCallback((id: string) => {
     const evidence = analysis?.evidence.find((item) => item.id === id);
     setSelectedEvidenceId(id);
@@ -193,13 +201,7 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
           {[base.analysis, ...base.alternatives].map(item => (
             <button key={item.id} aria-pressed={item.id === analysis.id}
               className="rounded border border-line px-2 py-1 text-muted hover:text-ink aria-pressed:border-cyan/40 aria-pressed:text-cyan"
-              onClick={() => {
-                setVariant(item);
-                setSelectedFilePath(item.rootCause.filePath);
-                setSelectedEvidenceId(item.evidence[0]?.id ?? null);
-                setSelectedNodeId(null);
-                setActiveTab("graph");
-              }}>
+              onClick={() => openVariant(item)}>
               {{ "full-context": "Full context", retrieval: "Top two", counterfactual: "Root file removed" }[item.provenance.analysisMode]} · {item.contextReceipt.filesIncluded.length} files
             </button>
           ))}
@@ -254,7 +256,14 @@ export function RepoCausalWorkspace({ dataset, initialState }: { dataset: DemoDa
             </TabsContent>
 
             <TabsContent value="compare" className="min-h-0 flex-1">
-              <BenchmarkComparison report={dataset.benchmarkReport} incidents={[base.analysis, ...base.alternatives ?? []]} />
+              <BenchmarkComparison
+                report={dataset.benchmarkReport}
+                incidents={[base.analysis, ...base.alternatives ?? []]}
+                onOpenMode={(mode) => {
+                  const item = [base.analysis, ...base.alternatives ?? []].find((candidate) => candidate.provenance.analysisMode === mode);
+                  if (item) openVariant(item);
+                }}
+              />
             </TabsContent>
 
             <TabsContent value="review" className="min-h-0 flex-1">
