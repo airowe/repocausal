@@ -1,0 +1,629 @@
+{
+  "cacheKey": "02c447507be86ebdf618be5d00c46c5d94fcd27f22e8710665457c93e86bdd38",
+  "createdAt": "2026-12-14T01:26:12.093Z",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.prompt.v1",
+  "schemaVersion": "repocausal.analysis.v1",
+  "responseHash": "3a56bf1b28086140c155c519cd055a25dd478862a5b5a0b7d76df8993335d131",
+  "latencyMs": 217087,
+  "usage": {
+    "inputTokens": 1277,
+    "outputTokens": 10970,
+    "reasoningTokens": 8415,
+    "cachedTokens": 0
+  },
+  "modelAnalysis": {
+    "summary": "The post-migration schema stores the address in `users.contact_email`, but the user API still projects `user.email`. For a correctly migrated row, that projection is undefined, producing an invalid response that email validation rejects.",
+    "rootCause": {
+      "title": "Stale API projection after the email-to-contact_email rename",
+      "explanation": "`UserRow` exposes `contact_email` and migration 002 deletes the legacy `email` field, but `getUserResponse` still builds the public response from `user.email`. This is schema-contract drift: the database/schema contract moved to `contact_email`, while the controller reads the old field name.",
+      "confidence": 0.86,
+      "filePath": "src/api/user-controller.ts",
+      "startLine": 4,
+      "endLine": 6
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Symptom",
+          "kind": "symptom",
+          "summary": "The user endpoint returns an invalid email response after migration 002 even though the row contains the address in `contact_email`.",
+          "filePath": "test/schema-contract-drift.test.ts",
+          "startLine": 6,
+          "confidence": 0.9
+        },
+        {
+          "id": "projection",
+          "label": "API projection reads legacy field",
+          "kind": "mechanism",
+          "summary": "`getUserResponse` returns `{ email: user.email }`, reading the legacy `email` property from the user object.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.95
+        },
+        {
+          "id": "schema-rename",
+          "label": "Schema renamed the column",
+          "kind": "mechanism",
+          "summary": "`UserRow` declares `contact_email` and no `email`; migration 002 copies any legacy `email` into `contact_email` and then deletes `email`.",
+          "filePath": "src/db/schema.ts",
+          "startLine": 1,
+          "confidence": 0.95
+        },
+        {
+          "id": "undefined-value",
+          "label": "Response contains an undefined email",
+          "kind": "mechanism",
+          "summary": "For a row shaped according to the post-migration contract, `user.email` is absent, so the response is `{ email: undefined }` rather than a valid address.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 6,
+          "confidence": 0.9
+        },
+        {
+          "id": "validation-rejects",
+          "label": "Validation rejects the result",
+          "kind": "mechanism",
+          "summary": "`isEmailLike` accepts only a string matching the email pattern; undefined or empty values are rejected.",
+          "filePath": "src/validation/email.ts",
+          "startLine": 1,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "Root cause",
+          "kind": "root-cause",
+          "summary": "The API response mapping was not updated when the persisted field was renamed from `email` to `contact_email`.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.86
+        },
+        {
+          "id": "repair",
+          "label": "Repair",
+          "kind": "repair",
+          "summary": "Map `user.contact_email` into the public `email` response key.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 6,
+          "confidence": 0.86
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "schema-rename",
+          "target": "undefined-value",
+          "relation": "causes",
+          "rationale": "The migrated row has no `email` property to read."
+        },
+        {
+          "id": "e2",
+          "source": "projection",
+          "target": "undefined-value",
+          "relation": "causes",
+          "rationale": "The controller reads `user.email` instead of `user.contact_email`."
+        },
+        {
+          "id": "e3",
+          "source": "undefined-value",
+          "target": "validation-rejects",
+          "relation": "causes",
+          "rationale": "`isEmailLike` rejects a non-string/undefined value."
+        },
+        {
+          "id": "e4",
+          "source": "validation-rejects",
+          "target": "symptom",
+          "relation": "causes",
+          "rationale": "The endpoint response is invalid or serialized with a null/omitted email."
+        },
+        {
+          "id": "e5",
+          "source": "schema-rename",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The persisted contract changed to `contact_email`."
+        },
+        {
+          "id": "e6",
+          "source": "projection",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The controller retained the old field reference."
+        },
+        {
+          "id": "e7",
+          "source": "repair",
+          "target": "projection",
+          "relation": "repairs",
+          "rationale": "Reading `contact_email` restores a valid email value."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "filePath": "src/db/schema.ts",
+        "startLine": 1,
+        "endLine": 4,
+        "kind": "schema",
+        "claim": "`UserRow` declares `id`, `contact_email`, and `display_name`; it does not declare `email`.",
+        "relevance": 0.95
+      },
+      {
+        "id": "E2",
+        "filePath": "src/db/migrations/002-contact-email.ts",
+        "startLine": 3,
+        "endLine": 10,
+        "kind": "schema",
+        "claim": "Migration 002 assigns `legacy.contact_email = legacy.contact_email ?? legacy.email ?? \"\"` and then deletes `legacy.email`, so downstream readers must use `contact_email`.",
+        "relevance": 0.95
+      },
+      {
+        "id": "E3",
+        "filePath": "src/api/user-controller.ts",
+        "startLine": 4,
+        "endLine": 6,
+        "kind": "source",
+        "claim": "`getUserResponse` returns `{ email: user.email }`, which reads the field that the post-migration contract no longer provides.",
+        "relevance": 0.98
+      },
+      {
+        "id": "E4",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "startLine": 6,
+        "endLine": 10,
+        "kind": "schema",
+        "claim": "The contract test constructs a user with `contact_email: \"ada@example.com\"` and expects `getUserResponse` to return `{ email: \"ada@example.com\" }`.",
+        "relevance": 0.9
+      },
+      {
+        "id": "E5",
+        "filePath": "src/validation/email.ts",
+        "startLine": 1,
+        "endLine": 3,
+        "kind": "source",
+        "claim": "`isEmailLike` only accepts a string matching the email pattern, so an undefined projected value is rejected.",
+        "relevance": 0.85
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "statement": "Migration 002 loses the address by deleting `email`.",
+        "confidence": 0.08,
+        "status": "rejected",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Inspect the migration assignment order: it copies `contact_email ?? email` into `contact_email` before deleting `email`; the test row already has `contact_email`.",
+        "result": "The supplied migration code does not drop an existing `contact_email`; this does not explain the reported rows."
+      },
+      {
+        "id": "H2",
+        "statement": "`findUser` in the repository returns a legacy-shaped object with `email`, so the controller is not the only stale layer.",
+        "confidence": 0.35,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "E3"
+        ],
+        "falsificationCheck": "Inspect `src/repositories/user-repository.ts` or log the object returned by `findUser` for a migrated row.",
+        "result": "The repository file is not present in the supplied context, so this cannot be confirmed or ruled out. Even if true, the controller's `user.email` is inconsistent with the declared `UserRow` contract."
+      },
+      {
+        "id": "H3",
+        "statement": "The test is asserting an obsolete response shape and should expect `contact_email` instead.",
+        "confidence": 0.1,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "E3",
+          "E4"
+        ],
+        "falsificationCheck": "Compare the public response type in the controller with the test expectation.",
+        "result": "The controller's public return type is `{ email: string }`, and the test expects `{ email: ... }`; the public key is intentionally `email`, so the test is consistent with the API contract."
+      }
+    ],
+    "patch": {
+      "summary": "Read the post-migration `contact_email` column when building the public `email` response field.",
+      "diff": "--- a/src/api/user-controller.ts\n+++ b/src/api/user-controller.ts\n@@ -4,3 +4,3 @@\n export function getUserResponse(db: Database, id: string): { email: string } | null {\n   const user = findUser(db, id);\n-  return user ? { email: user.email } : null;\n+  return user ? { email: user.contact_email } : null;\n",
+      "touchedFiles": [
+        "src/api/user-controller.ts"
+      ],
+      "risk": "low",
+      "rationale": "`UserRow` guarantees `contact_email`; the public response key remains `email`, preserving the API shape expected by the test."
+    },
+    "regressionTests": [
+      {
+        "name": "reads the post-migration contact_email column through the API",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "rationale": "This existing test directly protects the repaired mapping: a user with `contact_email` must produce `{ email: \"ada@example.com\" }`."
+      },
+      {
+        "name": "migrated legacy row remains readable through the API",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "rationale": "Optional additional coverage: run `migrateToContactEmail` on a legacy `email` row, then assert `getUserResponse` returns the same address. This protects the migration-to-controller contract end to end."
+      }
+    ],
+    "unknowns": [
+      "`src/repositories/user-repository.ts` is not supplied, so the return shape of `findUser` cannot be verified.",
+      "The request pipeline that invokes `isEmailLike` is not supplied, so the exact serialization of `undefined` (`null` versus omitted) is unknown.",
+      "Whether any caller relies on the legacy `email` property outside the supplied files is unknown."
+    ]
+  },
+  "incident": {
+    "id": "rc-02c447507be86e",
+    "caseId": "RC-05",
+    "title": "Stale API projection after the email-to-contact_email rename",
+    "repositoryName": "repo",
+    "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+    "bugReport": "After migration 002, the user endpoint returns an invalid response even though rows contain the address in contact_email. The database and repository disagree about the field name, and validation rejects the result.",
+    "rootCause": {
+      "title": "Stale API projection after the email-to-contact_email rename",
+      "explanation": "`UserRow` exposes `contact_email` and migration 002 deletes the legacy `email` field, but `getUserResponse` still builds the public response from `user.email`. This is schema-contract drift: the database/schema contract moved to `contact_email`, while the controller reads the old field name.",
+      "confidence": 0.86,
+      "filePath": "src/api/user-controller.ts",
+      "startLine": 4,
+      "endLine": 6,
+      "verified": true
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Symptom",
+          "kind": "symptom",
+          "summary": "The user endpoint returns an invalid email response after migration 002 even though the row contains the address in `contact_email`.",
+          "filePath": "test/schema-contract-drift.test.ts",
+          "startLine": 6,
+          "confidence": 0.9
+        },
+        {
+          "id": "projection",
+          "label": "API projection reads legacy field",
+          "kind": "mechanism",
+          "summary": "`getUserResponse` returns `{ email: user.email }`, reading the legacy `email` property from the user object.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.95
+        },
+        {
+          "id": "schema-rename",
+          "label": "Schema renamed the column",
+          "kind": "mechanism",
+          "summary": "`UserRow` declares `contact_email` and no `email`; migration 002 copies any legacy `email` into `contact_email` and then deletes `email`.",
+          "filePath": "src/db/schema.ts",
+          "startLine": 1,
+          "confidence": 0.95
+        },
+        {
+          "id": "undefined-value",
+          "label": "Response contains an undefined email",
+          "kind": "mechanism",
+          "summary": "For a row shaped according to the post-migration contract, `user.email` is absent, so the response is `{ email: undefined }` rather than a valid address.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 6,
+          "confidence": 0.9
+        },
+        {
+          "id": "validation-rejects",
+          "label": "Validation rejects the result",
+          "kind": "mechanism",
+          "summary": "`isEmailLike` accepts only a string matching the email pattern; undefined or empty values are rejected.",
+          "filePath": "src/validation/email.ts",
+          "startLine": 1,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "Root cause",
+          "kind": "root-cause",
+          "summary": "The API response mapping was not updated when the persisted field was renamed from `email` to `contact_email`.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.86
+        },
+        {
+          "id": "repair",
+          "label": "Repair",
+          "kind": "repair",
+          "summary": "Map `user.contact_email` into the public `email` response key.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 6,
+          "confidence": 0.86
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "schema-rename",
+          "target": "undefined-value",
+          "relation": "causes",
+          "rationale": "The migrated row has no `email` property to read."
+        },
+        {
+          "id": "e2",
+          "source": "projection",
+          "target": "undefined-value",
+          "relation": "causes",
+          "rationale": "The controller reads `user.email` instead of `user.contact_email`."
+        },
+        {
+          "id": "e3",
+          "source": "undefined-value",
+          "target": "validation-rejects",
+          "relation": "causes",
+          "rationale": "`isEmailLike` rejects a non-string/undefined value."
+        },
+        {
+          "id": "e4",
+          "source": "validation-rejects",
+          "target": "symptom",
+          "relation": "causes",
+          "rationale": "The endpoint response is invalid or serialized with a null/omitted email."
+        },
+        {
+          "id": "e5",
+          "source": "schema-rename",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The persisted contract changed to `contact_email`."
+        },
+        {
+          "id": "e6",
+          "source": "projection",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The controller retained the old field reference."
+        },
+        {
+          "id": "e7",
+          "source": "repair",
+          "target": "projection",
+          "relation": "repairs",
+          "rationale": "Reading `contact_email` restores a valid email value."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "filePath": "src/db/schema.ts",
+        "startLine": 1,
+        "endLine": 4,
+        "kind": "schema",
+        "claim": "`UserRow` declares `id`, `contact_email`, and `display_name`; it does not declare `email`.",
+        "excerpt": "    1 │ export interface UserRow {\n    2 │   id: string;\n    3 │   contact_email: string;\n    4 │   display_name: string;",
+        "verified": true,
+        "relevance": 0.95
+      },
+      {
+        "id": "E2",
+        "filePath": "src/db/migrations/002-contact-email.ts",
+        "startLine": 3,
+        "endLine": 10,
+        "kind": "schema",
+        "claim": "Migration 002 assigns `legacy.contact_email = legacy.contact_email ?? legacy.email ?? \"\"` and then deletes `legacy.email`, so downstream readers must use `contact_email`.",
+        "excerpt": "    3 │ export function migrateToContactEmail(db: Database): void {\n    4 │   // The previous `email` column is renamed in place. Downstream readers must\n    5 │   // consume `contact_email` after this migration.\n    6 │   for (const user of db.users) {\n    7 │     const legacy = user as unknown as { email?: string; contact_email?: string };\n    8 │     legacy.contact_email = legacy.contact_email ?? legacy.email ?? \"\";\n    9 │     delete legacy.email;\n   10 │   }",
+        "verified": true,
+        "relevance": 0.95
+      },
+      {
+        "id": "E3",
+        "filePath": "src/api/user-controller.ts",
+        "startLine": 4,
+        "endLine": 6,
+        "kind": "source",
+        "claim": "`getUserResponse` returns `{ email: user.email }`, which reads the field that the post-migration contract no longer provides.",
+        "excerpt": "    4 │ export function getUserResponse(db: Database, id: string): { email: string } | null {\n    5 │   const user = findUser(db, id);\n    6 │   return user ? { email: user.email } : null;",
+        "verified": true,
+        "relevance": 0.98
+      },
+      {
+        "id": "E4",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "startLine": 6,
+        "endLine": 10,
+        "kind": "schema",
+        "claim": "The contract test constructs a user with `contact_email: \"ada@example.com\"` and expects `getUserResponse` to return `{ email: \"ada@example.com\" }`.",
+        "excerpt": "    6 │   it(\"reads the post-migration contact_email column through the API\", () => {\n    7 │     const db: Database = {\n    8 │       users: [{ id: \"u-1\", contact_email: \"ada@example.com\", display_name: \"Ada\" }]\n    9 │     };\n   10 │     expect(getUserResponse(db, \"u-1\")).toEqual({ email: \"ada@example.com\" });",
+        "verified": true,
+        "relevance": 0.9
+      },
+      {
+        "id": "E5",
+        "filePath": "src/validation/email.ts",
+        "startLine": 1,
+        "endLine": 3,
+        "kind": "source",
+        "claim": "`isEmailLike` only accepts a string matching the email pattern, so an undefined projected value is rejected.",
+        "excerpt": "    1 │ export function isEmailLike(value: unknown): value is string {\n    2 │   return typeof value === \"string\" && /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(value);\n    3 │ }",
+        "verified": true,
+        "relevance": 0.85
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "statement": "Migration 002 loses the address by deleting `email`.",
+        "confidence": 0.08,
+        "status": "rejected",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Inspect the migration assignment order: it copies `contact_email ?? email` into `contact_email` before deleting `email`; the test row already has `contact_email`.",
+        "result": "The supplied migration code does not drop an existing `contact_email`; this does not explain the reported rows."
+      },
+      {
+        "id": "H2",
+        "statement": "`findUser` in the repository returns a legacy-shaped object with `email`, so the controller is not the only stale layer.",
+        "confidence": 0.35,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "E3"
+        ],
+        "falsificationCheck": "Inspect `src/repositories/user-repository.ts` or log the object returned by `findUser` for a migrated row.",
+        "result": "The repository file is not present in the supplied context, so this cannot be confirmed or ruled out. Even if true, the controller's `user.email` is inconsistent with the declared `UserRow` contract."
+      },
+      {
+        "id": "H3",
+        "statement": "The test is asserting an obsolete response shape and should expect `contact_email` instead.",
+        "confidence": 0.1,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "E3",
+          "E4"
+        ],
+        "falsificationCheck": "Compare the public response type in the controller with the test expectation.",
+        "result": "The controller's public return type is `{ email: string }`, and the test expects `{ email: ... }`; the public key is intentionally `email`, so the test is consistent with the API contract."
+      }
+    ],
+    "patch": {
+      "summary": "Read the post-migration `contact_email` column when building the public `email` response field.",
+      "diff": "--- a/src/api/user-controller.ts\n+++ b/src/api/user-controller.ts\n@@ -4,3 +4,3 @@\n export function getUserResponse(db: Database, id: string): { email: string } | null {\n   const user = findUser(db, id);\n-  return user ? { email: user.email } : null;\n+  return user ? { email: user.contact_email } : null;\n",
+      "touchedFiles": [
+        "src/api/user-controller.ts"
+      ],
+      "risk": "low",
+      "rationale": "`UserRow` guarantees `contact_email`; the public response key remains `email`, preserving the API shape expected by the test."
+    },
+    "regressionTests": [
+      {
+        "name": "reads the post-migration contact_email column through the API",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "rationale": "This existing test directly protects the repaired mapping: a user with `contact_email` must produce `{ email: \"ada@example.com\" }`."
+      },
+      {
+        "name": "migrated legacy row remains readable through the API",
+        "filePath": "test/schema-contract-drift.test.ts",
+        "rationale": "Optional additional coverage: run `migrateToContactEmail` on a legacy `email` row, then assert `getUserResponse` returns the same address. This protects the migration-to-controller contract end to end."
+      }
+    ],
+    "contextReceipt": {
+      "schemaVersion": "repocausal.analysis.v1",
+      "repositoryName": "repo",
+      "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+      "generatedAt": "2026-12-14T01:22:34.858Z",
+      "packingStrategy": "full context with 1 decisive paths ablated",
+      "contextWindowTokens": 4000000,
+      "estimatedTokens": 804,
+      "utilization": 0.000201,
+      "totalBytes": 1904,
+      "filesIncluded": [
+        {
+          "path": "package.json",
+          "bytes": 70,
+          "estimatedTokens": 19,
+          "sha256": "bd36ad412de556d0d276d7d96178fd908147cf53b8546d1523f43371d351fdf9",
+          "category": "manifest",
+          "reason": "repository contract and dependency surface"
+        },
+        {
+          "path": "src/db/schema.ts",
+          "bytes": 143,
+          "estimatedTokens": 37,
+          "sha256": "28d4146a03be383bda7ce63acf98c35db7a57943054da00824f705e796d0e749",
+          "category": "schema",
+          "reason": "included within the full-context budget"
+        },
+        {
+          "path": "src/db/migrations/002-contact-email.ts",
+          "bytes": 450,
+          "estimatedTokens": 117,
+          "sha256": "bbc082a2bcb8c239ee208325636a12a1d1497c014d7890c358b84dd7e01bdd52",
+          "category": "schema",
+          "reason": "included within the full-context budget"
+        },
+        {
+          "path": "test/schema-contract-drift.test.ts",
+          "bytes": 485,
+          "estimatedTokens": 128,
+          "sha256": "30c8ceb25aa81de58e2b022c945e869abc4539d386577eaf3414990818c297de",
+          "category": "schema",
+          "reason": "included within the full-context budget"
+        },
+        {
+          "path": "src/api/user-controller.ts",
+          "bytes": 274,
+          "estimatedTokens": 72,
+          "sha256": "17058053954709d68eff757ceceea6d1c0cec15dd5a72dd9e04807408260de17",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "src/validation/email.ts",
+          "bytes": 145,
+          "estimatedTokens": 39,
+          "sha256": "8069ea8ebacfb20c8441daf91d370a2eb3040c18170138dcb439d657a96611d8",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "README.md",
+          "bytes": 96,
+          "estimatedTokens": 25,
+          "sha256": "44666214bbe691eccda0e2d0f1673b58af5a0b1630acf7f23e41e4d112ca1f40",
+          "category": "documentation",
+          "reason": "included within the full-context budget"
+        },
+        {
+          "path": "bug-report.md",
+          "bytes": 241,
+          "estimatedTokens": 61,
+          "sha256": "ccb1f8664697129e9cc4e89d691583072692d713fc4857d83b279ee2d91ba00e",
+          "category": "documentation",
+          "reason": "included within the full-context budget"
+        }
+      ],
+      "filesExcluded": [
+        {
+          "path": "node_modules/",
+          "reason": "dependency",
+          "bytes": 0
+        },
+        {
+          "path": "src/repositories/user-repository.ts",
+          "reason": "ignored",
+          "bytes": 484
+        }
+      ],
+      "redactions": 0,
+      "manifestSha256": "56df4d3186b18c16b3445a9c39d04fa251ef4d7e6310da8bc5dcf6e8d0094176",
+      "truncated": false
+    },
+    "provenance": {
+      "mode": "cached",
+      "analysisMode": "counterfactual",
+      "model": "subq-savant-1.4",
+      "promptVersion": "repocausal.prompt.v1",
+      "schemaVersion": "repocausal.analysis.v1",
+      "generatedAt": "2026-12-14T01:26:12.093Z",
+      "responseHash": "3a56bf1b28086140c155c519cd055a25dd478862a5b5a0b7d76df8993335d131",
+      "cacheKey": "02c447507be86ebdf618be5d00c46c5d94fcd27f22e8710665457c93e86bdd38",
+      "latencyMs": 217087,
+      "usage": {
+        "inputTokens": 1277,
+        "outputTokens": 10970,
+        "reasoningTokens": 8415,
+        "cachedTokens": 0
+      },
+      "label": "Cached Savant analysis"
+    },
+    "verification": {
+      "status": "patch-invalid",
+      "patchApplied": false,
+      "testsRun": false,
+      "command": null,
+      "exitCode": null,
+      "failingBefore": null,
+      "passingAfter": null,
+      "stdout": "",
+      "stderr": "Could not prepare the checkout or apply this diff safely.",
+      "durationMs": 146,
+      "isolatedPath": "repocausal-ZiMyK4",
+      "checkedAt": "2026-12-14T01:26:50.938Z"
+    },
+    "retrievalComparison": null,
+    "summary": "The post-migration schema stores the address in `users.contact_email`, but the user API still projects `user.email`. For a correctly migrated row, that projection is undefined, producing an invalid response that email validation rejects.",
+    "unknowns": [
+      "`src/repositories/user-repository.ts` is not supplied, so the return shape of `findUser` cannot be verified.",
+      "The request pipeline that invokes `isEmailLike` is not supplied, so the exact serialization of `undefined` (`null` versus omitted) is unknown.",
+      "Whether any caller relies on the legacy `email` property outside the supplied files is unknown."
+    ]
+  }
+}

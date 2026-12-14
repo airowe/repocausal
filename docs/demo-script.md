@@ -1,0 +1,33 @@
+# 90-second demonstration
+
+Start at 1600 × 1000 on ZOD-01. The recording is silent. This is the accompanying voiceover. Start Judge mode at second 9. Each scene advances after nine seconds, and the last waits for export.
+
+**0–9 seconds · Hook**
+“Eight characters should pass. Nine should fail. Our validator does the opposite. And the default still works. Can you find the single expression that explains all three observations?”
+
+**9–18 · Incident**
+“We planted this regression in Zod’s real TypeScript source. It’s a controlled experiment. The upstream project doesn’t have this bug.”
+
+**18–27 · Receipt**
+“One Savant request took 750,300 input tokens across 245 files. The receipt records each file, the context selection and the hashes. The answer key stayed outside.”
+
+**27–36 · Graph**
+“Follow the length argument. The public API receives eight. The schema initializer forwards eight. A factory builds the regular expression that actually enforces it.”
+
+**36–45 · Evidence**
+“Here’s line fifteen. The factory adds one. Two lines above, the default expression hardcodes twenty-one. That’s why the default still works.”
+
+**45–54 · Comparison**
+“We also ranked files against the same report. The top two include the schema but leave out the factory. That’s the difference between seeing a call and seeing what it does.”
+
+**54–63 · Repair**
+“Savant’s proposed diff removes one increment. It leaves the public API, the initializer and the default expression unchanged.”
+
+**63–72 · Verification**
+“We applied it in a temporary copy. The tree matched upstream byte for byte. Now eight passes, nine fails, and twenty-one still works.”
+
+**72–81 · Export**
+“Here’s the report. Another engineer can check the source, the alternative explanations, the proposed change and the test result.” Click Export report, then close the guide.
+
+**81–90 · Close**
+“Try RC-02. In that case two different patches pass the same test. RepoCausal shows you where they differ so you can decide which one belongs in your codebase.”

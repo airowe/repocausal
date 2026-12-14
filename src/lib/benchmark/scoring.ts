@@ -11,7 +11,7 @@ export interface CaseScore {
 }
 
 export function scoreIncident(analysis: IncidentAnalysis, manifest: BenchmarkCaseManifest): CaseScore {
-  const rootCauseAccuracy = sameRange(
+  const rootCauseAccuracy = analysis.rootCause.verified && sameRange(
     analysis.rootCause.filePath,
     analysis.rootCause.startLine,
     analysis.rootCause.endLine,

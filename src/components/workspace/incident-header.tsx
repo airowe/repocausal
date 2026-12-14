@@ -49,7 +49,7 @@ export function IncidentHeader({ investigations, selectedIndex, onSelectCase, on
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-faint">
             <span className="mono truncate text-muted">{analysis.rootCause.filePath}:{analysis.rootCause.startLine}-{analysis.rootCause.endLine}</span>
             <span className="flex items-center gap-1"><CheckCircle2 className="size-2.5 text-green" /> {analysis.evidence.filter(item => item.verified).length} citations checked</span>
-            <span className="flex items-center gap-1"><Layers3 className="size-2.5 text-cyan" /> {formatNumber(analysis.contextReceipt.estimatedTokens)} est. tokens</span>
+            <span className="flex items-center gap-1"><Layers3 className="size-2.5 text-cyan" /> {formatNumber(analysis.provenance.usage.inputTokens ?? analysis.contextReceipt.estimatedTokens)} {analysis.provenance.usage.inputTokens ? "input" : "est."} tokens</span>
             <span className="flex items-center gap-1"><FlaskConical className="size-2.5" /> {analysis.verification?.status ?? "not verified"}</span>
           </div>
           <p className="mt-1.5 line-clamp-2 max-w-5xl text-[11px] leading-4 text-muted">{analysis.bugReport}</p>

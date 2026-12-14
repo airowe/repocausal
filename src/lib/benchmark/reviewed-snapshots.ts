@@ -12,3 +12,21 @@ export const reviewedRepairs = new Map([
   // RC-05-schema-contract-drift
   ["af9c2e9955a5413e391d2fc18611b31c2a465b4e2785bd69f440ba2e946c523e", "1f4993d7a7e96024fdc0aa402d31c00b14ea462bf8558c8eab8bf618b929a6a3"],
 ]);
+
+// Reviewed alternatives from the competition runs. Each digest covers the
+// complete patched tree, including the unmodified tests and their imports.
+export const reviewedAlternatives = new Map([
+  ["78f809857472bdbc576b403f067e8876c5b08e338b23c086382ef9e79314c2f2", [
+    "6ca11fa98409ccb97f49b93ff065469f5331a649c4c4f5e2a976a1a7eb56b195" // resolve region only
+  ]],
+  ["3c54d616297b3f8253655b58798687d364828b562b40f5f164a395855d405699", [
+    "9b57000e1222763ba654c4de4a4a608a4cef06b9585dbf2badd90f47f1d3eb66" // store writes through
+  ]],
+  ["f74edab92e2a20e6587eade8488e433a1dae308a9f6f1e875fdf09159167c341", [
+    "2bd6665ed165760fb34f6088d427a22700b37081d61d03a527c144ddbf29c823", // split ISO components
+    "a53586fb0a78d52503864bae26f3ea02d5aea241d7279720a557b4a5f3cb7a57" // read UTC components
+  ]],
+  ["70c8c9f949a1c1ecb89a2624c74deb1da4dd455fe2d3f8fb1143b770da25234e", [
+    "84c94ad6112c6536090c7038c0b1984d0f4acdd392d37bdeb2d23637e72cc68b" // downstream strategy check
+  ]]
+]);

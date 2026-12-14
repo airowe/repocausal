@@ -1,0 +1,446 @@
+{
+  "id": "rc-0d28b544f42dd1",
+  "caseId": "RC-01",
+  "title": "Cache namespace and TTL read compile-time defaults instead of the resolved runtime config",
+  "repositoryName": "repo",
+  "repositoryHash": "2e3048267b80028dfba9c6822249c3d09c4d0f0d5ebe89f93f0b7f064cdc81b0",
+  "bugReport": "After deploying with REPO_REGION=eu-west-1, API calls and telemetry move to the EU gateway, but cache keys remain in us-east-1. The mismatch causes cache misses and cross-region reads. The same override is respected by some modules and ignored by others.",
+  "rootCause": {
+    "title": "Cache namespace and TTL read compile-time defaults instead of the resolved runtime config",
+    "explanation": "getRuntimeConfig() in src/config/index.ts implements the intended precedence env > fileConfig > defaults. API and telemetry call it, so they see REPO_REGION=eu-west-1. cacheNamespace() and cacheTtl() in src/cache/client.ts import `defaults` from src/config/defaults.ts and read defaults.region / defaults.cacheTtlSeconds directly, so they always return us-east-1 / 300 regardless of REPO_REGION or REPO_CACHE_TTL. The existing precedence test asserts cacheNamespace() === 'cache:eu-west-1' and therefore fails.",
+    "confidence": 0.98,
+    "filePath": "src/cache/client.ts",
+    "startLine": 1,
+    "endLine": 9,
+    "verified": true
+  },
+  "causalChain": {
+    "nodes": [
+      {
+        "id": "symptom",
+        "label": "Cache keys stay in us-east-1 while API and telemetry move to eu-west-1",
+        "kind": "symptom",
+        "summary": "After deploying with REPO_REGION=eu-west-1, API calls and telemetry use the EU region, but cache keys remain us-east-1, causing cache misses and cross-region reads.",
+        "filePath": "bug-report.md",
+        "startLine": 1,
+        "confidence": 0.98
+      },
+      {
+        "id": "mechanism-cache-defaults",
+        "label": "cacheNamespace reads defaults.region directly",
+        "kind": "mechanism",
+        "summary": "cacheNamespace() returns `cache:${defaults.region}`. Since defaults.region is the constant 'us-east-1', the function ignores REPO_REGION entirely.",
+        "filePath": "src/cache/client.ts",
+        "startLine": 3,
+        "confidence": 0.98
+      },
+      {
+        "id": "mechanism-cache-ttl",
+        "label": "cacheTtl reads defaults.cacheTtlSeconds directly",
+        "kind": "mechanism",
+        "summary": "cacheTtl() returns defaults.cacheTtlSeconds (300), so REPO_CACHE_TTL is ignored for the same reason even though the bug report focuses on region.",
+        "filePath": "src/cache/client.ts",
+        "startLine": 7,
+        "confidence": 0.95
+      },
+      {
+        "id": "mechanism-import",
+        "label": "Cache module imports defaults rather than the config resolver",
+        "kind": "mechanism",
+        "summary": "The import at line 1 pulls in ../config/defaults instead of ../config, so the cache module never participates in the env > file > defaults resolution implemented by getRuntimeConfig().",
+        "filePath": "src/cache/client.ts",
+        "startLine": 1,
+        "confidence": 0.98
+      },
+      {
+        "id": "contrast-api-telemetry",
+        "label": "API and telemetry use getRuntimeConfig()",
+        "kind": "mechanism",
+        "summary": "src/api/client.ts and src/telemetry/tags.ts call getRuntimeConfig(), which applies env.REPO_REGION first, explaining why those subsystems honor the override while the cache does not.",
+        "filePath": "src/config/index.ts",
+        "startLine": 10,
+        "confidence": 0.98
+      },
+      {
+        "id": "root-cause",
+        "label": "Cache subsystem bypasses the runtime configuration precedence layer",
+        "kind": "root-cause",
+        "summary": "The cache module was written against the static defaults object rather than the resolved runtime configuration. This is the single divergence that explains both the region mismatch and the ignored cache TTL override.",
+        "filePath": "src/cache/client.ts",
+        "startLine": 1,
+        "confidence": 0.98
+      },
+      {
+        "id": "repair",
+        "label": "Resolve cache region and TTL through getRuntimeConfig()",
+        "kind": "repair",
+        "summary": "Replace the defaults import with getRuntimeConfig from ../config and use its region and cacheTtlSeconds values in cacheNamespace() and cacheTtl(). This makes the cache subsystem follow the same precedence as API and telemetry.",
+        "filePath": "src/cache/client.ts",
+        "startLine": 1,
+        "confidence": 0.98
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-1",
+        "source": "root-cause",
+        "target": "mechanism-import",
+        "relation": "causes",
+        "rationale": "The root cause is the cache module depending on static defaults."
+      },
+      {
+        "id": "edge-2",
+        "source": "mechanism-import",
+        "target": "mechanism-cache-defaults",
+        "relation": "causes",
+        "rationale": "Importing defaults makes cacheNamespace read the constant region."
+      },
+      {
+        "id": "edge-3",
+        "source": "mechanism-import",
+        "target": "mechanism-cache-ttl",
+        "relation": "causes",
+        "rationale": "The same import makes cacheTtl read the constant TTL."
+      },
+      {
+        "id": "edge-4",
+        "source": "mechanism-cache-defaults",
+        "target": "symptom",
+        "relation": "causes",
+        "rationale": "The constant us-east-1 region produces us-east-1 cache keys after the EU deployment."
+      },
+      {
+        "id": "edge-5",
+        "source": "contrast-api-telemetry",
+        "target": "symptom",
+        "relation": "causes",
+        "rationale": "API and telemetry resolve the env override, creating the observed inconsistent behavior between subsystems."
+      },
+      {
+        "id": "edge-6",
+        "source": "repair",
+        "target": "root-cause",
+        "relation": "repairs",
+        "rationale": "Using getRuntimeConfig removes the bypass of the precedence layer."
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "ev-cache-import",
+      "filePath": "src/cache/client.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "kind": "source",
+      "claim": "The cache module imports the static defaults object, not the runtime config resolver.",
+      "excerpt": "    1 │ import { defaults } from \"../config/defaults\";",
+      "verified": true,
+      "relevance": 0.98
+    },
+    {
+      "id": "ev-cache-namespace",
+      "filePath": "src/cache/client.ts",
+      "startLine": 3,
+      "endLine": 5,
+      "kind": "source",
+      "claim": "cacheNamespace() interpolates defaults.region, so it always yields 'cache:us-east-1' with the supplied defaults.",
+      "excerpt": "    3 │ export function cacheNamespace(): string {\n    4 │   return `cache:${defaults.region}`;\n    5 │ }",
+      "verified": true,
+      "relevance": 0.98
+    },
+    {
+      "id": "ev-cache-ttl",
+      "filePath": "src/cache/client.ts",
+      "startLine": 7,
+      "endLine": 9,
+      "kind": "source",
+      "claim": "cacheTtl() returns defaults.cacheTtlSeconds, bypassing REPO_CACHE_TTL.",
+      "excerpt": "    7 │ export function cacheTtl(): number {\n    8 │   return defaults.cacheTtlSeconds;\n    9 │ }",
+      "verified": true,
+      "relevance": 0.9
+    },
+    {
+      "id": "ev-defaults",
+      "filePath": "src/config/defaults.ts",
+      "startLine": 1,
+      "endLine": 5,
+      "kind": "source",
+      "claim": "defaults.region is the constant 'us-east-1' and defaults.cacheTtlSeconds is 300.",
+      "excerpt": "    1 │ export const defaults = {\n    2 │   region: \"us-east-1\",\n    3 │   apiBaseUrl: \"https://api.internal.example\",\n    4 │   cacheTtlSeconds: 300\n    5 │ } as const;",
+      "verified": true,
+      "relevance": 0.95
+    },
+    {
+      "id": "ev-runtime-config",
+      "filePath": "src/config/index.ts",
+      "startLine": 10,
+      "endLine": 16,
+      "kind": "source",
+      "claim": "getRuntimeConfig() applies env.REPO_REGION ?? fileConfig.region ?? defaults.region and the equivalent TTL precedence.",
+      "excerpt": "   10 │ export function getRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {\n   11 │   return {\n   12 │     region: env.REPO_REGION ?? fileConfig.region ?? defaults.region,\n   13 │     apiBaseUrl: env.REPO_API_URL ?? fileConfig.apiBaseUrl ?? defaults.apiBaseUrl,\n   14 │     cacheTtlSeconds: Number(env.REPO_CACHE_TTL ?? fileConfig.cacheTtlSeconds ?? defaults.cacheTtlSeconds)\n   15 │   };\n   16 │ }",
+      "verified": true,
+      "relevance": 0.98
+    },
+    {
+      "id": "ev-file-config",
+      "filePath": "src/config/file-config.ts",
+      "startLine": 1,
+      "endLine": 5,
+      "kind": "source",
+      "claim": "fileConfig.region is also 'us-east-1', so the mismatch becomes visible specifically when the environment override is set.",
+      "excerpt": "    1 │ export const fileConfig = {\n    2 │   region: \"us-east-1\",\n    3 │   apiBaseUrl: \"https://gateway.internal.example\",\n    4 │   cacheTtlSeconds: 120\n    5 │ };",
+      "verified": true,
+      "relevance": 0.8
+    },
+    {
+      "id": "ev-api",
+      "filePath": "src/api/client.ts",
+      "startLine": 3,
+      "endLine": 6,
+      "kind": "source",
+      "claim": "apiEndpoint() resolves apiBaseUrl and region through getRuntimeConfig(), so it honors REPO_REGION.",
+      "excerpt": "    3 │ export function apiEndpoint(path: string): string {\n    4 │   const { apiBaseUrl, region } = getRuntimeConfig();\n    5 │   return `${apiBaseUrl}/${region}${path}`;\n    6 │ }",
+      "verified": true,
+      "relevance": 0.9
+    },
+    {
+      "id": "ev-telemetry",
+      "filePath": "src/telemetry/tags.ts",
+      "startLine": 3,
+      "endLine": 5,
+      "kind": "source",
+      "claim": "telemetryTags() resolves region through getRuntimeConfig(), so it honors REPO_REGION.",
+      "excerpt": "    3 │ export function telemetryTags(): Record<string, string> {\n    4 │   return { region: getRuntimeConfig().region, service: \"atlas-gateway\" };\n    5 │ }",
+      "verified": true,
+      "relevance": 0.9
+    },
+    {
+      "id": "ev-test",
+      "filePath": "test/config-precedence.test.ts",
+      "startLine": 11,
+      "endLine": 17,
+      "kind": "test",
+      "claim": "The test sets REPO_REGION=eu-west-1 and asserts telemetry, API endpoint, and cacheNamespace all use eu-west-1; the cache assertion exposes the defect.",
+      "excerpt": "   11 │   it(\"uses the environment override consistently in every subsystem\", () => {\n   12 │     process.env.REPO_REGION = \"eu-west-1\";\n   13 │ \n   14 │     expect(telemetryTags().region).toBe(\"eu-west-1\");\n   15 │     expect(apiEndpoint(\"/users\")).toContain(\"/eu-west-1/\");\n   16 │     expect(cacheNamespace()).toBe(\"cache:eu-west-1\");\n   17 │   });",
+      "verified": true,
+      "relevance": 0.98
+    },
+    {
+      "id": "ev-report",
+      "filePath": "bug-report.md",
+      "startLine": 1,
+      "endLine": 2,
+      "kind": "documentation",
+      "claim": "The report states API and telemetry move to the EU gateway while cache keys remain us-east-1, matching the code-level divergence.",
+      "excerpt": "    1 │ After deploying with `REPO_REGION=eu-west-1`, API calls and telemetry move to the EU gateway, but cache keys remain in `us-east-1`. The mismatch causes cache misses and cross-region reads. The same override appears to be respected by some modules and ignored by others.\n    2 │ ",
+      "verified": true,
+      "relevance": 0.95
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "hyp-primary",
+      "statement": "The cache subsystem bypasses getRuntimeConfig() and reads static defaults.",
+      "confidence": 0.98,
+      "status": "supported",
+      "supportingEvidenceIds": [
+        "ev-cache-import",
+        "ev-cache-namespace",
+        "ev-defaults",
+        "ev-runtime-config",
+        "ev-test"
+      ],
+      "falsificationCheck": "If the cache module already called getRuntimeConfig(), the test assertion at test/config-precedence.test.ts lines 11-17 would pass and the reported region mismatch would not occur. The supplied context shows the opposite: src/cache/client.ts lines 1-9 use defaults directly.",
+      "result": "The code inspection supports this hypothesis and no supplied evidence contradicts it."
+    },
+    {
+      "id": "hyp-alt-file-config",
+      "statement": "The file configuration shadows the environment override because fileConfig.region is us-east-1.",
+      "confidence": 0.05,
+      "status": "rejected",
+      "supportingEvidenceIds": [
+        "ev-file-config"
+      ],
+      "falsificationCheck": "If fileConfig shadowed the environment, apiEndpoint() and telemetryTags() would also remain us-east-1. The bug report and the passing portion of the test show API and telemetry move to eu-west-1, and src/config/index.ts lines 10-16 place env first via ??.",
+      "result": "Rejected: the env value is resolved before fileConfig, so fileConfig cannot explain the selective cache failure."
+    },
+    {
+      "id": "hyp-alt-init-order",
+      "statement": "process.env is read too early or cached at module initialization, so the cache module misses the override.",
+      "confidence": 0.02,
+      "status": "rejected",
+      "supportingEvidenceIds": [
+        "ev-cache-namespace",
+        "ev-defaults"
+      ],
+      "falsificationCheck": "If initialization order were the cause, the cache module would have to read process.env somewhere. src/cache/client.ts lines 3-9 read only the constant defaults object, so there is no env read to be affected by timing.",
+      "result": "Rejected: no environment access exists in the cache module."
+    }
+  ],
+  "patch": {
+    "summary": "Make the cache module use the same runtime configuration resolver as the API and telemetry modules.",
+    "diff": "--- a/src/cache/client.ts\n+++ b/src/cache/client.ts\n@@ -1,9 +1,9 @@\n-import { defaults } from \"../config/defaults\";\n+import { getRuntimeConfig } from \"../config\";\n \n export function cacheNamespace(): string {\n-  return `cache:${defaults.region}`;\n+  return `cache:${getRuntimeConfig().region}`;\n }\n \n export function cacheTtl(): number {\n-  return defaults.cacheTtlSeconds;\n+  return getRuntimeConfig().cacheTtlSeconds;\n }",
+    "touchedFiles": [
+      "src/cache/client.ts"
+    ],
+    "risk": "low",
+    "rationale": "This is the smallest change that removes the divergence: both cache accessors now go through the existing precedence implementation instead of the static defaults. No API shape changes, and the existing test at test/config-precedence.test.ts lines 11-17 directly protects the behavior."
+  },
+  "regressionTests": [
+    {
+      "name": "uses the environment override consistently in every subsystem",
+      "filePath": "test/config-precedence.test.ts",
+      "rationale": "It sets REPO_REGION=eu-west-1 and asserts telemetryTags().region, apiEndpoint('/users'), and cacheNamespace() all reflect eu-west-1. Before the patch the cache assertion fails; after the patch all three pass. A follow-up assertion such as expect(cacheTtl()).toBe(Number(process.env.REPO_CACHE_TTL)) would also protect the TTL branch."
+    }
+  ],
+  "contextReceipt": {
+    "schemaVersion": "repocausal.analysis.v1",
+    "repositoryName": "repo",
+    "repositoryHash": "2e3048267b80028dfba9c6822249c3d09c4d0f0d5ebe89f93f0b7f064cdc81b0",
+    "generatedAt": "2026-12-14T01:11:54.918Z",
+    "packingStrategy": "single-request full repository context, deterministic priority packing",
+    "contextWindowTokens": 4000000,
+    "estimatedTokens": 1062,
+    "utilization": 0.0002655,
+    "totalBytes": 2611,
+    "filesIncluded": [
+      {
+        "path": "package.json",
+        "bytes": 79,
+        "estimatedTokens": 21,
+        "sha256": "0d1cc6f9b62d77a23dbd52c082f0593d5386ec6f3ec4614e154abf6955eada67",
+        "category": "manifest",
+        "reason": "repository contract and dependency surface"
+      },
+      {
+        "path": "src/cache/client.ts",
+        "bytes": 205,
+        "estimatedTokens": 54,
+        "sha256": "ed3d6c83f51958a3dcce26240abcd4043c9a8a89693116e402c1d4ac8ed81c97",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/config/defaults.ts",
+        "bytes": 130,
+        "estimatedTokens": 34,
+        "sha256": "9396000b3ae3c8f77ac6b3882086f7350f7529c2969aa10d801550f493c53193",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/config/file-config.ts",
+        "bytes": 127,
+        "estimatedTokens": 34,
+        "sha256": "d0ff873a8fdd9700cacdec59e441fd285ca1dcb4efd9d83c1540750b6dfc6486",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/config/index.ts",
+        "bytes": 550,
+        "estimatedTokens": 143,
+        "sha256": "3377928aea9666146d4c1a0b6acbbfd081034fab6d0f1db0a3f38074d0119657",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "test/config-precedence.test.ts",
+        "bytes": 633,
+        "estimatedTokens": 167,
+        "sha256": "b1e662c1653d40436763f1fd098f1709dc186aaecb5ca188af63fab8c0476a10",
+        "category": "test",
+        "reason": "tests encode expected behavior"
+      },
+      {
+        "path": "src/api/client.ts",
+        "bytes": 197,
+        "estimatedTokens": 52,
+        "sha256": "61220de7eafb3c7e0b08b49421964585b63308c3124101de2098b597e9b6f80c",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/telemetry/tags.ts",
+        "bytes": 181,
+        "estimatedTokens": 48,
+        "sha256": "a0af4e4e0140d23d8b2b7af2994c74c2e5cbd3bb6a1d3d0de0a35aff86d72234",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "src/util/backoff.ts",
+        "bytes": 140,
+        "estimatedTokens": 37,
+        "sha256": "a2309a5f8f9120545be4be81df2caea60579756fafa5f6cf11af541d50adfdf1",
+        "category": "source",
+        "reason": "source participates in the causal surface"
+      },
+      {
+        "path": "README.md",
+        "bytes": 99,
+        "estimatedTokens": 25,
+        "sha256": "d59e11873ede65609f72452b69b48d9bcb7dcc328bda677c86e9a849daa7ff4a",
+        "category": "documentation",
+        "reason": "included within the full-context budget"
+      },
+      {
+        "path": "bug-report.md",
+        "bytes": 270,
+        "estimatedTokens": 69,
+        "sha256": "dfab84762fbe6677d8d03499c050b1ec3019de4ef37ea1e1a179c2e65721eb96",
+        "category": "documentation",
+        "reason": "included within the full-context budget"
+      }
+    ],
+    "filesExcluded": [
+      {
+        "path": "node_modules/",
+        "reason": "dependency",
+        "bytes": 0
+      }
+    ],
+    "redactions": 0,
+    "manifestSha256": "1650eac27486d763cf4169b5a8983e78df0ff8b91168e169e27251037d4dcace",
+    "truncated": false
+  },
+  "provenance": {
+    "mode": "cached",
+    "analysisMode": "full-context",
+    "model": "subq-savant-1.4",
+    "promptVersion": "repocausal.prompt.v1",
+    "schemaVersion": "repocausal.analysis.v1",
+    "generatedAt": "2026-12-14T01:13:57.484Z",
+    "responseHash": "dfe793221cccbcc1a53c1eb3b2c98803e661fc3748ea722f8289fc00f14bd66d",
+    "cacheKey": "0d28b544f42dd1c564955ee20bdbd3cef11e83481f470e8efe9f40dfc40b7ba8",
+    "latencyMs": 121081,
+    "usage": {
+      "inputTokens": 1600,
+      "outputTokens": 6097,
+      "reasoningTokens": 2806,
+      "cachedTokens": 0
+    },
+    "label": "Cached Savant analysis"
+  },
+  "verification": {
+    "status": "passed",
+    "patchApplied": true,
+    "testsRun": true,
+    "command": "node node_modules/vitest/vitest.mjs run --config vitest.benchmark.config.ts --root {repo} --reporter=json --outputFile {repo}/result.json",
+    "exitCode": 0,
+    "failingBefore": true,
+    "passingAfter": true,
+    "stdout": "Regression failed before: true. Passed after: true.",
+    "stderr": "",
+    "durationMs": 1116,
+    "isolatedPath": "repocausal-LRkTQz",
+    "checkedAt": "2026-12-14T01:26:39.273Z"
+  },
+  "retrievalComparison": null,
+  "summary": "The cache module bypasses the runtime configuration layer: src/cache/client.ts reads the immutable src/config/defaults.ts object directly instead of calling getRuntimeConfig() from src/config/index.ts. Environment overrides such as REPO_REGION=eu-west-1 are therefore applied to API and telemetry code but not to cache keys, producing the reported cross-region cache mismatch.",
+  "unknowns": [
+    "The supplied context contains only 11 files; other modules outside this snapshot may also import src/config/defaults.ts directly and could exhibit the same bypass.",
+    "The exact deployment environment is not supplied, so it cannot be confirmed whether REPO_CACHE_TTL was also set, although cacheTtl() would ignore it in the same way.",
+    "The repository history is not supplied, so it is unknown why the cache module was written against defaults rather than getRuntimeConfig()."
+  ]
+}

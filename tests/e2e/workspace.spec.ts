@@ -44,7 +44,7 @@ test("replay exports the demonstrated incident and provenance", async ({ page })
   const downloaded = page.waitForEvent("download");
   await replay.getByRole("button", { name: "Export report" }).click();
   const file = await downloaded;
-  expect(file.suggestedFilename()).toBe("RC-02-incident.md");
+  expect(file.suggestedFilename()).toBe("ZOD-01-incident.md");
   const text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
   expect(text).toContain("## Provenance");
   expect(text).toContain("## Regression recommendations");
@@ -63,6 +63,7 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
 
 test("input switch changes the replay and restores the full-context repair", async ({page})=>{
   await page.goto("/");
+  await page.getByRole("button",{name:"RC-02",exact:true}).click();
   const nav = page.getByRole("navigation",{name:"Context policy"});
   const original = await page.locator("h1").innerText();
   await nav.getByRole("button",{name:/Top two/}).click();

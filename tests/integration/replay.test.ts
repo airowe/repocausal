@@ -6,7 +6,7 @@ import { sha256 } from "@/lib/hash";
 describe("public replay integrity", () => {
   it("keeps evidence attached to the received source, across policies", async () => {
     const dataset = await loadDemoDataset();
-    expect(dataset.investigations[0].analysis.caseId).toBe("RC-02");
+    expect(dataset.investigations[0].analysis.caseId).toBe("ZOD-01");
     for (const item of dataset.investigations) {
       for (const analysis of [item.analysis,...item.alternatives ?? []]) {
         for (const evidence of analysis.evidence) {

@@ -40,7 +40,7 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
         </div>
 
         <div className="grid gap-3 md:grid-cols-4">
-          <Metric label="Estimated tokens" value={formatNumber(receipt.estimatedTokens)} detail={`of ${formatNumber(receipt.contextWindowTokens)}`} />
+          <Metric label={analysis.provenance.usage.inputTokens ? "Provider input" : "Estimated tokens"} value={formatNumber(analysis.provenance.usage.inputTokens ?? receipt.estimatedTokens)} detail={`${formatNumber(receipt.estimatedTokens)} estimated locally`} />
           <Metric label="Context utilization" value={`${(receipt.utilization * 100).toFixed(3)}%`} detail={receipt.truncated ? "budget truncated" : "complete pack"} />
           <Metric label="Included bytes" value={formatBytes(receipt.totalBytes)} detail={`${receipt.filesIncluded.length} files`} />
           <Metric label="Secret redactions" value={formatNumber(receipt.redactions)} detail={`${excludedCounts.secret ?? 0} secret files excluded`} />

@@ -1,3 +1,4 @@
+import { reserveRequest } from "./budget";
 import { ModelAnalysisSchema, type ModelAnalysis, type Usage } from "@/lib/contracts";
 import { buildAnalysisPrompt } from "./prompt";
 import { MODEL_ANALYSIS_JSON_SCHEMA } from "./model-json-schema";
@@ -48,10 +49,12 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
   let lastError: SavantError | null = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    if (!request.fetchImpl) await reserveRequest();
     const startedAt = Date.now();
     try {
       const response = await fetchImpl(`${baseUrl}/responses`, {
         method: "POST",
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json"

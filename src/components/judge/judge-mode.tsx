@@ -19,7 +19,7 @@ export interface JudgeStep {
 }
 
 export function buildJudgeSteps(investigations: DemoInvestigation[]): JudgeStep[] {
-  const index = investigations.findIndex(item => item.analysis.caseId === "RC-02");
+  const index = investigations.findIndex(item => item.analysis.caseId === "ZOD-01");
   const caseIndex = Math.max(0, index);
   const { analysis, retrievalPaths } = investigations[caseIndex];
   const { rootCause, contextReceipt, provenance, verification } = analysis;
@@ -28,12 +28,22 @@ export function buildJudgeSteps(investigations: DemoInvestigation[]): JudgeStep[
   const found = retrievalPaths.includes(rootCause.filePath);
   const fixed = verification?.patchApplied && verification.failingBefore && verification.passingAfter;
   const evidenceIndex = analysis.evidence.findIndex(item => item.filePath === rootCause.filePath && item.verified);
+  if (analysis.caseId === "ZOD-01") return [
+    { caseIndex, tab:"graph", title:"A repository-scale incident", narration:"We seeded one defect in Zod 4.6.7. An eight-character ID fails validation, nine characters pass, and the default still works. Where does the extra character come from?" },
+    { caseIndex, tab:"context", title:"One Savant request", narration:`${provenance.usage.inputTokens?.toLocaleString("en-US")} input tokens across ${contextReceipt.filesIncluded.length} files. The receipt separates local estimates from provider usage. The original implementation stayed outside the request.` },
+    { caseIndex, tab:"graph", title:"Follow the length argument", narration:"The public helper accepts eight. The schema initializer forwards eight to a pattern factory. Only the generated expression requires nine.", revealCount:1 },
+    { caseIndex, tab:"source", title:"The extra character", narration:"Line 15 adds one to the requested length. The default validator uses a separate fixed expression on line 13. That explains why it still works.", evidenceIndex:Math.max(0,evidenceIndex) },
+    { caseIndex, tab:"compare", title:"What two-file retrieval missed", narration:limited ? `The same model received the two highest-ranked files. It cited ${limited.rootCause.filePath}. The pattern factory was absent. Compare that answer with the verified line above.` : "Retrieval kept the caller but omitted the factory. Neither response passed validation. We excluded them from scoring. The five smaller cases below have paired answers." },
+    { caseIndex, tab:"patch", title:"One expression changes", narration:"Savant proposed removing the extra increment. Neither the default length nor the public API needs to change." },
+    { caseIndex, tab:"verification", title:fixed ? "The failing test turns green" : "Check the repair", narration:fixed ? "Eight now passes and nine fails. The default still passes. The repaired tree matches the upstream source byte for byte." : "Inspect the recorded verification status before accepting the proposal." },
+    { caseIndex, tab:"context", title:"Export the evidence", narration:"Save the source citations, alternative explanations, proposed diff and test record. Explore RC-02 next to compare two different fixes that both pass." }
+  ];
   return [
     { caseIndex, tab: "graph", title: "A repository-scale incident", narration: `${analysis.caseId ?? analysis.repositoryName} · ${contextReceipt.filesIncluded.length} files · ${replay ? "Synthetic diagnosis" : provenance.label}. ${analysis.bugReport}` },
     { caseIndex, tab: "context", title: replay ? "Inside the context package" : "One long-context request", narration: `The pack contains an estimated ${contextReceipt.estimatedTokens.toLocaleString()} tokens. Check the manifest and repository hashes to reproduce the input. ${replay ? "This fixture uses no API response." : provenance.model}` },
     { caseIndex, tab: "graph", title: "Trace the causal chain", narration: analysis.summary, revealCount: 1 },
     { caseIndex, tab: "source", title: "Decisive cross-file evidence", narration: rootCause.explanation, evidenceIndex: evidenceIndex >= 0 ? evidenceIndex : undefined },
-    { caseIndex, tab: "compare", title: "What retrieval selected", narration: limited ? `With two files, Savant located the fault in ${limited.rootCause.filePath}. With all ${contextReceipt.filesIncluded.length}, it cited ${rootCause.filePath}. The verifier checks the repair separately.` : retrievalPaths.length ? `Lexical retrieval ${found ? "kept" : "omitted"} the diagnosed file. The file selection alone cannot establish whether the model diagnosed the bug.` : "No retrieval selection is available. Compare the recorded benchmark runs below." },
+    { caseIndex, tab: "compare", title: "What retrieval selected", narration: limited ? `With two files, Savant located the fault in ${limited.rootCause.filePath}. With all ${contextReceipt.filesIncluded.length}, it cited ${rootCause.filePath}. ${limited.verification?.status === "passed" && fixed ? "Both fixes pass the regression. They change different layers." : "Check the repair separately."}` : retrievalPaths.length ? `Lexical retrieval ${found ? "kept" : "omitted"} the diagnosed file. The file selection alone cannot establish whether the model diagnosed the bug.` : "No retrieval selection is available. Compare the recorded benchmark runs below." },
     { caseIndex, tab: "patch", title: "Inspect the repair", narration: analysis.patch.rationale },
     { caseIndex, tab: "verification", title: fixed ? "The failing test turns green" : "Check the repair", narration: fixed ? "The test failed before the isolated repair and passed afterward. Inspect the recorded command and output." : `Recorded status is ${verification?.status ?? "not run"}. A regression fix has not been demonstrated.` },
     { caseIndex, tab: "context", title: "Export the incident", narration: "Save the diagnosis, source citations, proposed diff and verification record in Markdown. The context receipt is available separately as JSON." }

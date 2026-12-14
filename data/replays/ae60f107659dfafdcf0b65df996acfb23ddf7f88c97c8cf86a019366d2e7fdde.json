@@ -1,0 +1,708 @@
+{
+  "cacheKey": "ae60f107659dfafdcf0b65df996acfb23ddf7f88c97c8cf86a019366d2e7fdde",
+  "createdAt": "2026-12-14T01:23:32.988Z",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.prompt.v1",
+  "schemaVersion": "repocausal.analysis.v1",
+  "responseHash": "d88fcc50561b8301b2e0b112bd5b7d5561ea9aa0ae18b7ed066a8a8820d0a17a",
+  "latencyMs": 285456,
+  "usage": {
+    "inputTokens": 1364,
+    "outputTokens": 18856,
+    "reasoningTokens": 15326,
+    "cachedTokens": 1280
+  },
+  "modelAnalysis": {
+    "summary": "In America/New_York, `parseDayKey` parses a date-only key such as `2026-03-08` as UTC midnight, then extracts local calendar fields. At that instant New York is still UTC-05:00, so the local fields are March 7. Reconstructing with those fields returns March 7. `formatDayKey` and `Intl.DateTimeFormat` then faithfully persist and display the already-shifted day. The DST transition date is the reported trigger, but the mechanism is a UTC/local mismatch and is not DST-specific.",
+    "rootCause": {
+      "title": "UTC-to-local round trip in parseDayKey shifts date-only keys",
+      "explanation": "`parseDayKey` mixes two time bases. For a date-only string, `new Date(input)` is interpreted by ECMAScript as UTC midnight. The next line calls local getters (`getFullYear`, `getMonth`, `getDate`) and constructs a local `Date`. In America/New_York, `2026-03-08T00:00:00Z` is `2026-03-07T19:00:00-05:00`, so the local fields are 2026, March, 7. `new Date(2026, 2, 7)` is local March 7. Nothing downstream can recover the original calendar day.",
+      "confidence": 0.97,
+      "filePath": "src/domain/day.ts",
+      "startLine": 1,
+      "endLine": 4
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Reported symptom",
+          "kind": "symptom",
+          "summary": "An event entered as March 8 is persisted and displayed as March 7 in America/New_York, affecting both the stored day and the formatted label.",
+          "filePath": "bug-report.md",
+          "startLine": 1,
+          "confidence": 0.99
+        },
+        {
+          "id": "utc-parse",
+          "label": "Date-only key parsed as UTC",
+          "kind": "mechanism",
+          "summary": "`parseDayKey` calls `new Date(input)`. For `2026-03-08`, the date-only form is parsed as `2026-03-08T00:00:00Z`, not local midnight.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 2,
+          "confidence": 0.98
+        },
+        {
+          "id": "local-extraction",
+          "label": "Local fields extracted from a UTC instant",
+          "kind": "mechanism",
+          "summary": "At `2026-03-08T00:00:00Z`, America/New_York is UTC-05:00 because the spring transition occurs later that morning. The local instant is `2026-03-07T19:00:00-05:00`, so `getFullYear()`, `getMonth()`, and `getDate()` return 2026, 2, and 7.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 3,
+          "confidence": 0.97
+        },
+        {
+          "id": "local-reconstruction",
+          "label": "Wrong local date reconstructed",
+          "kind": "mechanism",
+          "summary": "`new Date(2026, 2, 7)` constructs local midnight on March 7. `parseDayKey` therefore returns a Date whose calendar day is already wrong before any formatting.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 3,
+          "confidence": 0.98
+        },
+        {
+          "id": "persistence-propagation",
+          "label": "Persistence stores the shifted day",
+          "kind": "contributor",
+          "summary": "`saveEvent` stores `formatDayKey(parseDayKey(dayKey))`. Since `formatDayKey` reads local getters, the shifted Date is serialized as `2026-03-07`.",
+          "filePath": "src/persistence/event-repository.ts",
+          "startLine": 11,
+          "confidence": 0.98
+        },
+        {
+          "id": "presentation-propagation",
+          "label": "Presentation formats the shifted day",
+          "kind": "contributor",
+          "summary": "`dateLabel` formats `parseDayKey(dayKey)` with `Intl.DateTimeFormat`. It has no explicit time zone, so it renders the already-shifted local Date as `Mar 7, 2026`.",
+          "filePath": "src/presentation/date-label.ts",
+          "startLine": 3,
+          "confidence": 0.97
+        },
+        {
+          "id": "test-gap",
+          "label": "Test does not pin the failing time zone",
+          "kind": "contributor",
+          "summary": "The supplied test asserts the desired round trip but never sets or asserts a time zone. Under UTC the old implementation passes; under America/New_York it fails. The repository manifest contains no test-timezone configuration.",
+          "filePath": "test/timezone-boundary.test.ts",
+          "startLine": 5,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "Root cause",
+          "kind": "root-cause",
+          "summary": "`parseDayKey` converts a date-only key through a UTC instant and then reads/constructs it with local-time APIs. Calendar-day identity therefore depends on the host time zone.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 1,
+          "confidence": 0.97
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "utc-parse",
+          "target": "local-extraction",
+          "relation": "causes",
+          "rationale": "The UTC instant produced by `new Date(input)` is what the local getters read."
+        },
+        {
+          "id": "edge-2",
+          "source": "local-extraction",
+          "target": "local-reconstruction",
+          "relation": "causes",
+          "rationale": "The extracted March 7 fields become the arguments to the local Date constructor."
+        },
+        {
+          "id": "edge-3",
+          "source": "local-reconstruction",
+          "target": "persistence-propagation",
+          "relation": "causes",
+          "rationale": "The wrong Date is serialized by `formatDayKey` in `saveEvent`."
+        },
+        {
+          "id": "edge-4",
+          "source": "local-reconstruction",
+          "target": "presentation-propagation",
+          "relation": "causes",
+          "rationale": "The wrong Date is formatted by `Intl.DateTimeFormat` in `dateLabel`."
+        },
+        {
+          "id": "edge-5",
+          "source": "persistence-propagation",
+          "target": "symptom",
+          "relation": "contradicts",
+          "rationale": "The stored day is March 7 rather than the entered March 8."
+        },
+        {
+          "id": "edge-6",
+          "source": "presentation-propagation",
+          "target": "symptom",
+          "relation": "contradicts",
+          "rationale": "The label is Mar 7, 2026 rather than Mar 8, 2026."
+        },
+        {
+          "id": "edge-7",
+          "source": "test-gap",
+          "target": "symptom",
+          "relation": "enables",
+          "rationale": "Without a pinned negative-offset time zone, the defect can pass CI under UTC."
+        },
+        {
+          "id": "edge-8",
+          "source": "root-cause",
+          "target": "utc-parse",
+          "relation": "causes",
+          "rationale": "The root cause is the mixed UTC parse and local extraction/construction in `parseDayKey`."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "ev-1",
+        "filePath": "bug-report.md",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "source",
+        "claim": "The failure is reported only in America/New_York and affects both the stored day and the formatted label.",
+        "relevance": 0.99
+      },
+      {
+        "id": "ev-2",
+        "filePath": "src/domain/day.ts",
+        "startLine": 1,
+        "endLine": 4,
+        "kind": "source",
+        "claim": "`parseDayKey` parses with `new Date(input)` and then rebuilds the Date from local getters.",
+        "relevance": 1
+      },
+      {
+        "id": "ev-3",
+        "filePath": "src/domain/day.ts",
+        "startLine": 6,
+        "endLine": 10,
+        "kind": "source",
+        "claim": "`formatDayKey` serializes using local getters, so it preserves the shifted local calendar day.",
+        "relevance": 0.95
+      },
+      {
+        "id": "ev-4",
+        "filePath": "src/persistence/event-repository.ts",
+        "startLine": 11,
+        "endLine": 14,
+        "kind": "source",
+        "claim": "`saveEvent` stores `formatDayKey(parseDayKey(dayKey))`, proving the shift occurs on the persistence path without presentation.",
+        "relevance": 0.98
+      },
+      {
+        "id": "ev-5",
+        "filePath": "src/presentation/date-label.ts",
+        "startLine": 3,
+        "endLine": 9,
+        "kind": "source",
+        "claim": "`dateLabel` formats `parseDayKey(dayKey)` with `Intl.DateTimeFormat` and no explicit `timeZone`, so it displays the shifted Date in the process-local zone.",
+        "relevance": 0.96
+      },
+      {
+        "id": "ev-6",
+        "filePath": "test/timezone-boundary.test.ts",
+        "startLine": 5,
+        "endLine": 11,
+        "kind": "test",
+        "claim": "The test asserts the stored day and label for `2026-03-08` but does not pin or assert a time zone.",
+        "relevance": 0.9
+      },
+      {
+        "id": "ev-7",
+        "filePath": "package.json",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "config",
+        "claim": "The manifest has no scripts or test-timezone configuration, so the test runner's time zone is not fixed by the repository.",
+        "relevance": 0.75
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp-intl",
+        "statement": "`Intl.DateTimeFormat` in `dateLabel` is the sole cause because it formats the Date in the local time zone.",
+        "confidence": 0.15,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "ev-5"
+        ],
+        "falsificationCheck": "Bypass presentation and inspect the persisted value. If `saveEvent` already stores March 7, presentation cannot be the sole cause.",
+        "result": "Rejected as root cause. `event-repository.ts` line 12 stores `formatDayKey(parseDayKey(dayKey))`, and the test checks the stored day. `Intl` is a downstream formatter of an already-shifted Date."
+      },
+      {
+        "id": "hyp-dst",
+        "statement": "The daylight-saving spring-forward transition makes local midnight invalid, so `new Date(year, month, day)` normalizes to the previous day.",
+        "confidence": 0.2,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "ev-2",
+          "ev-1"
+        ],
+        "falsificationCheck": "Check whether America/New_York transitions at midnight on 2026-03-08 and whether the date is already March 7 before reconstruction.",
+        "result": "Rejected. New York springs forward at 02:00, so local midnight exists. `day.ts` line 2 already parses the key as UTC, and line 3 extracts March 7 before any reconstruction. There is no DST-specific branch in the code."
+      },
+      {
+        "id": "hyp-root",
+        "statement": "`parseDayKey` mixes UTC parsing of date-only keys with local-time extraction and construction.",
+        "confidence": 0.97,
+        "status": "supported",
+        "supportingEvidenceIds": [
+          "ev-2",
+          "ev-3",
+          "ev-4",
+          "ev-5"
+        ],
+        "falsificationCheck": "Run the same key under UTC and a negative offset. If the result differs only because of the initial UTC parse, the hypothesis holds.",
+        "result": "Supported by the code path: under UTC the local fields equal the input; under America/New_York the local fields are March 7. The persisted and displayed values both follow."
+      }
+    ],
+    "patch": {
+      "summary": "Parse the Y-M-D components directly and construct the local calendar date, eliminating the UTC-midnight intermediate.",
+      "diff": "--- a/src/domain/day.ts\n+++ b/src/domain/day.ts\n@@ -1,4 +1,4 @@\n export function parseDayKey(input: string): Date {\n-  const parsed = new Date(input);\n-  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());\n+  const [year, month, day] = input.split(\"-\").map(Number);\n+  return new Date(year, month - 1, day);\n }",
+      "touchedFiles": [
+        "src/domain/day.ts"
+      ],
+      "risk": "low",
+      "rationale": "The function is named `parseDayKey` and the test supplies `YYYY-MM-DD`. Constructing directly from those components keeps `parseDayKey`, `formatDayKey`, and the local `Intl` presentation on the same calendar-day semantics."
+    },
+    "regressionTests": [
+      {
+        "name": "preserves a date-only key in America/New_York",
+        "filePath": "test/timezone-boundary.test.ts",
+        "rationale": "The existing assertions are correct but timezone-sensitive. Pinning a negative UTC offset makes the old implementation fail and the repaired implementation pass."
+      },
+      {
+        "name": "round-trips a date-only key through persistence and presentation across DST boundaries",
+        "filePath": "test/timezone-boundary.test.ts",
+        "rationale": "Assert both `2026-03-08` (spring forward) and `2026-11-01` (fall back) survive `saveEvent`/`findEvent` and `dateLabel` unchanged."
+      }
+    ],
+    "unknowns": [
+      "The repository does not pin a test time zone or include a test runner configuration, so whether the supplied test already fails depends on the host environment.",
+      "The bug report says the failure appears only in America/New_York, but the code mechanism predicts the same one-day shift in other negative UTC-offset zones. That broader claim was not executed here.",
+      "`parseDayKey`'s accepted input contract is inferred from its name and the test. The component-based repair assumes `YYYY-MM-DD`; callers passing full timestamps would need separate handling.",
+      "No runtime execution was available in this analysis; the conclusion is based on ECMAScript date parsing semantics and the repository code paths."
+    ]
+  },
+  "incident": {
+    "id": "rc-ae60f107659dfa",
+    "caseId": "RC-03",
+    "title": "UTC-to-local round trip in parseDayKey shifts date-only keys",
+    "repositoryName": "repo",
+    "repositoryHash": "afb0e2ca6a04eb6a934e818e6bc6ef1ea9f11d4e5d8c38f6eb60b13904ec4c7b",
+    "bugReport": "On the first day of daylight saving time, an event entered as March 8 is persisted and displayed as March 7. The bug appears only in America/New_York and affects both the stored day and the formatted label.",
+    "rootCause": {
+      "title": "UTC-to-local round trip in parseDayKey shifts date-only keys",
+      "explanation": "`parseDayKey` mixes two time bases. For a date-only string, `new Date(input)` is interpreted by ECMAScript as UTC midnight. The next line calls local getters (`getFullYear`, `getMonth`, `getDate`) and constructs a local `Date`. In America/New_York, `2026-03-08T00:00:00Z` is `2026-03-07T19:00:00-05:00`, so the local fields are 2026, March, 7. `new Date(2026, 2, 7)` is local March 7. Nothing downstream can recover the original calendar day.",
+      "confidence": 0.97,
+      "filePath": "src/domain/day.ts",
+      "startLine": 1,
+      "endLine": 4,
+      "verified": true
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Reported symptom",
+          "kind": "symptom",
+          "summary": "An event entered as March 8 is persisted and displayed as March 7 in America/New_York, affecting both the stored day and the formatted label.",
+          "filePath": "bug-report.md",
+          "startLine": 1,
+          "confidence": 0.99
+        },
+        {
+          "id": "utc-parse",
+          "label": "Date-only key parsed as UTC",
+          "kind": "mechanism",
+          "summary": "`parseDayKey` calls `new Date(input)`. For `2026-03-08`, the date-only form is parsed as `2026-03-08T00:00:00Z`, not local midnight.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 2,
+          "confidence": 0.98
+        },
+        {
+          "id": "local-extraction",
+          "label": "Local fields extracted from a UTC instant",
+          "kind": "mechanism",
+          "summary": "At `2026-03-08T00:00:00Z`, America/New_York is UTC-05:00 because the spring transition occurs later that morning. The local instant is `2026-03-07T19:00:00-05:00`, so `getFullYear()`, `getMonth()`, and `getDate()` return 2026, 2, and 7.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 3,
+          "confidence": 0.97
+        },
+        {
+          "id": "local-reconstruction",
+          "label": "Wrong local date reconstructed",
+          "kind": "mechanism",
+          "summary": "`new Date(2026, 2, 7)` constructs local midnight on March 7. `parseDayKey` therefore returns a Date whose calendar day is already wrong before any formatting.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 3,
+          "confidence": 0.98
+        },
+        {
+          "id": "persistence-propagation",
+          "label": "Persistence stores the shifted day",
+          "kind": "contributor",
+          "summary": "`saveEvent` stores `formatDayKey(parseDayKey(dayKey))`. Since `formatDayKey` reads local getters, the shifted Date is serialized as `2026-03-07`.",
+          "filePath": "src/persistence/event-repository.ts",
+          "startLine": 11,
+          "confidence": 0.98
+        },
+        {
+          "id": "presentation-propagation",
+          "label": "Presentation formats the shifted day",
+          "kind": "contributor",
+          "summary": "`dateLabel` formats `parseDayKey(dayKey)` with `Intl.DateTimeFormat`. It has no explicit time zone, so it renders the already-shifted local Date as `Mar 7, 2026`.",
+          "filePath": "src/presentation/date-label.ts",
+          "startLine": 3,
+          "confidence": 0.97
+        },
+        {
+          "id": "test-gap",
+          "label": "Test does not pin the failing time zone",
+          "kind": "contributor",
+          "summary": "The supplied test asserts the desired round trip but never sets or asserts a time zone. Under UTC the old implementation passes; under America/New_York it fails. The repository manifest contains no test-timezone configuration.",
+          "filePath": "test/timezone-boundary.test.ts",
+          "startLine": 5,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "Root cause",
+          "kind": "root-cause",
+          "summary": "`parseDayKey` converts a date-only key through a UTC instant and then reads/constructs it with local-time APIs. Calendar-day identity therefore depends on the host time zone.",
+          "filePath": "src/domain/day.ts",
+          "startLine": 1,
+          "confidence": 0.97
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "utc-parse",
+          "target": "local-extraction",
+          "relation": "causes",
+          "rationale": "The UTC instant produced by `new Date(input)` is what the local getters read."
+        },
+        {
+          "id": "edge-2",
+          "source": "local-extraction",
+          "target": "local-reconstruction",
+          "relation": "causes",
+          "rationale": "The extracted March 7 fields become the arguments to the local Date constructor."
+        },
+        {
+          "id": "edge-3",
+          "source": "local-reconstruction",
+          "target": "persistence-propagation",
+          "relation": "causes",
+          "rationale": "The wrong Date is serialized by `formatDayKey` in `saveEvent`."
+        },
+        {
+          "id": "edge-4",
+          "source": "local-reconstruction",
+          "target": "presentation-propagation",
+          "relation": "causes",
+          "rationale": "The wrong Date is formatted by `Intl.DateTimeFormat` in `dateLabel`."
+        },
+        {
+          "id": "edge-5",
+          "source": "persistence-propagation",
+          "target": "symptom",
+          "relation": "contradicts",
+          "rationale": "The stored day is March 7 rather than the entered March 8."
+        },
+        {
+          "id": "edge-6",
+          "source": "presentation-propagation",
+          "target": "symptom",
+          "relation": "contradicts",
+          "rationale": "The label is Mar 7, 2026 rather than Mar 8, 2026."
+        },
+        {
+          "id": "edge-7",
+          "source": "test-gap",
+          "target": "symptom",
+          "relation": "enables",
+          "rationale": "Without a pinned negative-offset time zone, the defect can pass CI under UTC."
+        },
+        {
+          "id": "edge-8",
+          "source": "root-cause",
+          "target": "utc-parse",
+          "relation": "causes",
+          "rationale": "The root cause is the mixed UTC parse and local extraction/construction in `parseDayKey`."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "ev-1",
+        "filePath": "bug-report.md",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "source",
+        "claim": "The failure is reported only in America/New_York and affects both the stored day and the formatted label.",
+        "excerpt": "    1 │ On the first day of daylight saving time, an event entered as March 8 is persisted and displayed as March 7. The bug appears only in `America/New_York` and affects both the stored day and the formatted label.",
+        "verified": true,
+        "relevance": 0.99
+      },
+      {
+        "id": "ev-2",
+        "filePath": "src/domain/day.ts",
+        "startLine": 1,
+        "endLine": 4,
+        "kind": "source",
+        "claim": "`parseDayKey` parses with `new Date(input)` and then rebuilds the Date from local getters.",
+        "excerpt": "    1 │ export function parseDayKey(input: string): Date {\n    2 │   const parsed = new Date(input);\n    3 │   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());\n    4 │ }",
+        "verified": true,
+        "relevance": 1
+      },
+      {
+        "id": "ev-3",
+        "filePath": "src/domain/day.ts",
+        "startLine": 6,
+        "endLine": 10,
+        "kind": "source",
+        "claim": "`formatDayKey` serializes using local getters, so it preserves the shifted local calendar day.",
+        "excerpt": "    6 │ export function formatDayKey(value: Date): string {\n    7 │   const year = value.getFullYear();\n    8 │   const month = String(value.getMonth() + 1).padStart(2, \"0\");\n    9 │   const day = String(value.getDate()).padStart(2, \"0\");\n   10 │   return `${year}-${month}-${day}`;",
+        "verified": true,
+        "relevance": 0.95
+      },
+      {
+        "id": "ev-4",
+        "filePath": "src/persistence/event-repository.ts",
+        "startLine": 11,
+        "endLine": 14,
+        "kind": "source",
+        "claim": "`saveEvent` stores `formatDayKey(parseDayKey(dayKey))`, proving the shift occurs on the persistence path without presentation.",
+        "excerpt": "   11 │ export function saveEvent(id: string, dayKey: string, title: string): StoredEvent {\n   12 │   const event = { id, day: formatDayKey(parseDayKey(dayKey)), title };\n   13 │   events.set(id, event);\n   14 │   return event;",
+        "verified": true,
+        "relevance": 0.98
+      },
+      {
+        "id": "ev-5",
+        "filePath": "src/presentation/date-label.ts",
+        "startLine": 3,
+        "endLine": 9,
+        "kind": "source",
+        "claim": "`dateLabel` formats `parseDayKey(dayKey)` with `Intl.DateTimeFormat` and no explicit `timeZone`, so it displays the shifted Date in the process-local zone.",
+        "excerpt": "    3 │ export function dateLabel(dayKey: string): string {\n    4 │   return new Intl.DateTimeFormat(\"en-US\", {\n    5 │     month: \"short\",\n    6 │     day: \"numeric\",\n    7 │     year: \"numeric\"\n    8 │   }).format(parseDayKey(dayKey));\n    9 │ }",
+        "verified": true,
+        "relevance": 0.96
+      },
+      {
+        "id": "ev-6",
+        "filePath": "test/timezone-boundary.test.ts",
+        "startLine": 5,
+        "endLine": 11,
+        "kind": "test",
+        "claim": "The test asserts the stored day and label for `2026-03-08` but does not pin or assert a time zone.",
+        "excerpt": "    5 │ describe(\"calendar day normalization\", () => {\n    6 │   it(\"preserves a date-only value across persistence and presentation\", () => {\n    7 │     saveEvent(\"e-1\", \"2026-03-08\", \"Daylight saving transition\");\n    8 │     expect(findEvent(\"e-1\")?.day).toBe(\"2026-03-08\");\n    9 │     expect(dateLabel(\"2026-03-08\")).toContain(\"Mar 8, 2026\");\n   10 │   });\n   11 │ });",
+        "verified": true,
+        "relevance": 0.9
+      },
+      {
+        "id": "ev-7",
+        "filePath": "package.json",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "config",
+        "claim": "The manifest has no scripts or test-timezone configuration, so the test runner's time zone is not fixed by the repository.",
+        "excerpt": "    1 │ {\"name\":\"rc-03-timezone-boundary\",\"private\":true,\"type\":\"module\"}",
+        "verified": true,
+        "relevance": 0.75
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp-intl",
+        "statement": "`Intl.DateTimeFormat` in `dateLabel` is the sole cause because it formats the Date in the local time zone.",
+        "confidence": 0.15,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "ev-5"
+        ],
+        "falsificationCheck": "Bypass presentation and inspect the persisted value. If `saveEvent` already stores March 7, presentation cannot be the sole cause.",
+        "result": "Rejected as root cause. `event-repository.ts` line 12 stores `formatDayKey(parseDayKey(dayKey))`, and the test checks the stored day. `Intl` is a downstream formatter of an already-shifted Date."
+      },
+      {
+        "id": "hyp-dst",
+        "statement": "The daylight-saving spring-forward transition makes local midnight invalid, so `new Date(year, month, day)` normalizes to the previous day.",
+        "confidence": 0.2,
+        "status": "rejected",
+        "supportingEvidenceIds": [
+          "ev-2",
+          "ev-1"
+        ],
+        "falsificationCheck": "Check whether America/New_York transitions at midnight on 2026-03-08 and whether the date is already March 7 before reconstruction.",
+        "result": "Rejected. New York springs forward at 02:00, so local midnight exists. `day.ts` line 2 already parses the key as UTC, and line 3 extracts March 7 before any reconstruction. There is no DST-specific branch in the code."
+      },
+      {
+        "id": "hyp-root",
+        "statement": "`parseDayKey` mixes UTC parsing of date-only keys with local-time extraction and construction.",
+        "confidence": 0.97,
+        "status": "supported",
+        "supportingEvidenceIds": [
+          "ev-2",
+          "ev-3",
+          "ev-4",
+          "ev-5"
+        ],
+        "falsificationCheck": "Run the same key under UTC and a negative offset. If the result differs only because of the initial UTC parse, the hypothesis holds.",
+        "result": "Supported by the code path: under UTC the local fields equal the input; under America/New_York the local fields are March 7. The persisted and displayed values both follow."
+      }
+    ],
+    "patch": {
+      "summary": "Parse the Y-M-D components directly and construct the local calendar date, eliminating the UTC-midnight intermediate.",
+      "diff": "--- a/src/domain/day.ts\n+++ b/src/domain/day.ts\n@@ -1,4 +1,4 @@\n export function parseDayKey(input: string): Date {\n-  const parsed = new Date(input);\n-  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());\n+  const [year, month, day] = input.split(\"-\").map(Number);\n+  return new Date(year, month - 1, day);\n }",
+      "touchedFiles": [
+        "src/domain/day.ts"
+      ],
+      "risk": "low",
+      "rationale": "The function is named `parseDayKey` and the test supplies `YYYY-MM-DD`. Constructing directly from those components keeps `parseDayKey`, `formatDayKey`, and the local `Intl` presentation on the same calendar-day semantics."
+    },
+    "regressionTests": [
+      {
+        "name": "preserves a date-only key in America/New_York",
+        "filePath": "test/timezone-boundary.test.ts",
+        "rationale": "The existing assertions are correct but timezone-sensitive. Pinning a negative UTC offset makes the old implementation fail and the repaired implementation pass."
+      },
+      {
+        "name": "round-trips a date-only key through persistence and presentation across DST boundaries",
+        "filePath": "test/timezone-boundary.test.ts",
+        "rationale": "Assert both `2026-03-08` (spring forward) and `2026-11-01` (fall back) survive `saveEvent`/`findEvent` and `dateLabel` unchanged."
+      }
+    ],
+    "contextReceipt": {
+      "schemaVersion": "repocausal.analysis.v1",
+      "repositoryName": "repo",
+      "repositoryHash": "afb0e2ca6a04eb6a934e818e6bc6ef1ea9f11d4e5d8c38f6eb60b13904ec4c7b",
+      "generatedAt": "2026-12-14T01:18:47.373Z",
+      "packingStrategy": "single-request full repository context, deterministic priority packing",
+      "contextWindowTokens": 4000000,
+      "estimatedTokens": 859,
+      "utilization": 0.00021475,
+      "totalBytes": 2121,
+      "filesIncluded": [
+        {
+          "path": "package.json",
+          "bytes": 66,
+          "estimatedTokens": 18,
+          "sha256": "6aee93764c9a9d32c00aafc4fd5106a3f63a53056fd89e0e3935195199ad6ce9",
+          "category": "manifest",
+          "reason": "repository contract and dependency surface"
+        },
+        {
+          "path": "src/presentation/date-label.ts",
+          "bytes": 238,
+          "estimatedTokens": 63,
+          "sha256": "f69283685d99d430b401f24ba4906c626bae0e8a532ee503c1c6efd3d7900378",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "src/domain/day.ts",
+          "bytes": 411,
+          "estimatedTokens": 109,
+          "sha256": "0a9c1bb18011a575884de55c2d7bbef3e2be1d0df26cd5eb3b9c627a49459c4f",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "src/persistence/event-repository.ts",
+          "bytes": 479,
+          "estimatedTokens": 125,
+          "sha256": "80671b97ac23df77b4e1f4ccd80b7eead913f23740305b08c1455d2bb3c3ae48",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "src/util/range.ts",
+          "bytes": 123,
+          "estimatedTokens": 33,
+          "sha256": "30facbdf27df7d1eb1f360db0dd86c99ede82d49a7d2c96fb7a39b777bd7b7bc",
+          "category": "source",
+          "reason": "source participates in the causal surface"
+        },
+        {
+          "path": "test/timezone-boundary.test.ts",
+          "bytes": 503,
+          "estimatedTokens": 133,
+          "sha256": "41d0b60ba0a3b0c23d0cd37b2361b7fd5d1f3e87eaf59f8ebf9f9ea49c20e991",
+          "category": "test",
+          "reason": "tests encode expected behavior"
+        },
+        {
+          "path": "README.md",
+          "bytes": 92,
+          "estimatedTokens": 24,
+          "sha256": "bb9d8d2a552769cb41378b5cd37579eeb8a57f7a8fc570fd3666e8694ab12d2b",
+          "category": "documentation",
+          "reason": "included within the full-context budget"
+        },
+        {
+          "path": "bug-report.md",
+          "bytes": 209,
+          "estimatedTokens": 53,
+          "sha256": "83698a46d33aaabbd3784d1e37de4a63b246cf163800615cab50518899c131f9",
+          "category": "documentation",
+          "reason": "included within the full-context budget"
+        }
+      ],
+      "filesExcluded": [
+        {
+          "path": "node_modules/",
+          "reason": "dependency",
+          "bytes": 0
+        }
+      ],
+      "redactions": 0,
+      "manifestSha256": "59befad336ef9a198ac437a9ec691e09153527f020a6d2a7d168f6cb9ed91415",
+      "truncated": false
+    },
+    "provenance": {
+      "mode": "cached",
+      "analysisMode": "full-context",
+      "model": "subq-savant-1.4",
+      "promptVersion": "repocausal.prompt.v1",
+      "schemaVersion": "repocausal.analysis.v1",
+      "generatedAt": "2026-12-14T01:23:32.988Z",
+      "responseHash": "d88fcc50561b8301b2e0b112bd5b7d5561ea9aa0ae18b7ed066a8a8820d0a17a",
+      "cacheKey": "ae60f107659dfafdcf0b65df996acfb23ddf7f88c97c8cf86a019366d2e7fdde",
+      "latencyMs": 285456,
+      "usage": {
+        "inputTokens": 1364,
+        "outputTokens": 18856,
+        "reasoningTokens": 15326,
+        "cachedTokens": 1280
+      },
+      "label": "Cached Savant analysis"
+    },
+    "verification": {
+      "status": "passed",
+      "patchApplied": true,
+      "testsRun": true,
+      "command": "node node_modules/vitest/vitest.mjs run --config vitest.benchmark.config.ts --root {repo} --reporter=json --outputFile {repo}/result.json",
+      "exitCode": 0,
+      "failingBefore": true,
+      "passingAfter": true,
+      "stdout": "Regression failed before: true. Passed after: true.",
+      "stderr": "",
+      "durationMs": 1095,
+      "isolatedPath": "repocausal-QoRNZc",
+      "checkedAt": "2026-12-14T01:26:43.733Z"
+    },
+    "retrievalComparison": null,
+    "summary": "In America/New_York, `parseDayKey` parses a date-only key such as `2026-03-08` as UTC midnight, then extracts local calendar fields. At that instant New York is still UTC-05:00, so the local fields are March 7. Reconstructing with those fields returns March 7. `formatDayKey` and `Intl.DateTimeFormat` then faithfully persist and display the already-shifted day. The DST transition date is the reported trigger, but the mechanism is a UTC/local mismatch and is not DST-specific.",
+    "unknowns": [
+      "The repository does not pin a test time zone or include a test runner configuration, so whether the supplied test already fails depends on the host environment.",
+      "The bug report says the failure appears only in America/New_York, but the code mechanism predicts the same one-day shift in other negative UTC-offset zones. That broader claim was not executed here.",
+      "`parseDayKey`'s accepted input contract is inferred from its name and the test. The component-based repair assumes `YYYY-MM-DD`; callers passing full timestamps would need separate handling.",
+      "No runtime execution was available in this analysis; the conclusion is based on ECMAScript date parsing semantics and the repository code paths."
+    ]
+  }
+}

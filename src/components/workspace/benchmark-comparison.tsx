@@ -41,6 +41,22 @@ export function BenchmarkComparison({ report, className, incidents }: { incident
           <span className="mono text-[9px] text-faint">{new Date(report.generatedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC"}</span>
         </div>
 
+        {incidents?.[0]?.caseId === "ZOD-01" && incidents.length === 1 && <section className="panel space-y-3 rounded-lg p-4">
+          <h3 className="text-sm font-medium">Zod · One expression outside the retrieval set</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded border border-amber/25 bg-amber/5 p-3 text-xs">
+              <span className="mono text-amber">245 files · 750,300 input tokens</span>
+              <p className="mt-2">Savant cited the pattern factory and removed the extra increment.</p>
+              <p className="mono mt-2 text-green">core/regexes.ts:14–16 · verified</p>
+            </div>
+            <div className="rounded border border-line p-3 text-xs">
+              <span className="mono text-cyan">Top two · lexical retrieval</span>
+              <p className="mt-2">The selected files contain the caller, but omit the factory. Both attempts failed output validation.</p>
+              <p className="mono mt-2 text-muted">core/compile.ts · core/schemas.ts</p>
+            </div>
+          </div>
+          <p className="text-[11px] text-muted">The last response used line zero. We excluded it from scoring. The five smaller cases below are a separate experiment.</p>
+        </section>}
         {incidents && incidents.length > 1 && <section className="panel rounded-lg p-3">
           <h3 className="mb-2 text-xs font-medium">{incidents[0].caseId} · Where each run located the fault</h3>
           {incidents.map(item => (

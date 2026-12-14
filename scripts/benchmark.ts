@@ -176,7 +176,9 @@ const report: BenchmarkReport = BenchmarkReportSchema.parse({
 });
 await writeJsonFile(path.join(runDirectory, "report.json"), report);
 await fs.writeFile(path.join(runDirectory, "report.md"), renderMarkdown(report), "utf8");
-await fs.writeFile(path.join(root, "data", "benchmark-results", "latest.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+if (!requestedCases && !options.modes) {
+  await writeJsonFile(path.join(root, "data", "benchmark-results", "latest.json"), report);
+}
 console.log(`\nWrote ${runs.length} runs to ${path.relative(root, runDirectory)}`);
 
 function mean(values: number[]): number {

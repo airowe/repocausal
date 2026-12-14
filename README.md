@@ -1,6 +1,8 @@
 # RepoCausal
 
-Trace a production symptom to a source line, inspect what the model saw, then check whether the proposed change fixes a failing test.
+**750,300 input tokens. 245 files. One extra character.** We seeded a regression in Zod 4.6.7. In one request Savant traced it to lines 14–16 of core/regexes.ts. Its proposed diff restored the upstream tree byte for byte. The default validator and both boundary cases were checked against the public API.
+
+[Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
 
 ## Run the offline demo
 
@@ -11,7 +13,7 @@ pnpm install --frozen-lockfile
 pnpm dev --hostname 127.0.0.1
 ```
 
-Open [the investigation](http://127.0.0.1:3000). Choose **Judge mode** for a 72-second walkthrough. RC-02 follows a successful write into a stale profile read. Use the input switch to inspect recorded alternatives. Select a graph node for source. Compare opens the scored runs. Export Markdown, JSON or the context receipt. A fixture badge identifies a human-authored diagnosis.
+Open [the investigation](http://127.0.0.1:3000). Choose **Judge mode** for a guided Zod replay in under 90 seconds. RC-02 follows a successful write into a stale profile read. Use the input switch to inspect recorded alternatives. Select a graph node for source. Compare opens the scored runs. Export Markdown, JSON or the context receipt. A fixture badge identifies a human-authored diagnosis.
 
 ## How we use Savant
 
@@ -23,6 +25,7 @@ One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-tex
 pnpm cli scan benchmarks/RC-02-cache-invalidation/repo --json
 pnpm build:cli
 dist/cli.js --help
+pnpm tsx scripts/verify-scale.ts
 pnpm tsx scripts/replay.ts
 pnpm benchmark:offline --verify-patches
 ```

@@ -1,0 +1,575 @@
+{
+  "cacheKey": "a082b73033d886b959000b3018f1e8b0160d7fafa1c78b1e4c39a22f3478877a",
+  "createdAt": "2026-12-14T01:16:18.942Z",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.prompt.v1",
+  "schemaVersion": "repocausal.analysis.v1",
+  "responseHash": "2af0a042320656009e5da799b62b2ef9269c9d508cbd6648a6c50d359ebb135e",
+  "latencyMs": 138401,
+  "usage": {
+    "inputTokens": 774,
+    "outputTokens": 9384,
+    "reasoningTokens": 6988,
+    "cachedTokens": 0
+  },
+  "modelAnalysis": {
+    "summary": "Migration 002 moved the user address to contact_email, but the repository mapper still reads a fabricated email property through an intersection cast. The cast is erased at runtime, so getUserResponse forwards { email: undefined } and validation rejects the response.",
+    "rootCause": {
+      "title": "Stale database-to-domain field mapping in toUser",
+      "explanation": "toUser maps User.email from (row as UserRow & { email: string }).email instead of the migrated row.contact_email. The intersection cast only satisfies the type checker; it cannot create a runtime email property. Given migration 002, user.email is therefore undefined, and user-controller.ts returns that undefined value as the endpoint's email field.",
+      "confidence": 0.85,
+      "filePath": "src/repositories/user-repository.ts",
+      "startLine": 12,
+      "endLine": 12
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "The user endpoint response is rejected by validation",
+          "kind": "symptom",
+          "summary": "getUserResponse declares that it returns { email: string } | null, but for a migrated row it can return { email: undefined }, which violates the declared contract and is rejected.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.85
+        },
+        {
+          "id": "forwarding",
+          "label": "The controller forwards user.email without checking it",
+          "kind": "mechanism",
+          "summary": "getUserResponse calls findUser and directly places user.email into the response object. Any undefined value produced by the repository is passed through unchanged.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.9
+        },
+        {
+          "id": "lookup",
+          "label": "findUser delegates row conversion to toUser",
+          "kind": "mechanism",
+          "summary": "findUser finds the matching database row and returns toUser(row). There is no other normalization layer between the row and the controller.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 17,
+          "confidence": 0.9
+        },
+        {
+          "id": "cast",
+          "label": "toUser reads a cast-asserted email property",
+          "kind": "mechanism",
+          "summary": "The mapper reads (row as UserRow & { email: string }).email. This assertion claims the row has an email field even if UserRow no longer models one after the migration.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.9
+        },
+        {
+          "id": "runtime-mismatch",
+          "label": "The cast cannot supply the migrated contact_email value",
+          "kind": "mechanism",
+          "summary": "TypeScript intersection casts are erased at runtime. If migration 002 stores the address in contact_email, row.email is absent or stale, so user.email becomes undefined despite the User interface requiring a string.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.85
+        },
+        {
+          "id": "root-cause",
+          "label": "Repository field name disagrees with the migrated database column",
+          "kind": "root-cause",
+          "summary": "The defect is the stale mapping from the database's contact_email column to the domain's email field, hidden by an unsound cast at line 12.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.85
+        },
+        {
+          "id": "repair",
+          "label": "Map contact_email directly into User.email",
+          "kind": "repair",
+          "summary": "Replace the cast-asserted email read with row.contact_email, preserving the API-facing email field in the domain object.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.82
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "cast",
+          "target": "runtime-mismatch",
+          "relation": "causes",
+          "rationale": "The cast suppresses the type error that would otherwise reveal the field mismatch."
+        },
+        {
+          "id": "edge-2",
+          "source": "runtime-mismatch",
+          "target": "lookup",
+          "relation": "contradicts",
+          "rationale": "The lookup assumes toUser returns a complete User, but the runtime email is undefined."
+        },
+        {
+          "id": "edge-3",
+          "source": "runtime-mismatch",
+          "target": "forwarding",
+          "relation": "causes",
+          "rationale": "The undefined email is forwarded into the controller response."
+        },
+        {
+          "id": "edge-4",
+          "source": "forwarding",
+          "target": "symptom",
+          "relation": "causes",
+          "rationale": "The malformed response is what validation rejects."
+        },
+        {
+          "id": "edge-5",
+          "source": "root-cause",
+          "target": "cast",
+          "relation": "causes",
+          "rationale": "The stale field mapping is expressed through the cast."
+        },
+        {
+          "id": "edge-6",
+          "source": "repair",
+          "target": "root-cause",
+          "relation": "repairs",
+          "rationale": "Reading contact_email removes the stale mapping."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "ev-1",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 12,
+        "endLine": 12,
+        "kind": "source",
+        "claim": "The mapper reads a cast-asserted email property rather than a real UserRow property.",
+        "relevance": 0.95
+      },
+      {
+        "id": "ev-2",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 3,
+        "endLine": 7,
+        "kind": "source",
+        "claim": "The domain User type requires email: string, so undefined is not a valid mapped value.",
+        "relevance": 0.85
+      },
+      {
+        "id": "ev-3",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 17,
+        "endLine": 19,
+        "kind": "source",
+        "claim": "findUser returns toUser(row) directly, leaving toUser as the only row-to-domain mapping point.",
+        "relevance": 0.8
+      },
+      {
+        "id": "ev-4",
+        "filePath": "src/api/user-controller.ts",
+        "startLine": 4,
+        "endLine": 6,
+        "kind": "source",
+        "claim": "getUserResponse declares { email: string } | null and forwards user.email without validation or fallback.",
+        "relevance": 0.9
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp-repository",
+        "statement": "The repository still reads email while migration 002 stores the address in contact_email.",
+        "confidence": 0.85,
+        "status": "supported",
+        "supportingEvidenceIds": [
+          "ev-1",
+          "ev-2",
+          "ev-3",
+          "ev-4"
+        ],
+        "falsificationCheck": "Inspect src/db/schema.ts and migration 002. If UserRow exposes contact_email and no email, this hypothesis is confirmed; if UserRow still exposes a populated email, it is falsified.",
+        "result": "The supplied files do not include the schema, but line 12's intersection cast strongly suggests UserRow lacks email, and the bug report states the address is in contact_email."
+      },
+      {
+        "id": "hyp-controller",
+        "statement": "The API contract changed to contact_email, making the controller's { email: user.email } response the stale part.",
+        "confidence": 0.15,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "ev-4"
+        ],
+        "falsificationCheck": "Inspect the endpoint validator or OpenAPI schema. If it requires contact_email, the controller should be changed instead; if it requires email, the repository mapping is wrong.",
+        "result": "The supplied controller signature and User interface both use email, which argues against this hypothesis, but the validator itself is not in the provided context."
+      }
+    ],
+    "patch": {
+      "summary": "Map the migrated contact_email column into the domain email field and remove the unsound intersection cast.",
+      "diff": "--- a/src/repositories/user-repository.ts\n+++ b/src/repositories/user-repository.ts\n@@ -9,7 +9,7 @@ export function toUser(row: UserRow): User {\n   return {\n     id: row.id,\n-    email: (row as UserRow & { email: string }).email,\n+    email: row.contact_email,\n     displayName: row.display_name\n   };\n }\n",
+      "touchedFiles": [
+        "src/repositories/user-repository.ts"
+      ],
+      "risk": "low",
+      "rationale": "This is the smallest change that makes the repository read the same address field the migrated rows actually contain while preserving the public User.email shape expected by the controller."
+    },
+    "regressionTests": [
+      {
+        "name": "toUser maps contact_email into the domain email field",
+        "filePath": "src/repositories/user-repository.ts",
+        "rationale": "A row with contact_email set must produce User.email equal to that address, not undefined."
+      },
+      {
+        "name": "getUserResponse returns a valid email for a migrated user row",
+        "filePath": "src/api/user-controller.ts",
+        "rationale": "The endpoint-level response must be { email: string } for a row whose address lives in contact_email."
+      },
+      {
+        "name": "getUserResponse still returns null for an unknown user id",
+        "filePath": "src/api/user-controller.ts",
+        "rationale": "The repair must not change the not-found behavior."
+      }
+    ],
+    "unknowns": [
+      "src/db/schema.ts is not included, so the exact UserRow field name, type, and nullability of contact_email cannot be verified from the supplied context.",
+      "The migration 002 SQL is not included, so it is unknown whether email was renamed, dropped, or retained as a duplicate column.",
+      "The response validator is not included, so the alternative hypothesis that the API contract now expects contact_email cannot be fully excluded.",
+      "No test files are included in the supplied context."
+    ]
+  },
+  "incident": {
+    "id": "rc-a082b73033d886",
+    "caseId": "RC-05",
+    "title": "Stale database-to-domain field mapping in toUser",
+    "repositoryName": "repo",
+    "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+    "bugReport": "After migration 002, the user endpoint returns an invalid response even though rows contain the address in contact_email. The database and repository disagree about the field name, and validation rejects the result.",
+    "rootCause": {
+      "title": "Stale database-to-domain field mapping in toUser",
+      "explanation": "toUser maps User.email from (row as UserRow & { email: string }).email instead of the migrated row.contact_email. The intersection cast only satisfies the type checker; it cannot create a runtime email property. Given migration 002, user.email is therefore undefined, and user-controller.ts returns that undefined value as the endpoint's email field.",
+      "confidence": 0.85,
+      "filePath": "src/repositories/user-repository.ts",
+      "startLine": 12,
+      "endLine": 12,
+      "verified": true
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "The user endpoint response is rejected by validation",
+          "kind": "symptom",
+          "summary": "getUserResponse declares that it returns { email: string } | null, but for a migrated row it can return { email: undefined }, which violates the declared contract and is rejected.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.85
+        },
+        {
+          "id": "forwarding",
+          "label": "The controller forwards user.email without checking it",
+          "kind": "mechanism",
+          "summary": "getUserResponse calls findUser and directly places user.email into the response object. Any undefined value produced by the repository is passed through unchanged.",
+          "filePath": "src/api/user-controller.ts",
+          "startLine": 4,
+          "confidence": 0.9
+        },
+        {
+          "id": "lookup",
+          "label": "findUser delegates row conversion to toUser",
+          "kind": "mechanism",
+          "summary": "findUser finds the matching database row and returns toUser(row). There is no other normalization layer between the row and the controller.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 17,
+          "confidence": 0.9
+        },
+        {
+          "id": "cast",
+          "label": "toUser reads a cast-asserted email property",
+          "kind": "mechanism",
+          "summary": "The mapper reads (row as UserRow & { email: string }).email. This assertion claims the row has an email field even if UserRow no longer models one after the migration.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.9
+        },
+        {
+          "id": "runtime-mismatch",
+          "label": "The cast cannot supply the migrated contact_email value",
+          "kind": "mechanism",
+          "summary": "TypeScript intersection casts are erased at runtime. If migration 002 stores the address in contact_email, row.email is absent or stale, so user.email becomes undefined despite the User interface requiring a string.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.85
+        },
+        {
+          "id": "root-cause",
+          "label": "Repository field name disagrees with the migrated database column",
+          "kind": "root-cause",
+          "summary": "The defect is the stale mapping from the database's contact_email column to the domain's email field, hidden by an unsound cast at line 12.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.85
+        },
+        {
+          "id": "repair",
+          "label": "Map contact_email directly into User.email",
+          "kind": "repair",
+          "summary": "Replace the cast-asserted email read with row.contact_email, preserving the API-facing email field in the domain object.",
+          "filePath": "src/repositories/user-repository.ts",
+          "startLine": 12,
+          "confidence": 0.82
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "cast",
+          "target": "runtime-mismatch",
+          "relation": "causes",
+          "rationale": "The cast suppresses the type error that would otherwise reveal the field mismatch."
+        },
+        {
+          "id": "edge-2",
+          "source": "runtime-mismatch",
+          "target": "lookup",
+          "relation": "contradicts",
+          "rationale": "The lookup assumes toUser returns a complete User, but the runtime email is undefined."
+        },
+        {
+          "id": "edge-3",
+          "source": "runtime-mismatch",
+          "target": "forwarding",
+          "relation": "causes",
+          "rationale": "The undefined email is forwarded into the controller response."
+        },
+        {
+          "id": "edge-4",
+          "source": "forwarding",
+          "target": "symptom",
+          "relation": "causes",
+          "rationale": "The malformed response is what validation rejects."
+        },
+        {
+          "id": "edge-5",
+          "source": "root-cause",
+          "target": "cast",
+          "relation": "causes",
+          "rationale": "The stale field mapping is expressed through the cast."
+        },
+        {
+          "id": "edge-6",
+          "source": "repair",
+          "target": "root-cause",
+          "relation": "repairs",
+          "rationale": "Reading contact_email removes the stale mapping."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "ev-1",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 12,
+        "endLine": 12,
+        "kind": "source",
+        "claim": "The mapper reads a cast-asserted email property rather than a real UserRow property.",
+        "excerpt": "   12 │     email: (row as UserRow & { email: string }).email,",
+        "verified": true,
+        "relevance": 0.95
+      },
+      {
+        "id": "ev-2",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 3,
+        "endLine": 7,
+        "kind": "source",
+        "claim": "The domain User type requires email: string, so undefined is not a valid mapped value.",
+        "excerpt": "    3 │ export interface User {\n    4 │   id: string;\n    5 │   email: string;\n    6 │   displayName: string;\n    7 │ }",
+        "verified": true,
+        "relevance": 0.85
+      },
+      {
+        "id": "ev-3",
+        "filePath": "src/repositories/user-repository.ts",
+        "startLine": 17,
+        "endLine": 19,
+        "kind": "source",
+        "claim": "findUser returns toUser(row) directly, leaving toUser as the only row-to-domain mapping point.",
+        "excerpt": "   17 │ export function findUser(db: Database, id: string): User | undefined {\n   18 │   const row = db.users.find((candidate) => candidate.id === id);\n   19 │   return row ? toUser(row) : undefined;",
+        "verified": true,
+        "relevance": 0.8
+      },
+      {
+        "id": "ev-4",
+        "filePath": "src/api/user-controller.ts",
+        "startLine": 4,
+        "endLine": 6,
+        "kind": "source",
+        "claim": "getUserResponse declares { email: string } | null and forwards user.email without validation or fallback.",
+        "excerpt": "    4 │ export function getUserResponse(db: Database, id: string): { email: string } | null {\n    5 │   const user = findUser(db, id);\n    6 │   return user ? { email: user.email } : null;",
+        "verified": true,
+        "relevance": 0.9
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp-repository",
+        "statement": "The repository still reads email while migration 002 stores the address in contact_email.",
+        "confidence": 0.85,
+        "status": "supported",
+        "supportingEvidenceIds": [
+          "ev-1",
+          "ev-2",
+          "ev-3",
+          "ev-4"
+        ],
+        "falsificationCheck": "Inspect src/db/schema.ts and migration 002. If UserRow exposes contact_email and no email, this hypothesis is confirmed; if UserRow still exposes a populated email, it is falsified.",
+        "result": "The supplied files do not include the schema, but line 12's intersection cast strongly suggests UserRow lacks email, and the bug report states the address is in contact_email."
+      },
+      {
+        "id": "hyp-controller",
+        "statement": "The API contract changed to contact_email, making the controller's { email: user.email } response the stale part.",
+        "confidence": 0.15,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "ev-4"
+        ],
+        "falsificationCheck": "Inspect the endpoint validator or OpenAPI schema. If it requires contact_email, the controller should be changed instead; if it requires email, the repository mapping is wrong.",
+        "result": "The supplied controller signature and User interface both use email, which argues against this hypothesis, but the validator itself is not in the provided context."
+      }
+    ],
+    "patch": {
+      "summary": "Map the migrated contact_email column into the domain email field and remove the unsound intersection cast.",
+      "diff": "--- a/src/repositories/user-repository.ts\n+++ b/src/repositories/user-repository.ts\n@@ -9,7 +9,7 @@ export function toUser(row: UserRow): User {\n   return {\n     id: row.id,\n-    email: (row as UserRow & { email: string }).email,\n+    email: row.contact_email,\n     displayName: row.display_name\n   };\n }\n",
+      "touchedFiles": [
+        "src/repositories/user-repository.ts"
+      ],
+      "risk": "low",
+      "rationale": "This is the smallest change that makes the repository read the same address field the migrated rows actually contain while preserving the public User.email shape expected by the controller."
+    },
+    "regressionTests": [
+      {
+        "name": "toUser maps contact_email into the domain email field",
+        "filePath": "src/repositories/user-repository.ts",
+        "rationale": "A row with contact_email set must produce User.email equal to that address, not undefined."
+      },
+      {
+        "name": "getUserResponse returns a valid email for a migrated user row",
+        "filePath": "src/api/user-controller.ts",
+        "rationale": "The endpoint-level response must be { email: string } for a row whose address lives in contact_email."
+      },
+      {
+        "name": "getUserResponse still returns null for an unknown user id",
+        "filePath": "src/api/user-controller.ts",
+        "rationale": "The repair must not change the not-found behavior."
+      }
+    ],
+    "contextReceipt": {
+      "schemaVersion": "repocausal.analysis.v1",
+      "repositoryName": "repo",
+      "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+      "generatedAt": "2026-12-14T01:14:00.537Z",
+      "packingStrategy": "deterministic lexical retrieval, 2 files",
+      "contextWindowTokens": 4000000,
+      "estimatedTokens": 342,
+      "utilization": 0.0000855,
+      "totalBytes": 758,
+      "filesIncluded": [
+        {
+          "path": "src/repositories/user-repository.ts",
+          "bytes": 484,
+          "estimatedTokens": 127,
+          "sha256": "760d513afeeefcfc18644860a9d6271ad1275f7911d3059de7215e16f6c3342e",
+          "category": "source",
+          "reason": "top-ranked by deterministic lexical retrieval"
+        },
+        {
+          "path": "src/api/user-controller.ts",
+          "bytes": 274,
+          "estimatedTokens": 72,
+          "sha256": "17058053954709d68eff757ceceea6d1c0cec15dd5a72dd9e04807408260de17",
+          "category": "source",
+          "reason": "top-ranked by deterministic lexical retrieval"
+        }
+      ],
+      "filesExcluded": [
+        {
+          "path": "bug-report.md",
+          "reason": "budget",
+          "bytes": 241
+        },
+        {
+          "path": "node_modules/",
+          "reason": "dependency",
+          "bytes": 0
+        },
+        {
+          "path": "package.json",
+          "reason": "budget",
+          "bytes": 70
+        },
+        {
+          "path": "README.md",
+          "reason": "budget",
+          "bytes": 96
+        },
+        {
+          "path": "src/db/migrations/002-contact-email.ts",
+          "reason": "budget",
+          "bytes": 450
+        },
+        {
+          "path": "src/db/schema.ts",
+          "reason": "budget",
+          "bytes": 143
+        },
+        {
+          "path": "src/validation/email.ts",
+          "reason": "budget",
+          "bytes": 145
+        },
+        {
+          "path": "test/schema-contract-drift.test.ts",
+          "reason": "budget",
+          "bytes": 485
+        }
+      ],
+      "redactions": 0,
+      "manifestSha256": "b3fd0ea1573c362f4764db26aad473b04cf145f122bd0ace09d6f28e3d6e11f7",
+      "truncated": true
+    },
+    "provenance": {
+      "mode": "cached",
+      "analysisMode": "retrieval",
+      "model": "subq-savant-1.4",
+      "promptVersion": "repocausal.prompt.v1",
+      "schemaVersion": "repocausal.analysis.v1",
+      "generatedAt": "2026-12-14T01:16:18.942Z",
+      "responseHash": "2af0a042320656009e5da799b62b2ef9269c9d508cbd6648a6c50d359ebb135e",
+      "cacheKey": "a082b73033d886b959000b3018f1e8b0160d7fafa1c78b1e4c39a22f3478877a",
+      "latencyMs": 138401,
+      "usage": {
+        "inputTokens": 774,
+        "outputTokens": 9384,
+        "reasoningTokens": 6988,
+        "cachedTokens": 0
+      },
+      "label": "Cached Savant analysis"
+    },
+    "verification": {
+      "status": "passed",
+      "patchApplied": true,
+      "testsRun": true,
+      "command": "node node_modules/vitest/vitest.mjs run --config vitest.benchmark.config.ts --root {repo} --reporter=json --outputFile {repo}/result.json",
+      "exitCode": 0,
+      "failingBefore": true,
+      "passingAfter": true,
+      "stdout": "Regression failed before: true. Passed after: true.",
+      "stderr": "",
+      "durationMs": 1366,
+      "isolatedPath": "repocausal-xiI9YL",
+      "checkedAt": "2026-12-14T01:26:50.782Z"
+    },
+    "retrievalComparison": null,
+    "summary": "Migration 002 moved the user address to contact_email, but the repository mapper still reads a fabricated email property through an intersection cast. The cast is erased at runtime, so getUserResponse forwards { email: undefined } and validation rejects the response.",
+    "unknowns": [
+      "src/db/schema.ts is not included, so the exact UserRow field name, type, and nullability of contact_email cannot be verified from the supplied context.",
+      "The migration 002 SQL is not included, so it is unknown whether email was renamed, dropped, or retained as a duplicate column.",
+      "The response validator is not included, so the alternative hypothesis that the API contract now expects contact_email cannot be fully excluded.",
+      "No test files are included in the supplied context."
+    ]
+  }
+}

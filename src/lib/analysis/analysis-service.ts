@@ -1,5 +1,5 @@
 import { redactSecrets } from "@/lib/ingestion/redact";
-import { IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
+import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
@@ -62,6 +62,18 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
   const cached = await cache.get(cacheKey);
   if (cached?.incident) {
     const replay = IncidentAnalysisSchema.parse(cached.incident);
+    if (replay.provenance.cacheKey !== cacheKey || replay.provenance.responseHash !== cached.responseHash ||
+        replay.repositoryHash !== packed.repositoryHash || replay.contextReceipt.manifestSha256 !== packed.receipt.manifestSha256) {
+      throw Error("Cached provenance does not match the requested context");
+    }
+    const checked = verifyModelAnalysis(ModelAnalysisSchema.parse(cached.modelAnalysis), packed.includedFiles);
+    replay.evidence = checked.evidence;
+    replay.causalChain = checked.causalChain;
+    replay.rootCause = checked.rootCause;
+    replay.hypotheses = checked.hypotheses;
+    replay.patch = checked.patch;
+    replay.regressionTests = checked.regressionTests;
+    replay.unknowns = checked.unknowns;
     if (options.verifyPatchResult && replay.patch.diff) {
       replay.verification = await verifyPatch({ repositoryPath: scan.root, diff: replay.patch.diff, testCommand: options.testCommand });
     }

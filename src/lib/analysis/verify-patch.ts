@@ -5,7 +5,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { VerificationResult } from "@/lib/contracts";
-import { reviewedRepairs } from "@/lib/benchmark/reviewed-snapshots";
+import { reviewedRepairs, reviewedAlternatives } from "@/lib/benchmark/reviewed-snapshots";
 import { isSafeRelativePath, parseDiffPaths } from "./verify-analysis";
 
 export interface VerifyPatchOptions {
@@ -60,7 +60,8 @@ export async function verifyPatch(options: VerifyPatchOptions): Promise<Verifica
         return stat.isDirectory() || stat.isFile();
       }
     });
-    const expected = options.testCommand === benchmarkCommand ? reviewedRepairs.get(await snapshot(checkout)) : undefined;
+    const originalDigest = options.testCommand === benchmarkCommand ? await snapshot(checkout) : "";
+    const expected = reviewedRepairs.get(originalDigest);
     if (expected) await fs.cp(checkout, original, { recursive: true });
 
     const proposal = path.join(scratch, "proposal.patch");
@@ -70,7 +71,7 @@ export async function verifyPatch(options: VerifyPatchOptions): Promise<Verifica
     await execute("git", ["apply", "--no-index", "--recount", proposal], {
       cwd: checkout, env: { ...env, GIT_CEILING_DIRECTORIES: scratch }, timeout: 30_000, maxBuffer: 24_000
     });
-    if (!expected || (await snapshot(checkout)) !== expected) {
+    if (!expected || ![expected, ...reviewedAlternatives.get(originalDigest) ?? []].includes(await snapshot(checkout))) {
       return result({
         status: "not-run", patchApplied: true,
         stdout: "Patch applied in a disposable checkout.",

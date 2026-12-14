@@ -1,0 +1,516 @@
+{
+  "cacheKey": "2937f08b2fc7be4db0f690364c8a6aaef48a14a30b508cfb061917ffafd5defc",
+  "createdAt": "2026-12-14T01:15:28.377Z",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.prompt.v1",
+  "schemaVersion": "repocausal.analysis.v1",
+  "responseHash": "a563ecc1d606dadfcc3e53965abed6755d6c18437ef7acfa374ddd5e554ca436",
+  "latencyMs": 179077,
+  "usage": {
+    "inputTokens": 855,
+    "outputTokens": 15414,
+    "reasoningTokens": 12753,
+    "cachedTokens": 0
+  },
+  "modelAnalysis": {
+    "summary": "The leading cause is a stale process-local userCache entry. userStore.update writes the new UserRecord only to the users Map, while userCache holds a separate copied Map that is never refreshed or invalidated. A profile read served from that cache returns the old email until a process restart clears the in-memory Map.",
+    "rootCause": {
+      "title": "Missing cache coherence between userStore.update and userCache",
+      "explanation": "The update path has no cache-coherence step: userStore.update writes only the users Map (src/store/user-store.ts:17-22), while userCache holds an independent process-local Map of UserRecord copies (src/cache/user-cache.ts:3-15). If the profile read is cache-first, it can keep returning the pre-update email until the process restarts and the Map is discarded. The exact profile-read path is not in the supplied context, so this is the leading root cause rather than a fully proven one.",
+      "confidence": 0.78,
+      "filePath": "src/store/user-store.ts",
+      "startLine": 17,
+      "endLine": 22
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Stale email after update",
+          "kind": "symptom",
+          "summary": "The email update is visible in the store/database, but a later profile read can return the old email; restarting the process makes the problem disappear.",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.8
+        },
+        {
+          "id": "mechanism-second-source",
+          "label": "userCache is a second process-local data source",
+          "kind": "mechanism",
+          "summary": "userCache keeps its own entries Map and get() returns the cached copy without consulting userStore (src/cache/user-cache.ts:3-15). Because the Map is module-level, it survives for the life of the process and is cleared by restart.",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.85
+        },
+        {
+          "id": "mechanism-write-path",
+          "label": "Update writes only the store",
+          "kind": "mechanism",
+          "summary": "userStore.update merges the patch, calls users.set(id, next), and returns next, but never calls userCache.set or userCache.delete (src/store/user-store.ts:17-22).",
+          "filePath": "src/store/user-store.ts",
+          "startLine": 17,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "No invalidation or write-through",
+          "kind": "root-cause",
+          "summary": "There is no invalidation or write-through between userStore.update and userCache, so an already-populated cache entry remains stale for the life of the process; restart clears the module-level Map (src/cache/user-cache.ts:3).",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.78
+        },
+        {
+          "id": "repair",
+          "label": "Write the updated record through to the cache",
+          "kind": "repair",
+          "summary": "After a successful store write, update the corresponding cache entry (or delete it if cache-aside read-through is guaranteed) so subsequent profile reads cannot see the old email.",
+          "filePath": "src/store/user-store.ts",
+          "startLine": 21,
+          "confidence": 0.75
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "symptom",
+          "target": "mechanism-second-source",
+          "relation": "causes",
+          "rationale": "A stale read requires a second data source that is not synchronized with the write path."
+        },
+        {
+          "id": "edge-2",
+          "source": "mechanism-second-source",
+          "target": "mechanism-write-path",
+          "relation": "causes",
+          "rationale": "Because userCache is separate, the update path must explicitly synchronize it; it does not."
+        },
+        {
+          "id": "edge-3",
+          "source": "mechanism-write-path",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The missing cache call leaves the old cached UserRecord in place."
+        },
+        {
+          "id": "edge-4",
+          "source": "root-cause",
+          "target": "repair",
+          "relation": "repairs",
+          "rationale": "Adding cache write-through or invalidation removes the stale entry."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 3,
+        "endLine": 15,
+        "kind": "source",
+        "claim": "userCache stores independent UserRecord copies in a module-level Map; get() returns cached data and set()/delete() are the only mutation points.",
+        "relevance": 0.9
+      },
+      {
+        "id": "E2",
+        "filePath": "src/store/user-store.ts",
+        "startLine": 7,
+        "endLine": 22,
+        "kind": "source",
+        "claim": "userStore keeps a separate users Map; update() writes the merged record to users and returns it, with no reference to userCache.",
+        "relevance": 0.95
+      },
+      {
+        "id": "E3",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "dependency",
+        "claim": "user-cache depends on user-store only for the UserRecord type, so there is no runtime link that would automatically invalidate the cache when the store changes.",
+        "relevance": 0.7
+      },
+      {
+        "id": "E4",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 3,
+        "endLine": 3,
+        "kind": "source",
+        "claim": "The cache is process-local in-memory state; a process restart clears it, matching the reported intermittent behavior.",
+        "relevance": 0.8
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "statement": "The email write is lost before reaching the store, so the profile read correctly returns the old email.",
+        "confidence": 0.1,
+        "status": "rejected",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Inspect whether userStore.update writes the patched record and returns it.",
+        "result": "Rejected for the supplied store: src/store/user-store.ts:17-22 reads the current record, merges the patch, calls users.set(id, next), and returns next. The bug report also says the database shows the new email."
+      },
+      {
+        "id": "H2",
+        "statement": "Multiple workers/processes each hold their own in-memory userCache and users Map, so a write in one process is invisible to another; restart happens to clear the stale worker.",
+        "confidence": 0.45,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "E1",
+          "E4"
+        ],
+        "falsificationCheck": "Log process id plus cache value and store value on update/read; reproduce with one worker, then with multiple workers. If the stale value appears in the same process's userCache immediately after update, multi-process duplication is not required. If it only appears cross-worker, in-process write-through is insufficient and a shared invalidation mechanism is needed.",
+        "result": "The supplied Maps are module-level in-memory state (src/cache/user-cache.ts:3; src/store/user-store.ts:7), so per-process duplication is possible, but no deployment or worker configuration is supplied. This alternative is not ruled out by the excerpt."
+      },
+      {
+        "id": "H3",
+        "statement": "The profile read uses a caller-held UserRecord copy or a different cache, not userCache.",
+        "confidence": 0.3,
+        "status": "open",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Trace the profile-read path and compare the returned value with userCache.get(id) and userStore.find(id) after an update.",
+        "result": "No profile-read or update endpoint is supplied, so this cannot be ruled out. However, userCache is the only second data source in the excerpt and it stores independent copies (src/cache/user-cache.ts:3-15), making it the leading candidate."
+      }
+    ],
+    "patch": {
+      "summary": "Write the updated UserRecord through to userCache after the store write. If the read path is strictly cache-aside, userCache.delete(id) is an equivalent invalidation alternative.",
+      "diff": "--- a/src/store/user-store.ts\n+++ b/src/store/user-store.ts\n@@ -1,5 +1,7 @@\n+import { userCache } from \"../cache/user-cache\";\n+\n export interface UserRecord {\n   id: string;\n   email: string;\n   displayName: string;\n }\n@@ -18,7 +20,8 @@\n     const current = users.get(id);\n     if (!current) return undefined;\n     const next = { ...current, ...patch };\n     users.set(id, next);\n+    userCache.set(id, next);\n     return { ...next };\n   }\n };\n",
+      "touchedFiles": [
+        "src/store/user-store.ts"
+      ],
+      "risk": "low",
+      "rationale": "The change is one cache-coherence call after the existing successful write. user-cache imports UserRecord with import type, so adding the runtime userCache import to user-store does not create a runtime circular dependency. Write-through is chosen because the profile-read path is not supplied; if cache-aside is guaranteed, delete(id) is the conventional invalidation alternative."
+    },
+    "regressionTests": [
+      {
+        "name": "update refreshes an existing cache entry",
+        "filePath": "src/store/user-store.test.ts",
+        "rationale": "Prevents the exact stale-email path: prime userCache with the old record, update the email, then assert both userStore.find(id) and userCache.get(id) expose the new email."
+      },
+      {
+        "name": "cache-first profile read returns the new email after update",
+        "filePath": "src/profile/profile-read.test.ts",
+        "rationale": "Protects the user-visible behavior rather than only the cache internals: call the profile read repeatedly after update and assert every result has the new email."
+      },
+      {
+        "name": "updating a missing user does not create a phantom cache entry",
+        "filePath": "src/store/user-store.test.ts",
+        "rationale": "Keeps the repair narrow: update(id) for an unknown id should still return undefined and must not populate userCache."
+      }
+    ],
+    "unknowns": [
+      "The profile-read and update callsites are not in the supplied context, so it is not proven that the profile read is served from userCache.",
+      "Deployment worker count is not supplied. The Maps are per-process; in a multi-worker deployment, in-process write-through alone does not prevent another worker from serving a stale cached record. A shared invalidation mechanism would be needed.",
+      "No cache eviction or TTL is shown, so entries persist until process exit unless explicitly deleted or overwritten.",
+      "The users Map is the only store shown; the bug report's 'database' may be an external store not represented in this excerpt."
+    ]
+  },
+  "incident": {
+    "id": "rc-2937f08b2fc7be",
+    "caseId": "RC-02",
+    "title": "Missing cache coherence between userStore.update and userCache",
+    "repositoryName": "repo",
+    "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+    "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.",
+    "rootCause": {
+      "title": "Missing cache coherence between userStore.update and userCache",
+      "explanation": "The update path has no cache-coherence step: userStore.update writes only the users Map (src/store/user-store.ts:17-22), while userCache holds an independent process-local Map of UserRecord copies (src/cache/user-cache.ts:3-15). If the profile read is cache-first, it can keep returning the pre-update email until the process restarts and the Map is discarded. The exact profile-read path is not in the supplied context, so this is the leading root cause rather than a fully proven one.",
+      "confidence": 0.78,
+      "filePath": "src/store/user-store.ts",
+      "startLine": 17,
+      "endLine": 22,
+      "verified": true
+    },
+    "causalChain": {
+      "nodes": [
+        {
+          "id": "symptom",
+          "label": "Stale email after update",
+          "kind": "symptom",
+          "summary": "The email update is visible in the store/database, but a later profile read can return the old email; restarting the process makes the problem disappear.",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.8
+        },
+        {
+          "id": "mechanism-second-source",
+          "label": "userCache is a second process-local data source",
+          "kind": "mechanism",
+          "summary": "userCache keeps its own entries Map and get() returns the cached copy without consulting userStore (src/cache/user-cache.ts:3-15). Because the Map is module-level, it survives for the life of the process and is cleared by restart.",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.85
+        },
+        {
+          "id": "mechanism-write-path",
+          "label": "Update writes only the store",
+          "kind": "mechanism",
+          "summary": "userStore.update merges the patch, calls users.set(id, next), and returns next, but never calls userCache.set or userCache.delete (src/store/user-store.ts:17-22).",
+          "filePath": "src/store/user-store.ts",
+          "startLine": 17,
+          "confidence": 0.9
+        },
+        {
+          "id": "root-cause",
+          "label": "No invalidation or write-through",
+          "kind": "root-cause",
+          "summary": "There is no invalidation or write-through between userStore.update and userCache, so an already-populated cache entry remains stale for the life of the process; restart clears the module-level Map (src/cache/user-cache.ts:3).",
+          "filePath": "src/cache/user-cache.ts",
+          "startLine": 3,
+          "confidence": 0.78
+        },
+        {
+          "id": "repair",
+          "label": "Write the updated record through to the cache",
+          "kind": "repair",
+          "summary": "After a successful store write, update the corresponding cache entry (or delete it if cache-aside read-through is guaranteed) so subsequent profile reads cannot see the old email.",
+          "filePath": "src/store/user-store.ts",
+          "startLine": 21,
+          "confidence": 0.75
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "symptom",
+          "target": "mechanism-second-source",
+          "relation": "causes",
+          "rationale": "A stale read requires a second data source that is not synchronized with the write path."
+        },
+        {
+          "id": "edge-2",
+          "source": "mechanism-second-source",
+          "target": "mechanism-write-path",
+          "relation": "causes",
+          "rationale": "Because userCache is separate, the update path must explicitly synchronize it; it does not."
+        },
+        {
+          "id": "edge-3",
+          "source": "mechanism-write-path",
+          "target": "root-cause",
+          "relation": "causes",
+          "rationale": "The missing cache call leaves the old cached UserRecord in place."
+        },
+        {
+          "id": "edge-4",
+          "source": "root-cause",
+          "target": "repair",
+          "relation": "repairs",
+          "rationale": "Adding cache write-through or invalidation removes the stale entry."
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 3,
+        "endLine": 15,
+        "kind": "source",
+        "claim": "userCache stores independent UserRecord copies in a module-level Map; get() returns cached data and set()/delete() are the only mutation points.",
+        "excerpt": "    3 │ const entries = new Map<string, UserRecord>();\n    4 │ \n    5 │ export const userCache = {\n    6 │   get(id: string): UserRecord | undefined {\n    7 │     const value = entries.get(id);\n    8 │     return value ? { ...value } : undefined;\n    9 │   },\n   10 │   set(id: string, value: UserRecord): void {\n   11 │     entries.set(id, { ...value });\n   12 │   },\n   13 │   delete(id: string): void {\n   14 │     entries.delete(id);\n   15 │   },",
+        "verified": true,
+        "relevance": 0.9
+      },
+      {
+        "id": "E2",
+        "filePath": "src/store/user-store.ts",
+        "startLine": 7,
+        "endLine": 22,
+        "kind": "source",
+        "claim": "userStore keeps a separate users Map; update() writes the merged record to users and returns it, with no reference to userCache.",
+        "excerpt": "    7 │ const users = new Map<string, UserRecord>();\n    8 │ \n    9 │ export const userStore = {\n   10 │   seed(record: UserRecord): void {\n   11 │     users.set(record.id, { ...record });\n   12 │   },\n   13 │   find(id: string): UserRecord | undefined {\n   14 │     const record = users.get(id);\n   15 │     return record ? { ...record } : undefined;\n   16 │   },\n   17 │   update(id: string, patch: Partial<Omit<UserRecord, \"id\">>): UserRecord | undefined {\n   18 │     const current = users.get(id);\n   19 │     if (!current) return undefined;\n   20 │     const next = { ...current, ...patch };\n   21 │     users.set(id, next);\n   22 │     return { ...next };",
+        "verified": true,
+        "relevance": 0.95
+      },
+      {
+        "id": "E3",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 1,
+        "endLine": 1,
+        "kind": "dependency",
+        "claim": "user-cache depends on user-store only for the UserRecord type, so there is no runtime link that would automatically invalidate the cache when the store changes.",
+        "excerpt": "    1 │ import type { UserRecord } from \"../store/user-store\";",
+        "verified": true,
+        "relevance": 0.7
+      },
+      {
+        "id": "E4",
+        "filePath": "src/cache/user-cache.ts",
+        "startLine": 3,
+        "endLine": 3,
+        "kind": "source",
+        "claim": "The cache is process-local in-memory state; a process restart clears it, matching the reported intermittent behavior.",
+        "excerpt": "    3 │ const entries = new Map<string, UserRecord>();",
+        "verified": true,
+        "relevance": 0.8
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "statement": "The email write is lost before reaching the store, so the profile read correctly returns the old email.",
+        "confidence": 0.1,
+        "status": "rejected",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Inspect whether userStore.update writes the patched record and returns it.",
+        "result": "Rejected for the supplied store: src/store/user-store.ts:17-22 reads the current record, merges the patch, calls users.set(id, next), and returns next. The bug report also says the database shows the new email."
+      },
+      {
+        "id": "H2",
+        "statement": "Multiple workers/processes each hold their own in-memory userCache and users Map, so a write in one process is invisible to another; restart happens to clear the stale worker.",
+        "confidence": 0.45,
+        "status": "open",
+        "supportingEvidenceIds": [
+          "E1",
+          "E4"
+        ],
+        "falsificationCheck": "Log process id plus cache value and store value on update/read; reproduce with one worker, then with multiple workers. If the stale value appears in the same process's userCache immediately after update, multi-process duplication is not required. If it only appears cross-worker, in-process write-through is insufficient and a shared invalidation mechanism is needed.",
+        "result": "The supplied Maps are module-level in-memory state (src/cache/user-cache.ts:3; src/store/user-store.ts:7), so per-process duplication is possible, but no deployment or worker configuration is supplied. This alternative is not ruled out by the excerpt."
+      },
+      {
+        "id": "H3",
+        "statement": "The profile read uses a caller-held UserRecord copy or a different cache, not userCache.",
+        "confidence": 0.3,
+        "status": "open",
+        "supportingEvidenceIds": [],
+        "falsificationCheck": "Trace the profile-read path and compare the returned value with userCache.get(id) and userStore.find(id) after an update.",
+        "result": "No profile-read or update endpoint is supplied, so this cannot be ruled out. However, userCache is the only second data source in the excerpt and it stores independent copies (src/cache/user-cache.ts:3-15), making it the leading candidate."
+      }
+    ],
+    "patch": {
+      "summary": "Write the updated UserRecord through to userCache after the store write. If the read path is strictly cache-aside, userCache.delete(id) is an equivalent invalidation alternative.",
+      "diff": "--- a/src/store/user-store.ts\n+++ b/src/store/user-store.ts\n@@ -1,5 +1,7 @@\n+import { userCache } from \"../cache/user-cache\";\n+\n export interface UserRecord {\n   id: string;\n   email: string;\n   displayName: string;\n }\n@@ -18,7 +20,8 @@\n     const current = users.get(id);\n     if (!current) return undefined;\n     const next = { ...current, ...patch };\n     users.set(id, next);\n+    userCache.set(id, next);\n     return { ...next };\n   }\n };\n",
+      "touchedFiles": [
+        "src/store/user-store.ts"
+      ],
+      "risk": "low",
+      "rationale": "The change is one cache-coherence call after the existing successful write. user-cache imports UserRecord with import type, so adding the runtime userCache import to user-store does not create a runtime circular dependency. Write-through is chosen because the profile-read path is not supplied; if cache-aside is guaranteed, delete(id) is the conventional invalidation alternative."
+    },
+    "regressionTests": [
+      {
+        "name": "update refreshes an existing cache entry",
+        "filePath": "src/store/user-store.test.ts",
+        "rationale": "Prevents the exact stale-email path: prime userCache with the old record, update the email, then assert both userStore.find(id) and userCache.get(id) expose the new email."
+      },
+      {
+        "name": "cache-first profile read returns the new email after update",
+        "filePath": "src/profile/profile-read.test.ts",
+        "rationale": "Protects the user-visible behavior rather than only the cache internals: call the profile read repeatedly after update and assert every result has the new email."
+      },
+      {
+        "name": "updating a missing user does not create a phantom cache entry",
+        "filePath": "src/store/user-store.test.ts",
+        "rationale": "Keeps the repair narrow: update(id) for an unknown id should still return undefined and must not populate userCache."
+      }
+    ],
+    "contextReceipt": {
+      "schemaVersion": "repocausal.analysis.v1",
+      "repositoryName": "repo",
+      "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+      "generatedAt": "2026-12-14T01:12:29.246Z",
+      "packingStrategy": "deterministic lexical retrieval, 2 files",
+      "contextWindowTokens": 4000000,
+      "estimatedTokens": 426,
+      "utilization": 0.0001065,
+      "totalBytes": 1083,
+      "filesIncluded": [
+        {
+          "path": "src/cache/user-cache.ts",
+          "bytes": 454,
+          "estimatedTokens": 120,
+          "sha256": "d6abc7eb29abc13ef6eaffd4d3877257ed6a63c71ba059d8a2165b58adcd1cd4",
+          "category": "source",
+          "reason": "top-ranked by deterministic lexical retrieval"
+        },
+        {
+          "path": "src/store/user-store.ts",
+          "bytes": 629,
+          "estimatedTokens": 166,
+          "sha256": "20a5986ebe6bd1ae53bbd0f1cd77dd57c73a9ac233f50f0faafd6b71d853de6a",
+          "category": "source",
+          "reason": "top-ranked by deterministic lexical retrieval"
+        }
+      ],
+      "filesExcluded": [
+        {
+          "path": "bug-report.md",
+          "reason": "budget",
+          "bytes": 255
+        },
+        {
+          "path": "node_modules/",
+          "reason": "dependency",
+          "bytes": 0
+        },
+        {
+          "path": "package.json",
+          "reason": "budget",
+          "bytes": 67
+        },
+        {
+          "path": "README.md",
+          "reason": "budget",
+          "bytes": 79
+        },
+        {
+          "path": "src/observability/cache-metrics.ts",
+          "reason": "budget",
+          "bytes": 144
+        },
+        {
+          "path": "src/services/user-service.ts",
+          "reason": "budget",
+          "bytes": 513
+        },
+        {
+          "path": "test/cache-invalidation.test.ts",
+          "reason": "budget",
+          "bytes": 657
+        }
+      ],
+      "redactions": 0,
+      "manifestSha256": "a70f8d20b3165830e0622f41c28c2a7b0eef86c03651f83760deec61d22d4178",
+      "truncated": true
+    },
+    "provenance": {
+      "mode": "cached",
+      "analysisMode": "retrieval",
+      "model": "subq-savant-1.4",
+      "promptVersion": "repocausal.prompt.v1",
+      "schemaVersion": "repocausal.analysis.v1",
+      "generatedAt": "2026-12-14T01:15:28.377Z",
+      "responseHash": "a563ecc1d606dadfcc3e53965abed6755d6c18437ef7acfa374ddd5e554ca436",
+      "cacheKey": "2937f08b2fc7be4db0f690364c8a6aaef48a14a30b508cfb061917ffafd5defc",
+      "latencyMs": 179077,
+      "usage": {
+        "inputTokens": 855,
+        "outputTokens": 15414,
+        "reasoningTokens": 12753,
+        "cachedTokens": 0
+      },
+      "label": "Cached Savant analysis"
+    },
+    "verification": {
+      "status": "passed",
+      "patchApplied": true,
+      "testsRun": true,
+      "command": "node node_modules/vitest/vitest.mjs run --config vitest.benchmark.config.ts --root {repo} --reporter=json --outputFile {repo}/result.json",
+      "exitCode": 0,
+      "failingBefore": true,
+      "passingAfter": true,
+      "stdout": "Regression failed before: true. Passed after: true.",
+      "stderr": "",
+      "durationMs": 1091,
+      "isolatedPath": "repocausal-6dFrAZ",
+      "checkedAt": "2026-12-14T01:26:42.625Z"
+    },
+    "retrievalComparison": null,
+    "summary": "The leading cause is a stale process-local userCache entry. userStore.update writes the new UserRecord only to the users Map, while userCache holds a separate copied Map that is never refreshed or invalidated. A profile read served from that cache returns the old email until a process restart clears the in-memory Map.",
+    "unknowns": [
+      "The profile-read and update callsites are not in the supplied context, so it is not proven that the profile read is served from userCache.",
+      "Deployment worker count is not supplied. The Maps are per-process; in a multi-worker deployment, in-process write-through alone does not prevent another worker from serving a stale cached record. A shared invalidation mechanism would be needed.",
+      "No cache eviction or TTL is shown, so entries persist until process exit unless explicitly deleted or overwritten.",
+      "The users Map is the only store shown; the bug report's 'database' may be an external store not represented in this excerpt."
+    ]
+  }
+}

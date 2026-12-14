@@ -34,15 +34,13 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
     const sources: Record<string, string> = {};
     let retrievalPaths: string[] = [];
     if (caseDirectory) {
-      for (const file of analysis.contextReceipt.filesIncluded) {
-        try {
-          sources[file.path] = await fs.readFile(path.join(caseDirectory, "repo", file.path), "utf8");
-        } catch {
-          // A generated or no-longer-present file remains visible in the receipt
-          // but is omitted from the source inspector.
-        }
-      }
       const scan = await scanRepository(path.join(caseDirectory, "repo"));
+      const byPath = new Map(scan.files.map(file=>[file.path,file]));
+      for (const file of analysis.contextReceipt.filesIncluded) {
+        const source = byPath.get(file.path);
+        if (source?.sha256 !== file.sha256) throw Error("Replay source has changed: " + file.path);
+        sources[file.path] = source.content;
+      }
       retrievalPaths = packRepositoryContext(scan, {
         mode: "retrieval",
         retrievalFileLimit: 2,
@@ -54,13 +52,16 @@ export async function loadDemoDataset(): Promise<DemoDataset> {
   }
 
   investigations.sort((a,b) => Number(b.analysis.caseId === "RC-02") - Number(a.analysis.caseId === "RC-02"));
-  for (const mode of ["full-context", "retrieval"]) {
-    const data = await fs.readFile(path.join(root, "data", "scale", mode + ".json"), "utf8").catch(() => null);
-    if (!data) continue;
+  const scaleFile = path.join(root, "data", "scale", "full-context.json");
+  const data = await fs.readFile(scaleFile, "utf8").catch(() => null);
+  if (data) {
     const snapshot = JSON.parse(data);
     const analysis = IncidentAnalysisSchema.parse(snapshot.analysis);
-    analysis.caseId = mode === "retrieval" ? "ZOD-01-R" : "ZOD-01";
-    investigations.push({ ...snapshot, analysis });
+    const limited = await fs.readFile(path.join(root, "data", "scale", "retrieval.json"), "utf8").catch(() => null);
+    const retrieval = limited ? JSON.parse(limited) : null;
+    const other = retrieval ? IncidentAnalysisSchema.parse(retrieval.analysis) : null;
+    if (other && other.repositoryHash !== analysis.repositoryHash) throw Error("Scale replay tree mismatch");
+    investigations.unshift({ ...snapshot, analysis, sources: {...snapshot.sources,...retrieval?.sources}, alternatives: other ? [other] : [] });
   }
   let benchmarkReport: DemoDataset["benchmarkReport"] = null;
   try {

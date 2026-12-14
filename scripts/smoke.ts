@@ -1,3 +1,4 @@
+import { reserveRequest } from "../src/lib/analysis/budget";
 import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { sha256 } from "../src/lib/hash";
@@ -8,6 +9,7 @@ const baseUrl = (process.env.SUBQ_BASE_URL ?? "https://api.subq.ai/v1").replace(
 const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
 const runId = `smoke-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
 const startedAt = Date.now();
+await reserveRequest();
 const response = await fetch(`${baseUrl}/responses`, {
   method: "POST",
   headers: {

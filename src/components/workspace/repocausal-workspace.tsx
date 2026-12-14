@@ -41,7 +41,9 @@ export function RepoCausalWorkspace({ dataset }: { dataset: DemoDataset }) {
   const base = investigations[selectedIndex] ?? investigations[0];
   const current = variant && variant.caseId === base?.analysis.caseId && !judgeOpen ? { ...base, analysis: variant } : base;
   const analysis = current?.analysis;
-  const sources = current?.sources ?? {};
+  const sources = Object.fromEntries((analysis?.contextReceipt.filesIncluded ?? [])
+    .filter(file => Object.hasOwn(current.sources, file.path))
+    .map(file => [file.path,current.sources[file.path]]));
 
   const selectCase = useCallback((index: number) => {
     const next = investigations[index];
@@ -275,7 +277,17 @@ function SourcePanel({
   selectedFilePath: string;
   selectedEvidence: IncidentAnalysis["evidence"][number] | null;
 }) {
-  const content = sources[selectedFilePath];
+  const [extra, setExtra] = useState<Record<string,string>>({});
+  const isScale = analysis.caseId === "ZOD-01" && analysis.contextReceipt.filesIncluded.some(file=>file.path === selectedFilePath);
+  const content = sources[selectedFilePath] ?? (isScale ? extra[selectedFilePath] : undefined);
+  useEffect(() => {
+    if (!isScale || content !== undefined) return;
+    const controller = new AbortController();
+    fetch("/zod-sources.json", {signal:controller.signal})
+      .then(res => res.ok ? res.json() : {})
+      .then(setExtra).catch(()=>{});
+    return () => controller.abort();
+  }, [isScale,content]);
   const evidenceForFile = selectedEvidence?.filePath === selectedFilePath
     ? selectedEvidence
     : analysis.evidence.find((item) => item.filePath === selectedFilePath);
@@ -291,7 +303,7 @@ function SourcePanel({
       </div>
     );
   }
-  return <SourceViewer path={path} content={content} startLine={evidenceForFile?.startLine} endLine={evidenceForFile?.endLine} className="h-full" />;
+  return <SourceViewer path={path} content={content} startLine={evidenceForFile?.startLine ?? (analysis.rootCause.filePath === path ? analysis.rootCause.startLine : undefined)} endLine={evidenceForFile?.endLine ?? (analysis.rootCause.filePath === path ? analysis.rootCause.endLine : undefined)} className="h-full" />;
 }
 
 function exportJson(analysis: IncidentAnalysis) {
