@@ -66,7 +66,7 @@ Response:
 ```json
 {
   "accepted": true,
-  "incidentId": "2f2f97e30d155fd9",
+  "incidentId": "0ed4c23f0201a7d9",
   "source": "generic",
   "severity": "high",
   "occurrences": 1,
@@ -74,11 +74,11 @@ Response:
     "likelyMobile": false,
     "hasStackTrace": false,
     "requiresHumanReview": true,
-    "signalKinds": ["alert"],
-    "suggestedQuery": "Checkout latency above threshold\n\np95 exceeded 2s for the checkout service",
+    "signalKinds": ["report"],
+    "suggestedQuery": "Checkout latency above threshold\n\np95 exceeded 2s for the checkout service\n\nRepository hint: services/checkout\n\nService: checkout",
     "dedupeConfidence": "high"
   },
-  "inboxUrl": "/inbox?incident=2f2f97e30d155fd9"
+  "inboxUrl": "/inbox?incident=0ed4c23f0201a7d9"
 }
 ```
 
@@ -132,8 +132,9 @@ Incidents live under `REPOCAUSAL_INBOX_DIR`, defaulting to `.repocausal/inbox`.
 - Directories are created with mode `0700`.
 - The raw vendor payload is **not** stored. Only its SHA-256 hash is retained.
 - Titles, descriptions, stack traces, links and tags are normalized and passed through the existing secret redaction.
-- Repeated events merge into the first record with occurrence counts, latest severity, merged tags and deduplicated links.
+- Repeated events merge into the first record with occurrence counts, the highest severity seen, merged tags and deduplicated links.
 - Retention and deletion are operator responsibilities.
+- Every incident stays `new`. The store supports other statuses, but no page or route changes them yet.
 
 Open the local [incident inbox](/inbox) to inspect a signal, copy an investigation brief, or hand it to the analysis dialog.
 

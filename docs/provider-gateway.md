@@ -1,8 +1,16 @@
-# Provider gateway design
+# Provider gateway
 
-Status: Phase 0 and grounded CLI/OCI adapters implemented
+**Status:** experimental. Phases 0 to 2 are partly built, phase 3 has two adapters, and phase 4 has not started. Only the local checkout and Docker have run for real.
 
-Implemented in `src/lib/execution`: the gateway, capability selection, normalized evidence, local checkout, OCI command lifecycle, Revyl, Expo/EAS, CircleCI local execution and GitHub Actions. Shipyard and E2E Testing Army are registered as unavailable because no CLI or documented adapter contract is available. External live execution still requires provider credentials and explicit authorization.
+| Phase | State | Built | Not built |
+| --- | --- | --- | --- |
+| 0. Gateway and local checkout | Mostly done | Types, registry, capability matching, local adapter, `env` commands | One shared contract suite that every adapter must pass |
+| 1. Docker and Podman | Mostly done | Dropped capabilities, no new privileges, no network, CPU, memory, process and time limits. Verified on Docker | Forced non-root user, read-only root filesystem. Never run on Podman |
+| 2. CI | Partial | GitHub Actions and CircleCI adapters, tested with a fake command runner | Artifact collection, normalized CI results, live runs |
+| 3. Device clouds | Started | Expo and Revyl adapters, tested with a fake command runner | Plugin contract, live runs. Shipyard and E2E Testing Army are placeholders that always report unavailable |
+| 4. Evidence Lab and cleanup | Not started | | Provider selector in the UI, reconciliation, TTL cleanup |
+
+The first part of this document describes the code in `src/lib/execution`. Everything under [Target design](#target-design) is a plan unless it says otherwise.
 
 ## Goal
 
@@ -10,135 +18,126 @@ Let RepoCausal run the same investigation on a local checkout, an OCI container,
 
 The design uses one deep external module, the **Execution Gateway**. Concrete provider behavior sits behind an internal **Provider Adapter** seam.
 
-## What exists today
+## How it works
 
-`TestEnvironmentManager` in `src/lib/environments/test-environment.ts` backs the `local` provider. It was the only execution provider when this design was written.
+`TestEnvironmentManager` in `src/lib/environments/test-environment.ts` backs the `local` provider. It copies a repository into a private checkout, links project dependencies, runs a trusted command, applies a validated diff, runs the command again and records red/green evidence.
 
-It currently:
+`Dockerfile` deploys the application. It does not provision test environments. Playwright is a test runner, not a provider.
 
-- copies a repository into a private local checkout,
-- links project dependencies,
-- runs a trusted command before the patch,
-- applies a validated unified diff,
-- runs the command again,
-- records red/green evidence,
-- supports list, show, and destroy.
-
-`Dockerfile` deploys the application. It does not provision an ephemeral test environment. Playwright is an end-to-end test runner, not a provider. See the adapter table for what has been added since.
-
-## The external seam
+### Gateway
 
 ```ts
-export interface ExecutionGateway {
-  capabilities(): Promise<ProviderDescriptor[]>;
-  execute(
-    request: ExecutionRequest,
-    options?: ExecutionOptions
-  ): Promise<ExecutionEvidence>;
+class ExecutionGateway {
+  providers(): Promise<ProviderDescriptor[]>;
+  execute(request: ExecutionRequest): Promise<ExecutionEvidence>;
+}
+
+interface ExecutionRequest {
+  providerId?: string;
+  requiredCapabilities?: ProviderCapability[];
+  repositoryPath: string;
+  patch?: string;
+  testCommand?: string;
+  timeoutMs?: number;
+  allowExternal?: boolean;
+  parameters?: Record<string, string | boolean | string[] | Record<string, string>>;
 }
 ```
 
-That is the whole interface callers need to learn. The gateway hides provider discovery, policy, authentication lookup, provisioning, polling, artifact collection, cleanup and evidence normalization.
+`execute` probes every provider, selects one, checks policy, runs the adapter and redacts the evidence.
 
-`ExecutionRequest` contains intent, not vendor operations.
+### Evidence
 
 ```ts
-export interface ExecutionRequest {
-  repository: RepositorySnapshotRef;
-  patch?: PatchRef;
-  command: TrustedCommand;
-  requiredCapabilities: ProviderCapability[];
-  mode: "batch" | "interactive";
-  timeoutMs: number;
-  network: "none" | "loopback" | "provider-default";
-  dataClassification: "public" | "private" | "restricted";
-  idempotencyKey: string;
-  retention: "ephemeral" | "evidence";
-}
-
-export interface ExecutionEvidence {
+interface ExecutionEvidence {
   environmentId: string;
-  provider: ProviderIdentity;
-  status: "verified" | "failed" | "cancelled" | "infrastructure-error";
-  repositoryHash: string;
-  patchHash: string | null;
+  provider: { id; label; kind; isolation };
+  status: "verified" | "completed" | "failed" | "capability-unavailable" | "infrastructure-error";
   steps: EvidenceStep[];
-  artifacts: EvidenceArtifact[];
+  artifacts: Array<{ name; path; url; digest }>;
   startedAt: string;
   completedAt: string;
-  cleanup: "confirmed" | "pending" | "failed";
-  attestation: ProviderAttestation | null;
+  cleanup: "confirmed" | "not-required" | "failed";
+  metadata: Record<string, string>;
 }
 ```
 
-`EvidenceStep` records the phase (`before`, `after`, `reproduce`, `inspect`), command, exit code, duration, bounded stdout/stderr, and a digest. A provider cannot claim a passing repair without both a failing baseline and a passing repaired run.
+Each step records a phase (`provider`, `before`, `after`, `trigger`, `wait` or `artifact`), command, exit code, duration and truncated stdout and stderr.
 
-## Internal adapter seam
+`verified` requires a failing baseline and a passing run after the patch. Only the local and OCI adapters can return it. `completed` means a provider's own job exited successfully, which is the provider's claim and not a verified repair.
 
-Adapters are not part of the caller interface. The gateway owns them.
+### Adapters
 
 ```ts
-export interface ProviderAdapter {
-  readonly descriptor: ProviderDescriptor;
-  provision(request: ExecutionRequest, context: AdapterContext): Promise<ProvisionedEnvironment>;
-  execute(environment: ProvisionedEnvironment, step: ExecutionStep, context: AdapterContext): Promise<RawStepResult>;
-  collect(environment: ProvisionedEnvironment, context: AdapterContext): Promise<EvidenceArtifact[]>;
-  destroy(environment: ProvisionedEnvironment, context: AdapterContext): Promise<void>;
+interface ProviderAdapter {
+  descriptor: { id; label; kind; capabilities; isolation };
+  availability(runner: CommandRunner): Promise<{ available: boolean; reason?: string }>;
+  execute(request: ExecutionRequest, runner: CommandRunner): Promise<ExecutionEvidence>;
 }
 ```
 
-A provider implements this seam, not the gateway. The gateway applies common policy, redaction, idempotency, evidence normalization and cleanup checks around every adapter.
+Each adapter owns its whole lifecycle inside `execute`. Commands run through an injected `CommandRunner` with an argument array, never a shell string. Tests substitute a fake runner.
 
-## Capability model
+### Capabilities and selection
 
-Capabilities describe what an environment can actually do.
+`checkout`, `apply-patch`, `run-command`, `browser-e2e`, `mobile-build`, `ios-simulator`, `android-emulator`, `physical-device`, `network-isolation`, `interactive-debug` and `ci`.
 
-```ts
-export type ProviderCapability =
-  | "checkout"
-  | "apply-patch"
-  | "run-command"
-  | "browser-e2e"
-  | "ios-simulator"
-  | "android-emulator"
-  | "physical-ios"
-  | "physical-android"
-  | "network-isolation"
-  | "interactive-debug"
-  | "parallel-execution"
-  | "signed-artifacts"
-  | "persistent-evidence";
-```
-
-Callers request capabilities. The gateway selects an adapter. A provider without `ios-simulator` cannot be selected for an iOS reproduction just because it can run shell commands.
+With `--provider`, that provider is used. Otherwise the gateway takes the first available provider, in registration order, that declares every required capability. Capabilities are declared by the adapter and not proven at runtime. Consent is checked after selection, so a request that lands on an external provider without `--allow-external` fails instead of falling through to another one.
 
 ## Concrete adapters
 
-| Adapter | Role | Capability tier | Current status |
+| Provider ID | What it does | Capabilities | Tested with |
 | --- | --- | --- | --- |
-| `LocalCheckoutAdapter` | Private filesystem checkout and process execution | `checkout`, `apply-patch`, `run-command` | Implemented |
-| `OciContainerAdapter` | Docker or Podman container with a mounted checkout | `checkout`, `apply-patch`, `run-command`, `network-isolation` | Implemented; Docker daemon unavailable in this environment |
-| `GitHubActionsAdapter` | Trigger a workflow, wait for it, collect logs | CI batch execution | Implemented through the authenticated `gh` CLI |
-| `CircleCiAdapter` | Run a job through `circleci local execute` | `run-command`, `browser-e2e`, `ci` | Implemented; requires Docker |
-| `ExpoAdapter` | Run an EAS workflow and wait for its result | `mobile-build`, `ci` | Implemented through `eas workflow:run` |
-| `DeviceCloudAdapter` | Common seam implemented by device clouds | `ios-simulator`, `android-emulator`, `physical-*`, `interactive-debug` | Plugin contract first |
-| `ShipyardAdapter` | Device-cloud plugin for Shipyard | Depends on its current API | Registered unavailable; needs API contract |
-| `RevylAdapter` | Run a Revyl mobile test with device and OS selection | Device-cloud execution | Implemented through the `revyl` CLI |
-| `E2ETestingArmyAdapter` | Device-cloud plugin for E2E Testing Army | Depends on its current API | Registered unavailable; needs API contract |
+| `local` | Private checkout and process execution | `checkout`, `apply-patch`, `run-command` | Real runs |
+| `oci` | Docker or Podman container with a mounted checkout | `checkout`, `apply-patch`, `run-command`, `network-isolation` | Real Docker run and fake runner |
+| `github-actions` | Triggers a workflow with `gh`, waits, collects logs | `run-command`, `browser-e2e`, `ci` | Fake runner |
+| `circleci` | Runs a job with `circleci local execute`; needs Docker | `run-command`, `browser-e2e`, `ci` | Fake runner |
+| `expo` | Runs an EAS workflow with `eas workflow:run` | `mobile-build`, `ci` | Fake runner |
+| `revyl` | Runs a Revyl test with device and OS selection | `ios-simulator`, `android-emulator`, `physical-device`, `interactive-debug` | Fake runner |
+| `shipyard` | Placeholder | Always unavailable | Fails closed |
+| `e2e-testing-army` | Placeholder | Always unavailable | Fails closed |
 
-The named device-cloud adapters should not be written from memory or guessed endpoints. Each needs its current API documentation, authentication model, artifact semantics, and a contract test account.
+Device-cloud adapters must not be written from memory or guessed endpoints. Each needs current API documentation, an authentication model, artifact semantics and a contract test account.
 
 Docker and Podman share the OCI adapter with a runtime setting. CircleCI and GitHub Actions are CI orchestration. They are not equivalent to a device cloud or a security sandbox.
 
-## Provider selection
+## Enforced today
 
-The gateway uses a small policy function.
+Covered by `tests/integration/execution-safety.test.ts` and `execution-gateway.test.ts`:
 
-```ts
-selectProvider(descriptors, request): ProviderDescriptor
+- Providers outside this machine (Expo, Revyl, GitHub Actions) refuse to run without `--allow-external`, including when selected by capability.
+- A patch or test command is rejected when the provider would ignore it.
+- `SUBQ_API_KEY` and `REPOCAUSAL_WEBHOOK_SECRET` are removed from provider processes.
+- CircleCI `env` values and recognizable credentials are redacted from returned evidence.
+- A GitHub Actions run is watched only when `gh` returns the ID of the run it triggered.
+- A command that never ran, or timed out, is not counted as a red test.
+- A container that could not be removed is reported as `cleanup: "failed"`.
+
+## Known gaps
+
+- Provider processes inherit every other environment variable.
+- CircleCI `env` values are passed as command arguments, so other processes on the machine can see them while the job runs. Redaction is heuristic: a secret passed through `inputs`, or one with no recognizable shape, can still appear in evidence.
+- The local provider's on-disk record under `.repocausal/environments` is private but not redacted.
+- The local provider is a private checkout, not a sandbox. Run only code you trust.
+- The OCI adapter excludes `node_modules` and disables the network, so a Node project needs an image that already contains its dependencies and test runner. Containers run as the image's own user.
+- There is no reconciliation. If RepoCausal is killed mid-run, remove its containers with `docker ps -a --filter name=repocausal-`.
+
+## Commands
+
+```sh
+pnpm cli env providers
+pnpm cli env run <repository> --provider <id> --params '<json>'
 ```
 
-Order of constraints:
+The recorded Docker check on December 14 ran the RC-02 fixture with its known repair in an image with Vitest installed. It failed before the patch, passed after it, had no network, and left no container behind. No external provider has been called.
+
+## Target design
+
+This section is a plan. Interfaces and rules here are not implemented unless [Enforced today](#enforced-today) lists them. That includes signed manifests, trust states, secret handles, quota and cost policy, the egress proxy, artifact quarantine, output digests, attestation, idempotency keys, cleanup reconciliation and the adversarial mock-provider suite.
+
+## Provider selection policy
+
+A policy function should apply these constraints in order:
 
 1. Required capabilities.
 2. Data classification and provider trust policy.
@@ -160,11 +159,11 @@ Providers declare an isolation level.
 | `vm` | Separate kernel or microVM | Untrusted generated code |
 | `managed-sandbox` | Provider-enforced isolation with attestation | External code with a reviewed contract |
 
-The gateway records the claimed level and whether it was attested. It does not silently treat Docker as a VM.
+The descriptor already records the claimed level. The target also records whether it was attested. Docker must never be treated as a VM.
 
 ## Evidence contract
 
-Every adapter returns the same evidence shape.
+The target evidence shape adds to what is recorded today:
 
 - Repository hash before execution.
 - Patch hash.
@@ -180,7 +179,7 @@ The scoring layer consumes normalized evidence only. It never branches on a prov
 
 ## Credentials
 
-Adapters receive credential handles, not raw secrets.
+Adapters should receive credential handles, not raw secrets. Today each provider CLI uses its own stored login.
 
 ```ts
 interface SecretResolver {
@@ -188,11 +187,11 @@ interface SecretResolver {
 }
 ```
 
-The gateway resolves a handle immediately before an adapter call. Secrets are never stored in environment metadata, evidence, logs or prompts. Each adapter declares which handles it needs.
+The gateway would resolve a handle immediately before an adapter call, and each adapter would declare which handles it needs. Secrets must never be stored in environment metadata, evidence, logs or prompts.
 
 ## Failure model
 
-Normalized failures:
+Planned normalized failures. Today failures are reported through `status` and the step output:
 
 - `capability-unavailable`
 - `authorization-required`
@@ -220,11 +219,11 @@ A provider timeout is not a failed diagnosis. A before-step failure with a passi
 10. Destroy the environment.
 11. Persist normalized evidence and cleanup status.
 
-If the process crashes, a reconciliation command finds records in `provisioned` or `running` state, attempts cleanup, and marks the outcome. TTL cleanup is mandatory for external providers.
+If the process crashes, a reconciliation command should find records in `provisioned` or `running` state, attempt cleanup and mark the outcome. TTL cleanup should be mandatory for external providers.
 
 ## Testing strategy
 
-Each adapter must pass one shared contract suite.
+Today each adapter has its own tests. The target is one shared contract suite that every adapter must pass.
 
 - Capability declaration matches behavior.
 - Provision is idempotent for the same request key.
@@ -237,9 +236,11 @@ Each adapter must pass one shared contract suite.
 - Unsupported capabilities fail before provisioning.
 - Recorded provider responses drive offline tests.
 
-External providers also need recorded fixtures and an opt-in live smoke test. CI runs the contract suite against the local and OCI adapters. Device-cloud live tests run only where credentials and explicit authorization exist.
+External providers also need recorded fixtures and an opt-in live smoke test. CI should run the contract suite against the local and OCI adapters. No CI workflow is committed yet. Device-cloud live tests should run only where credentials and explicit authorization exist.
 
 ## Rollout
+
+The table at the top tracks what is done.
 
 ### Phase 0
 
@@ -305,7 +306,7 @@ The gateway must assume a provider can be compromised, dishonest, or malicious e
 
 ### Provider trust states
 
-A provider moves through explicit states.
+No trust state is tracked in code yet. A provider would move through explicit states.
 
 ```text
 unknown -> documented -> contract-tested -> security-reviewed -> live-verified -> approved
@@ -375,31 +376,6 @@ Any adapter that cannot fail closed on that suite is not eligible for live use.
 5. Cleanup is a first-class outcome and may fail the run.
 6. Every external transfer is attributable to a user-authorized request.
 
-## Current verification
-
-- The shared gateway contract suite uses a fake command runner for external CLI shapes and OCI commands.
-- Local execution is verified through the existing isolated environment tests.
-- `pnpm cli env providers` lists availability and capabilities.
-- `pnpm cli env run <repository> --provider <id> --params '<json>'` executes through the gateway.
-- No live external provider call was made during implementation.
-
-## Enforced and not enforced
-
-Enforced in code, with tests in `tests/integration/execution-safety.test.ts`:
-
-- Providers outside this machine (Expo, Revyl, GitHub Actions) refuse to run without `--allow-external`, including when selected by capability.
-- A patch or test command is rejected when the provider would ignore it.
-- `SUBQ_API_KEY` and `REPOCAUSAL_WEBHOOK_SECRET` are removed from provider processes. Other variables are still inherited.
-- A GitHub Actions run is watched only when `gh` returns the ID of the run it triggered.
-- A command that never ran, or timed out, is not counted as a red test.
-
-Designed above but **not implemented**: signed manifests, trust states, the egress proxy, artifact quarantine, attestation, idempotency keys, cleanup reconciliation and the adversarial mock-provider suite.
-
-Known gaps:
-
-- The OCI adapter has never run against a real daemon. It excludes `node_modules` and disables the network, so a Node project needs an image that already contains its dependencies and test runner.
-- The local provider is a private checkout, not a sandbox. Run only code you trust.
-
 ## Recommended next change
 
-Add a real Docker-backed contract test where a daemon is available, then define one device-cloud adapter from its official API documentation. A provider is not "supported" until its adapter passes the contract suite and its isolation claim is documented.
+Turn the manual Docker check into an opt-in contract test and run the same suite against the local adapter. Then define one device-cloud adapter from its official API documentation. A provider is not "supported" until its adapter passes the contract suite and its isolation claim is documented.

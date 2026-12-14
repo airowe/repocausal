@@ -85,9 +85,9 @@ The UI never presents an unverified path as verified evidence.
 
 ### Patch verification
 
-`verifyPatch` copies the repository into `.repocausal/verification/<run>/repo`. It validates every diff path, performs a patch dry run, optionally runs the trusted test command before the repair, applies the patch, and optionally runs the test again.
+`verifyPatch` copies the repository into a disposable OS temporary directory, validates every diff path and applies the patch there. It runs tests only when the trees before and after the patch both match reviewed benchmark digests, and then only a fixed Vitest command. Everything else gets an applicability check. The copy is deleted afterwards.
 
-The user's working tree is never patched. Test commands come from benchmark metadata or an explicit user option, not from model output.
+The user's working tree is never patched. Test commands never come from model output. To run your own trusted command, use `repocausal env redgreen`.
 
 ### Persistence
 
@@ -100,6 +100,16 @@ Cached incident reports can be replayed with no API connection. The provenance m
 `src/lib/intake` normalizes monitoring, issue, telemetry and mobile-crash payloads into one signal contract. The webhook route requires a shared secret, caps the body at 1 MB, redacts strings before persistence, hashes the raw payload instead of storing it, and deduplicates by source, external ID, fingerprint, service and title. The inbox uses atomic private JSON files with a per-incident lock.
 
 Intake is a staging boundary. It never calls Savant or executes repository code automatically. The workspace can prefill a live analysis from a normalized inbox signal only after the operator supplies a repository path and authorization.
+
+### Ownership
+
+`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `repocausal ownership` only. Nothing is sent and no rollback is executed.
+
+### Test environments and execution gateway
+
+`src/lib/environments` runs a red/green check with a trusted command in a private checkout under `.repocausal/environments`. Unlike `verifyPatch`, it runs whatever command the operator supplies, as the same OS user. It is not a sandbox.
+
+`src/lib/execution` puts that behind a gateway with experimental container, CI and device-cloud adapters. Both are CLI only. See [provider gateway](provider-gateway.md) for what is built and what is planned.
 
 ### Presentation
 
@@ -137,7 +147,8 @@ The model-facing JSON Schema is intentionally separate from the domain schema. T
 | Repository to context | Ignore rules, binary checks, secret-path exclusion, content redaction, fencing, untrusted-data instructions |
 | Context to Savant | Explicit authorization, server-only key, no browser credential |
 | Savant to filesystem | Zod validation, relative-path checks, line-range verification against included source |
-| Patch to execution | Isolated copy, trusted command source, dry run, path validation |
+| Patch to execution | Disposable copy, path validation, reviewed tree digests before any test runs |
+| Operator command to execution | `env` commands only: private checkout or container, explicit consent for external providers |
 | Cache to replay | Hashed key, strict file mode, provenance relabeling |
 | UI to API | Runtime request validation, no key in response |
 
@@ -159,6 +170,7 @@ The model-facing JSON Schema is intentionally separate from the domain schema. T
 - The retrieval baseline is deliberately small and lexical. It is a controlled comparison, not a claim about every production RAG system.
 - The five benchmark fixtures are small. They test cross-file reasoning mechanics, not performance on multi-million-token monorepos.
 - One run per benchmark cell is directional evidence. There is no confidence interval.
-- Patch verification depends on the fixture's trusted test command.
+- Automatic patch verification runs tests only for reviewed benchmark trees.
+- The incident inbox page has no authentication, and incident status cannot be changed from it.
 - Local filesystem caching is not a multi-tenant store.
 - The real-world OSS scale case is a seeded regression in a Zod snapshot. Its recorded 750,300-token replay is verified, while surrounding retrieval attempts were mixed. It is reported separately in [evaluation.md](evaluation.md).

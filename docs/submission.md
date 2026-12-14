@@ -4,14 +4,14 @@
 
 **Target** Best Coding Application, also eligible for Grand Prize
 
-**Status** Not published and not submitted
+**Status** Repository is public. X post and entry form are not done.
 
 ## Form fields
 
 | Field | Draft |
 | --- | --- |
 | Project name | RepoCausal |
-| Public repository | `[PUBLIC_REPO_URL]` |
+| Public repository | https://github.com/airowe/repocausal |
 | X post | `[X_POST_URL]` |
 | Team | `[NAMES_OR_SOLO]` |
 | Country of residence | `[COUNTRY]` |
@@ -32,10 +32,10 @@ RepoCausal is a repository-scale root-cause engine. It packs a filtered, redacte
 >
 > We seeded a bug in Zod. In one 750,300-token request, Savant traced it to line 15. Its patch restored the upstream tree byte for byte.
 >
-> RepoCausal [REPO_URL]
+> RepoCausal https://github.com/airowe/repocausal
 > @subquadratic #BuiltWithSavant #contest
 
-Attach `artifacts/replay.mp4` (not committed). Replace the URL and check post length. Confirm eligibility, source rights and attribution.
+Attach `artifacts/replay.mp4` (not committed). Confirm eligibility, source rights and attribution.
 
 ## What the judges should notice
 
@@ -68,16 +68,16 @@ The combination of whole-repository context, post-model evidence verification, c
 - One run per scored cell has no statistical confidence interval.
 - Max-effort latency is minutes.
 - Judge Mode replays the recorded Zod response from Savant. It does not call the API. Provenance is always labeled.
-- Execution gateway adapters other than the local checkout are tested against a fake command runner, not live providers.
+- In the execution gateway, only the local checkout and Docker have run for real. CI and device-cloud adapters are tested against a fake command runner.
 
 ## Pre-submission checklist
 
-- [ ] Public repository URL works without authentication.
-- [ ] README explains how Savant is used.
+- [x] Public repository URL works without authentication.
+- [x] README explains how Savant is used.
 - [ ] Demo video or screenshots are attached to the X post.
 - [ ] X post tags `@subquadratic` and includes `#BuiltWithSavant` and `#contest`.
 - [ ] Entry form links match the repository and X post.
 - [ ] Entrant eligibility is confirmed.
-- [ ] No API keys, private paths, or private repository content are committed.
+- [x] No API keys, private paths, or private repository content are committed.
 - [ ] Final checks pass from a clean install.
 - [ ] Submission is authorized by the owner.

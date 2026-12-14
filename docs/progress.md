@@ -117,3 +117,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Corrected documentation that overstated provider support or described superseded behavior.
 - Re-recorded the demo from the production build. No Savant request was made.
 - Verification: typecheck, lint, 65 Vitest tests, production build and 13 Playwright tests passed. All 15 published benchmark cells and the Zod repair replayed offline.
+
+## Documentation and container audit, December 14
+
+- Published the repository at https://github.com/airowe/repocausal.
+- Fixed `env redgreen` and the `local` provider in their default location. Environments sit inside this Git worktree, where `git apply` silently skipped every path, so no repair could verify. The earlier test used an OS temporary directory and missed it.
+- Fixed a clean install with pnpm 11, which rejects unreviewed build scripts. `pnpm-workspace.yaml` now approves esbuild.
+- Built and ran the Docker image for the first time. The first build failed on the install above, and the first run returned 500 for owner-only replay files. Both are fixed. The workspace, benchmarks, inbox and health routes return 200 as the non-root user.
+- Ran the OCI adapter on real Docker for the first time. RC-02 failed before its known repair and passed after it with no network, and no container was left behind. This supersedes the earlier notes that Docker was unavailable.
+- Container removal failures are now reported, CircleCI `env` values and recognizable credentials are redacted from evidence, and CLI errors print one line instead of a stack trace.
+- Rewrote the provider gateway document to separate what is built from what is planned, and corrected the architecture, integration, submission and environment-variable documentation.

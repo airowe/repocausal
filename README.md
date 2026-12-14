@@ -37,7 +37,8 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Independent Savant patch critiques for cached repairs, displayed separately from the deterministic local review.
 - Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a local inbox and investigation handoff.
-- Experimental execution gateway. The local checkout is exercised end to end; OCI, Revyl, Expo/EAS, CircleCI and GitHub Actions adapters are contract-tested against a fake runner only. External providers need `--allow-external`.
+- Ownership lookup from the CLI: git blame, CODEOWNERS, rollback candidates and a notification draft. Nothing is sent or reverted.
+- Experimental execution gateway, CLI only. The local checkout and Docker have run red to green for real. Revyl, Expo/EAS, CircleCI and GitHub Actions adapters are tested against a fake runner only, and the external ones need `--allow-external`. See [what is built](docs/provider-gateway.md).
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review, context delta, repair tournament and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.
@@ -64,7 +65,11 @@ dist/cli.js review data/demo/RC-02.json
 pnpm tsx scripts/verify-scale.ts
 pnpm tsx scripts/replay.ts
 pnpm benchmark:offline --published --verify-patches
+pnpm cli ownership . --file src/lib/hash.ts --lines 1-5
+pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo --patch benchmarks/RC-02-cache-invalidation/fix.patch --test-command 'vitest run --config "$REPOCAUSAL_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' --cleanup
 ```
+
+`env redgreen` runs the command you give it as your own user. Use it only with code you trust.
 
 For live analysis, provide `SUBQ_API_KEY` to the server process through your secret manager. Check billing first. Inspect the repository and report for confidential data. Only authorize material you can share with SubQ.
 
@@ -80,6 +85,10 @@ Repeat with `--offline` in place of `--authorize` for a cache-only run. For loca
 src/lib/ingestion       scan, filtering, redaction, token estimate, context packing
 src/lib/analysis        Savant client, prompt, JSON Schema, evidence and patch verification
 src/lib/benchmark       reviewed snapshots and deterministic scoring
+src/lib/intake          webhook normalization, deduplication and the incident inbox
+src/lib/ownership       git blame, CODEOWNERS, rollback candidates
+src/lib/environments    private red/green checkouts for trusted commands
+src/lib/execution       experimental provider gateway and adapters
 src/lib/persistence     private cache and portable replay storage
 src/lib/demo            replay loading and fixture construction
 src/components          investigation workspace, graph, inspector, Judge Mode, live analysis
@@ -97,7 +106,12 @@ pnpm test:e2e
 pnpm build && pnpm start
 ```
 
-Deploy the repository with Node and its `data` and `benchmarks` directories. Use the container recipe for a replay-only server. Cache and API calls are unnecessary on that server.
+Deploy the repository with Node and its `data` and `benchmarks` directories. For a replay-only server, use the container recipe. It needs no key or cache.
+
+```sh
+docker build -t repocausal .
+docker run --rm -p 127.0.0.1:3000:3000 repocausal
+```
 
 [Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Integrations](docs/integrations.md) · [Provider gateway](docs/provider-gateway.md) · [Performance](docs/performance.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
 

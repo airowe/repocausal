@@ -75,10 +75,10 @@ The strongest category fit is **Best Coding Application**, with the same entry a
 
 ## Submission checklist
 
-- [ ] Public repository with README explaining Savant use.
+- [x] Public repository with README explaining Savant use.
 - [ ] Demo video or screenshots.
 - [ ] X post tags `@subquadratic` and includes both required hashtags.
 - [ ] Entry form completed with matching links.
 - [ ] Entrant eligibility confirmed.
-- [ ] No secret or private repository content in the public artifact.
+- [x] No secret or private repository content in the public artifact.
 - [ ] Final test, build, and replay checks pass.

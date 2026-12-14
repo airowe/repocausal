@@ -1,10 +1,13 @@
-# Launch post draft
+# Alternate launch post
 
-Not published. Replace the repository link before posting.
+Not published. The primary post is in [submission.md](submission.md). Use this one only if you lead with the five-case comparison.
 
 ## Main X post
 
-> Pointed Savant at an entire repo in one request and asked why a user update still returned stale data. It traced mutation → cache → read, cited exact lines, proposed a fix, and proved it red-to-green in isolation. RepoCausal: [REPO] #BuiltWithSavant #contest @subquadratic
+> We gave Savant a whole repo in one request and asked why an update still returned stale data. It traced mutation → cache → read, cited exact lines and proposed a fix that passed the failing test.
+>
+> https://github.com/airowe/repocausal
+> @subquadratic #BuiltWithSavant #contest
 
 ## Optional thread
 
@@ -32,8 +35,8 @@ Not published. Replace the repository link before posting.
 
 ## Copy checks
 
-- [ ] Under X's length limit for the main post.
-- [ ] Repository link is public.
-- [ ] Both required hashtags present.
-- [ ] `@subquadratic` tagged.
+- [x] Under X's length limit for the main post.
+- [x] Repository link is public.
+- [x] Both required hashtags present.
+- [x] `@subquadratic` tagged.
 - [ ] No unsupported claim beyond the measured five-case result.
