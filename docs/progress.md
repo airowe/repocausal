@@ -22,8 +22,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Rebuilt the complete 15-cell benchmark report from cached Savant responses. No new benchmark calls were needed for the final report.
 - Final five-case aggregates: full context 100% root-cause location, 100% evidence recall, 100% verified fixes. Two-file retrieval 60%, 53%, 100%. Decisive-file counterfactual 0%, 65%, 20%.
 - Preserved the 750,300-token seeded Zod replay as the real-world scale case. Savant located `core/regexes.ts:14-16`; its patch restored the pinned upstream tree and passed the eight/nine/default boundary checks.
-- Request accounting is conservative. The sanitized ledger has 35 entries. The atomic local guard reserved all 38 attempt slots, so no further live requests are possible in this sprint without a new explicit budget.
-- A low-effort independent critic accepted the RC-02 repair at 94% confidence and the RC-04 repair at 95% confidence. The earlier full-effort critic timed out and remains an error record.
+- After the owner authorized continued use while Savant is free, the local guard was made configurable and this session used `REPOCAUSAL_MAX_REQUESTS=60`. The sanitized ledger now has 39 entries and the guard reserved 42 slots.
+- Low-effort independent critics accepted the repairs for RC-01, RC-02, RC-03, RC-04, RC-05 and ZOD-01. Confidence ranged from 86% to 100%. The earlier full-effort critic timed out and remains an error record.
+- New critic requests stopped with more than fifteen minutes left before the conservative midnight cutoff. Further calls were judged marginal rather than useful.
 - Reconciled documentation with the measured artifacts, including the honest RC-01 retrieval nuance and the limits of one run per cell.
 - Remaining blockers are external: public repository, recorded demo, X post, entry form, eligibility confirmation and owner authorization. No technical blocker remains.
 - Next highest-value action is final QA and a clean commit, followed by recording the approved demo.

@@ -1,0 +1,26 @@
+{
+  "verdict": "accept",
+  "summary": "The diff makes the smallest defensible fix: toUser now reads row.contact_email directly from the post-migration UserRow, removing the intersection cast that masked the missing legacy email field. This restores a defined string for User.email, which getUserResponse forwards and isEmailLike can validate. No callers, tests, or paths outside the stated root cause are affected.",
+  "risks": [],
+  "missingTests": [
+    "Optional: a regression test asserting toUser/findUser returns the contact_email value when a row contains only post-migration fields (the existing schema contract test already covers this via the API)."
+  ],
+  "recommendedChanges": [],
+  "confidence": 0.95,
+  "id": "critic-2026-12-14T03-49-30-107Z",
+  "caseId": "RC-05",
+  "candidateHash": "485909dd5412c986439ecb3da22882bab00d76cc3981aa70ba5afe1aea537890",
+  "model": "subq-savant-1.4",
+  "promptVersion": "repocausal.critic.v2",
+  "schemaVersion": "repocausal.analysis.v1",
+  "generatedAt": "2026-12-14T03:49:33.799Z",
+  "latencyMs": 3688,
+  "usage": {
+    "inputTokens": 1144,
+    "outputTokens": 241,
+    "reasoningTokens": 74,
+    "cachedTokens": 0
+  },
+  "responseHash": "72fc2c391bf3bd387e1c851bf73e9918967261fe785944b773a1263a65eaa987",
+  "provenance": "live"
+}

@@ -341,9 +341,9 @@
     "passingAfter": null,
     "stdout": "Patch applied in a disposable checkout.",
     "stderr": "Test execution restricted to reviewed benchmark snapshots and the fixed Vitest command.",
-    "durationMs": 191,
-    "isolatedPath": "repocausal-kUxoMI",
-    "checkedAt": "2026-12-14T03:22:10.660Z"
+    "durationMs": 273,
+    "isolatedPath": "repocausal-5wKGCC",
+    "checkedAt": "2026-12-14T03:49:57.738Z"
   },
   "retrievalComparison": null,
   "summary": "A warm read-through cache is not invalidated on update: getUser caches the old UserRecord, updateUser writes the new record only to userStore, and the next getUser returns the cached old email. A process restart clears the in-memory cache, explaining why the symptom is intermittent and disappears after restart.",

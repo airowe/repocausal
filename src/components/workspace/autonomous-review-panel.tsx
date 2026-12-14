@@ -6,6 +6,7 @@ import {
   Bot,
   CheckCircle2,
   CircleDashed,
+  Download,
   FileSearch,
   FlaskConical,
   GitBranch,
@@ -16,6 +17,7 @@ import type { DemoInvestigation } from "@/lib/demo/types";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import { buildAutonomousReview, type ReviewDecision, type ReviewStatus } from "@/lib/analysis/autonomous-review";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn, formatPercent } from "@/lib/utils";
 
 interface AutonomousReviewPanelProps {
@@ -33,6 +35,14 @@ export function AutonomousReviewPanel({ investigations, activeIndex, activeAnaly
   const active = reviews[activeIndex] ?? reviews[0];
   if (!active) return null;
   const { review, investigation } = active;
+  const critic = investigation.critic ?? null;
+  const consensus = critic
+    ? critic.verdict === "accept" && review.decision === "accept"
+      ? "aligned"
+      : critic.verdict === "reject" && review.decision === "reject"
+        ? "aligned"
+        : "divergent"
+    : "local only";
   const queue = [...reviews].sort((left, right) =>
     decisionRank(left.review.decision) - decisionRank(right.review.decision) || right.review.riskScore - left.review.riskScore
   );
@@ -50,12 +60,27 @@ export function AutonomousReviewPanel({ investigations, activeIndex, activeAnaly
             </div>
             <p className="mt-1 max-w-3xl text-[11px] leading-4 text-muted">{review.summary}</p>
           </div>
-          <div className="flex items-center gap-4 rounded border border-line bg-white/[0.02] px-3 py-2">
-            <Metric label="confidence" value={formatPercent(review.confidence)} />
-            <Metric label="risk" value={`${review.riskScore}`} tone={review.riskScore >= 60 ? "red" : review.riskScore >= 20 ? "amber" : "green"} />
-            <Metric label="case" value={investigation.analysis.caseId ?? "local"} />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-4 rounded border border-line bg-white/[0.02] px-3 py-2">
+              <Metric label="confidence" value={formatPercent(review.confidence)} />
+              <Metric label="risk" value={`${review.riskScore}`} tone={review.riskScore >= 60 ? "red" : review.riskScore >= 20 ? "amber" : "green"} />
+              <Metric label="case" value={investigation.analysis.caseId ?? "local"} />
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => exportAuditBundle(investigation.analysis, review, critic)}><Download /> Audit bundle</Button>
           </div>
         </header>
+
+        {critic && (
+          <section className="panel flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Bot className="size-3.5 text-cyan" />
+              <span className="text-[10px] font-medium text-ink">Savant critic</span>
+              <Badge variant={critic.verdict === "accept" ? "green" : critic.verdict === "reject" ? "red" : "amber"}>{critic.verdict}</Badge>
+              <span className="mono text-[9px] text-faint">{formatPercent(critic.confidence)} confidence · {critic.risks.length} risks</span>
+            </div>
+            <Badge variant={consensus === "aligned" ? "green" : consensus === "divergent" ? "red" : "outline"}>{consensus}</Badge>
+          </section>
+        )}
 
         <section className="panel overflow-hidden rounded-lg">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
@@ -225,4 +250,21 @@ function decisionRank(decision: ReviewDecision): number {
 
 function analysisLabel(investigation: DemoInvestigation): string {
   return investigation.analysis.provenance.mode === "fixture" ? "curated fixture" : investigation.analysis.provenance.label;
+}
+
+function exportAuditBundle(analysis: IncidentAnalysis, review: ReturnType<typeof buildAutonomousReview>, critic: DemoInvestigation["critic"]) {
+  const bundle = {
+    schemaVersion: "repocausal.audit-bundle.v1",
+    exportedAt: new Date().toISOString(),
+    incident: analysis,
+    autonomousReview: review,
+    savantCritique: critic ?? null
+  };
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${analysis.caseId ?? analysis.id}-audit-bundle.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }

@@ -7,9 +7,14 @@ import { writeJsonFile } from "../src/lib/persistence/file-store";
 import { SCHEMA_VERSION } from "../src/lib/contracts";
 
 const caseId = process.argv[2] ?? "RC-02";
-const cutoff = Date.parse("2026-12-14T08:00:00Z");
-if (Date.now() >= cutoff) throw Error("The documented free Savant window has ended; refusing to incur charges without new authorization");
-const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join("data", "demo", `${caseId}.json`), "utf8")));
+const cutoff = Date.parse(process.env.REPOCAUSAL_FREE_UNTIL ?? "2026-12-14T05:00:00Z");
+const safetyBufferMs = 15 * 60 * 1000;
+if (Date.now() >= cutoff - safetyBufferMs) throw Error("The free Savant window is too close to its cutoff; refusing to start a request that could incur charges");
+const sourcePath = caseId === "ZOD-01"
+  ? path.join("data", "scale", "full-context.json")
+  : path.join("data", "demo", `${caseId}.json`);
+const source = JSON.parse(await fs.readFile(sourcePath, "utf8"));
+const analysis = IncidentAnalysisSchema.parse(caseId === "ZOD-01" ? source.analysis : source);
 const candidateHash = sha256(analysis.patch.diff);
 const runId = `critic-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const startedAt = Date.now();
