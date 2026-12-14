@@ -7,6 +7,9 @@ import { looksLikeSecretPath } from "@/lib/ingestion/redact";
 import { ExecutionGateway } from "./gateway";
 import type { CommandResult, CommandRunner, ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
 
+const DOCKER_PROBE = ["info", "--format", "{{.ServerVersion}}"];
+const INFRASTRUCTURE_EXIT_CODES = new Set([124, 125, 126, 127]);
+
 type Descriptor = Omit<ProviderDescriptor, "available" | "unavailableReason">;
 
 abstract class BaseAdapter implements ProviderAdapter {
@@ -61,7 +64,7 @@ export class LocalCheckoutAdapter extends BaseAdapter {
 interface CliConfig {
   descriptor: Descriptor;
   executable: string;
-  versionArgs?: string[];
+  readiness: { executable: string; args: string[]; ready?: (stdout: string) => boolean; reason: string };
   buildArgs(request: ExecutionRequest): string[];
 }
 
@@ -73,8 +76,11 @@ export class CliProviderAdapter extends BaseAdapter {
   }
 
   async availability(runner: CommandRunner) {
-    const result = await runner.run(this.config.executable, this.config.versionArgs ?? ["--version"], { cwd: process.cwd(), timeoutMs: 15_000 });
-    return result.exitCode === 0 ? { available: true } : { available: false, reason: `${this.config.executable} is not available` };
+    const installed = await runner.run(this.config.executable, ["--help"], { cwd: process.cwd(), timeoutMs: 15_000 });
+    if (installed.exitCode !== 0) return { available: false, reason: `${this.config.executable} is not installed` };
+    const { executable, args, ready, reason } = this.config.readiness;
+    const probe = await runner.run(executable, args, { cwd: process.cwd(), timeoutMs: 15_000 });
+    return probe.exitCode === 0 && (ready?.(probe.stdout) ?? true) ? { available: true } : { available: false, reason };
   }
 
   async execute(request: ExecutionRequest, runner: CommandRunner): Promise<ExecutionEvidence> {
@@ -107,11 +113,8 @@ export class GitHubActionsAdapter extends BaseAdapter {
     const triggerArgs = ["workflow", "run", workflow, "--ref", ref, ...fields(request)];
     steps.push({ phase: "trigger", command: ["gh", ...triggerArgs], ...step(await runner.run("gh", triggerArgs, { cwd: request.repositoryPath, timeoutMs: 60_000 })) });
     if (steps[0].exitCode !== 0) return this.evidence(request, steps, "failed", startedAt);
-    const list = await runner.run("gh", ["run", "list", "--workflow", workflow, "--limit", "1", "--json", "databaseId,status,conclusion,url"], { cwd: request.repositoryPath, timeoutMs: 60_000 });
-    steps.push({ phase: "wait", command: ["gh", "run", "list", "--workflow", workflow], ...step(list) });
-    let runId = "";
-    try { runId = String((JSON.parse(list.stdout) as Array<{ databaseId: number }>)[0]?.databaseId ?? ""); } catch { /* evidence below records the parse failure */ }
-    if (!runId) return this.evidence(request, steps, "infrastructure-error", startedAt, { reason: "workflow run not found" });
+    const runId = /\/actions\/runs\/(\d+)/.exec(steps[0].stdout)?.[1];
+    if (!runId) return this.evidence(request, steps, "infrastructure-error", startedAt, { reason: "gh did not return the triggered run; upgrade the GitHub CLI" });
     const watch = await runner.run("gh", ["run", "watch", runId, "--exit-status"], { cwd: request.repositoryPath, timeoutMs: request.timeoutMs ?? 300_000 });
     steps.push({ phase: "wait", command: ["gh", "run", "watch", runId, "--exit-status"], ...step(watch) });
     const logs = await runner.run("gh", ["run", "view", runId, "--log"], { cwd: request.repositoryPath, timeoutMs: 60_000 });
@@ -130,15 +133,13 @@ export class OciContainerAdapter extends BaseAdapter {
   };
 
   async availability(runner: CommandRunner) {
-    const docker = await runner.run("docker", ["info", "--format", "{{.ServerVersion}}"], { cwd: process.cwd(), timeoutMs: 10_000 });
-    if (docker.exitCode === 0) return { available: true };
-    const podman = await runner.run("podman", ["info", "--format", "{{.Version}}"], { cwd: process.cwd(), timeoutMs: 10_000 });
-    return podman.exitCode === 0 ? { available: true } : { available: false, reason: "No running Docker or Podman daemon" };
+    return await detectRuntime(runner) ? { available: true } : { available: false, reason: "No running Docker or Podman daemon" };
   }
 
   async execute(request: ExecutionRequest, runner: CommandRunner): Promise<ExecutionEvidence> {
     if (!request.testCommand) throw new Error("OCI execution requires testCommand");
-    const runtime = stringParam(request, "runtime") || "docker";
+    const runtime = stringParam(request, "runtime") ?? await detectRuntime(runner);
+    if (runtime !== "docker" && runtime !== "podman") throw new Error("OCI runtime must be docker or podman");
     const image = stringParam(request, "image") || "node:24-bookworm-slim";
     const network = stringParam(request, "network") === "bridge" ? "bridge" : "none";
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-oci-"));
@@ -153,27 +154,40 @@ export class OciContainerAdapter extends BaseAdapter {
         return stat.isDirectory() || stat.isFile();
       }
     });
-    const args = containerArgs(runtime, checkout, image, network, request.testCommand);
     const startedAt = new Date().toISOString();
     const steps: ExecutionEvidence["steps"] = [];
-    try {
-      const before = await runner.run(runtime, args, { cwd: scratch, timeoutMs: request.timeoutMs ?? 180_000 });
-      steps.push({ phase: "before", command: [runtime, ...args], ...step(before) });
+    const testCommand = request.testCommand;
+    const runTest = async (phase: "before" | "after") => {
+      const name = `repocausal-${randomUUID()}`;
+      const args = containerArgs(name, checkout, image, network, testCommand);
+      const result = await runner.run(runtime, args, { cwd: scratch, timeoutMs: request.timeoutMs ?? 180_000 });
+      steps.push({ phase, command: [runtime, ...args], ...step(result) });
+      await runner.run(runtime, ["rm", "-f", name], { cwd: scratch, timeoutMs: 30_000 });
+      return result.exitCode;
+    };
+    const finish = (status: ExecutionEvidence["status"]): ExecutionEvidence => ({ ...this.evidence(request, steps, status, startedAt, { image, network }), cleanup: "confirmed" });
+    const evidence = await (async () => {
+      const before = await runTest("before");
+      if (INFRASTRUCTURE_EXIT_CODES.has(before)) return finish("infrastructure-error");
       if (request.patch) {
         const patchFile = path.join(scratch, "candidate.patch");
         await fs.writeFile(patchFile, request.patch.endsWith("\n") ? request.patch : `${request.patch}\n`);
         const applied = await runner.run("git", ["apply", "--no-index", "--recount", patchFile], { cwd: checkout, timeoutMs: 30_000 });
         steps.push({ phase: "provider", command: ["git", "apply", "--no-index", "--recount", patchFile], ...step(applied) });
-        if (applied.exitCode !== 0) return this.evidence(request, steps, "failed", startedAt, { image, network });
+        if (applied.exitCode !== 0) return finish("failed");
       }
-      const after = await runner.run(runtime, args, { cwd: scratch, timeoutMs: request.timeoutMs ?? 180_000 });
-      steps.push({ phase: "after", command: [runtime, ...args], ...step(after) });
-      const verified = steps[0].exitCode !== 0 && after.exitCode === 0;
-      return { ...this.evidence(request, steps, verified ? "verified" : after.exitCode === 0 ? "completed" : "failed", startedAt, { image, network }), cleanup: "confirmed" };
-    } finally {
-      await fs.rm(scratch, { recursive: true, force: true });
-    }
+      const after = await runTest("after");
+      if (INFRASTRUCTURE_EXIT_CODES.has(after)) return finish("infrastructure-error");
+      return finish(after !== 0 ? "failed" : request.patch && before !== 0 ? "verified" : "completed");
+    })().finally(() => fs.rm(scratch, { recursive: true, force: true }));
+    return evidence;
   }
+}
+
+async function detectRuntime(runner: CommandRunner): Promise<"docker" | "podman" | null> {
+  if ((await runner.run("docker", DOCKER_PROBE, { cwd: process.cwd(), timeoutMs: 10_000 })).exitCode === 0) return "docker";
+  if ((await runner.run("podman", ["info", "--format", "{{.Version.Version}}"], { cwd: process.cwd(), timeoutMs: 10_000 })).exitCode === 0) return "podman";
+  return null;
 }
 
 export class UnavailableAdapter extends BaseAdapter {
@@ -201,7 +215,7 @@ class RevylAdapter extends CliProviderAdapter {
     super({
       descriptor: { id: "revyl", label: "Revyl device cloud", kind: "device-cloud", capabilities: ["ios-simulator", "android-emulator", "physical-device", "interactive-debug"], isolation: "managed-sandbox" },
       executable: "revyl",
-      versionArgs: ["--version"],
+      readiness: { executable: "revyl", args: ["auth", "status", "--json"], ready: (stdout) => !/"authenticated":\s*false/.test(stdout), reason: "Revyl CLI is not authenticated" },
       buildArgs: (request) => {
         const args = ["test", "run", requiredParam(request, "testName"), "--json"];
         if (booleanParam(request, "build")) args.push("--build");
@@ -220,7 +234,7 @@ class ExpoAdapter extends CliProviderAdapter {
     super({
       descriptor: { id: "expo", label: "Expo / EAS workflow", kind: "mobile-build", capabilities: ["mobile-build", "ci"], isolation: "managed-sandbox" },
       executable: "eas",
-      versionArgs: ["--version"],
+      readiness: { executable: "eas", args: ["whoami"], reason: "EAS CLI is not authenticated" },
       buildArgs: (request) => {
         const args = ["workflow:run", requiredParam(request, "workflowFile"), "--non-interactive", "--wait", "--json"];
         const ref = stringParam(request, "ref"); if (ref) args.push("--ref", ref);
@@ -236,7 +250,7 @@ class CircleCiAdapter extends CliProviderAdapter {
     super({
       descriptor: { id: "circleci", label: "CircleCI local job", kind: "ci", capabilities: ["run-command", "browser-e2e", "ci"], isolation: "container" },
       executable: "circleci",
-      versionArgs: ["version"],
+      readiness: { executable: "docker", args: DOCKER_PROBE, reason: "CircleCI local jobs need a running Docker daemon" },
       buildArgs: (request) => {
         const args = ["local", "execute", requiredParam(request, "job")];
         const config = stringParam(request, "config"); if (config) args.push("--config", config);
@@ -247,9 +261,9 @@ class CircleCiAdapter extends CliProviderAdapter {
   }
 }
 
-function containerArgs(runtime: string, checkout: string, image: string, network: string, command: string): string[] {
+function containerArgs(name: string, checkout: string, image: string, network: string, command: string): string[] {
   return [
-    "run", "--rm", `--network=${network}`, "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "run", "--rm", "--name", name, `--network=${network}`, "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "--pids-limit=256", "--memory=2g", "--cpus=2",
     "-v", `${checkout}:/workspace`, "-w", "/workspace", image, "/bin/sh", "-lc", command
   ];
@@ -265,4 +279,4 @@ function stringParam(request: ExecutionRequest, key: string): string | null { co
 function booleanParam(request: ExecutionRequest, key: string): boolean { return request.parameters?.[key] === true; }
 function inputParams(request: ExecutionRequest): Record<string, string> { const value = request.parameters?.inputs; if (!value || Array.isArray(value) || typeof value !== "object") return {}; return value; }
 function envParams(request: ExecutionRequest): Record<string, string> { const value = request.parameters?.env; if (!value || Array.isArray(value) || typeof value !== "object") return {}; return value; }
-function fields(request: ExecutionRequest): string[] { return Object.entries(inputParams(request)).flatMap(([key, value]) => ["--field", `${key}=${value}`]); }
+function fields(request: ExecutionRequest): string[] { return Object.entries(inputParams(request)).flatMap(([key, value]) => ["--raw-field", `${key}=${value}`]); }

@@ -35,7 +35,7 @@ RepoCausal is a repository-scale root-cause engine. It packs a filtered, redacte
 > RepoCausal [REPO_URL]
 > @subquadratic #BuiltWithSavant #contest
 
-Attach the recorded demo. Replace the URL and check post length. Confirm eligibility, source rights and attribution.
+Attach `artifacts/replay.mp4` (not committed). Replace the URL and check post length. Confirm eligibility, source rights and attribution.
 
 ## What the judges should notice
 
@@ -67,7 +67,8 @@ The combination of whole-repository context, post-model evidence verification, c
 - Retrieval is a two-file lexical baseline, not the strongest possible RAG system.
 - One run per scored cell has no statistical confidence interval.
 - Max-effort latency is minutes.
-- Judge Mode replays curated fixtures unless a live or cached Savant incident is selected. Provenance is always labeled.
+- Judge Mode replays the recorded Zod response from Savant. It does not call the API. Provenance is always labeled.
+- Execution gateway adapters other than the local checkout are tested against a fake command runner, not live providers.
 
 ## Pre-submission checklist
 

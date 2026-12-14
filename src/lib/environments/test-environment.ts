@@ -84,11 +84,15 @@ export class TestEnvironmentManager {
       cwd: checkout,
       timeout: 30_000,
       env: restrictedEnv(environmentRoot)
+    }).catch(async (error: { stderr?: string }) => {
+      record.status = "failed";
+      await this.write(record);
+      throw new Error(`Patch does not apply: ${truncate(error.stderr?.trim() || "git apply failed")}`);
     });
 
     const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? 120_000);
     record.evidence.push({ phase: "after", ...after });
-    record.status = !before.passed && after.passed ? "verified" : "failed";
+    record.status = isTestFailure(before) && after.passed ? "verified" : "failed";
     await this.write(record);
     return record;
   }
@@ -131,10 +135,16 @@ export class TestEnvironmentManager {
   }
 }
 
+const COMMAND_DID_NOT_RUN = new Set([124, 126, 127]);
+
+function isTestFailure(result: { passed: boolean; exitCode: number }): boolean {
+  return !result.passed && !COMMAND_DID_NOT_RUN.has(result.exitCode);
+}
+
 async function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number): Promise<Omit<EnvironmentEvidence, "phase">> {
   const started = Date.now();
   try {
-    const result = await execute("/bin/zsh", ["-c", command], {
+    const result = await execute("/bin/sh", ["-c", command], {
       cwd,
       timeout: timeoutMs,
       maxBuffer: 512_000,
@@ -142,8 +152,8 @@ async function runCommand(command: string, cwd: string, environmentRoot: string,
     });
     return { command, passed: true, exitCode: 0, stdout: truncate(result.stdout), stderr: truncate(result.stderr), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
   } catch (error) {
-    const failure = error as { code?: number; stdout?: string; stderr?: string };
-    return { command, passed: false, exitCode: typeof failure.code === "number" ? failure.code : 1, stdout: truncate(failure.stdout ?? ""), stderr: truncate(failure.stderr ?? ""), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
+    const failure = error as { code?: number; killed?: boolean; stdout?: string; stderr?: string };
+    return { command, passed: false, exitCode: typeof failure.code === "number" ? failure.code : failure.killed ? 124 : 1, stdout: truncate(failure.stdout ?? ""), stderr: truncate(failure.stderr ?? ""), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
   }
 }
 

@@ -3,6 +3,13 @@ import { promisify } from "node:util";
 import type { CommandResult, CommandRunner } from "./types";
 
 const execute = promisify(execFile);
+const PRIVATE_VARIABLES = ["SUBQ_API_KEY", "REPOCAUSAL_WEBHOOK_SECRET"];
+
+function providerEnvironment(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const name of PRIVATE_VARIABLES) delete env[name];
+  return { ...env, ...extra };
+}
 
 export const nodeCommandRunner: CommandRunner = {
   async run(executable, args, options): Promise<CommandResult> {
@@ -10,7 +17,7 @@ export const nodeCommandRunner: CommandRunner = {
     try {
       const result = await execute(executable, args, {
         cwd: options.cwd,
-        env: { ...process.env, ...options.env },
+        env: providerEnvironment(options.env),
         timeout: options.timeoutMs ?? 120_000,
         maxBuffer: 1_000_000,
         encoding: "utf8"

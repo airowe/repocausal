@@ -20,7 +20,7 @@ describe("execution gateway", () => {
     expect(providers.find((item) => item.id === "local")?.available).toBe(true);
     expect(providers.find((item) => item.id === "revyl")?.available).toBe(true);
     expect(providers.find((item) => item.id === "expo")?.available).toBe(true);
-    expect(providers.find((item) => item.id === "circleci")?.available).toBe(true);
+    expect(providers.find((item) => item.id === "circleci")?.available).toBe(false);
     expect(providers.find((item) => item.id === "oci")?.available).toBe(false);
     expect(providers.find((item) => item.id === "shipyard")?.available).toBe(false);
     expect(providers.find((item) => item.id === "e2e-testing-army")?.available).toBe(false);
@@ -30,6 +30,7 @@ describe("execution gateway", () => {
     const runner = new FakeRunner((executable) => executable === "revyl" ? { stdout: '{"run":"ok"}' } : {});
     const evidence = await createDefaultGateway(runner).execute({
       repositoryPath: process.cwd(),
+      allowExternal: true,
       requiredCapabilities: ["ios-simulator"],
       parameters: { testName: "checkout-crash", build: true, deviceModel: "iPhone 16", osVersion: "iOS 18.5" }
     });
@@ -69,18 +70,19 @@ describe("execution gateway", () => {
   it("triggers and observes a GitHub Actions workflow", async () => {
     const runner = new FakeRunner((executable, args) => {
       if (executable === "gh" && args[0] === "auth") return { exitCode: 0 };
-      if (executable === "gh" && args[0] === "run" && args[1] === "list") return { stdout: JSON.stringify([{ databaseId: 123, status: "completed", conclusion: "success", url: "https://github.com/example/actions/runs/123" }]) };
+      if (executable === "gh" && args[0] === "workflow") return { stdout: "https://github.com/example/repo/actions/runs/123" };
       if (executable === "gh" && args[0] === "run" && args[1] === "view") return { stdout: "test log" };
       return {};
     });
     const evidence = await createDefaultGateway(runner).execute({
       providerId: "github-actions",
+      allowExternal: true,
       repositoryPath: process.cwd(),
       parameters: { workflow: "verify.yml", ref: "main", inputs: { case: "RC-02" } }
     });
     expect(evidence.status).toBe("completed");
     expect(evidence.metadata.runId).toBe("123");
-    expect(runner.calls.some((call) => call.args.join(" ") === "workflow run verify.yml --ref main --field case=RC-02")).toBe(true);
+    expect(runner.calls.some((call) => call.args.join(" ") === "workflow run verify.yml --ref main --raw-field case=RC-02")).toBe(true);
     expect(runner.calls.some((call) => call.args.join(" ") === "run watch 123 --exit-status")).toBe(true);
   });
 
@@ -88,6 +90,7 @@ describe("execution gateway", () => {
     const runner = new FakeRunner((executable) => executable === "eas" ? { stdout: "{}" } : {});
     const evidence = await createDefaultGateway(runner).execute({
       providerId: "expo",
+      allowExternal: true,
       repositoryPath: process.cwd(),
       parameters: { workflowFile: ".eas/workflows/verify.yml", ref: "main", inputs: { case: "RC-02" } }
     });

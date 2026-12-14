@@ -31,6 +31,7 @@ export interface ExecutionRequest {
   patch?: string;
   testCommand?: string;
   timeoutMs?: number;
+  allowExternal?: boolean;
   parameters?: Record<string, string | boolean | string[] | Record<string, string>>;
 }
 

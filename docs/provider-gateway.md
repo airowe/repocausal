@@ -12,7 +12,7 @@ The design uses one deep external module, the **Execution Gateway**. Concrete pr
 
 ## What exists today
 
-`TestEnvironmentManager` in `src/lib/environments/test-environment.ts` is the only implemented execution provider.
+`TestEnvironmentManager` in `src/lib/environments/test-environment.ts` backs the `local` provider. It was the only execution provider when this design was written.
 
 It currently:
 
@@ -24,7 +24,7 @@ It currently:
 - records red/green evidence,
 - supports list, show, and destroy.
 
-`Dockerfile` deploys the application. It does not provision an ephemeral test environment. Playwright is an end-to-end test runner, not a provider. No Shipyard, Revyl, Expo, E2E Testing Army, CircleCI or GitHub Actions adapter is committed.
+`Dockerfile` deploys the application. It does not provision an ephemeral test environment. Playwright is an end-to-end test runner, not a provider. See the adapter table for what has been added since.
 
 ## The external seam
 
@@ -379,9 +379,26 @@ Any adapter that cannot fail closed on that suite is not eligible for live use.
 
 - The shared gateway contract suite uses a fake command runner for external CLI shapes and OCI commands.
 - Local execution is verified through the existing isolated environment tests.
-- `pnpm env providers` lists availability and capabilities.
-- `pnpm env run <repository> --provider <id> --params '<json>'` executes through the gateway.
+- `pnpm cli env providers` lists availability and capabilities.
+- `pnpm cli env run <repository> --provider <id> --params '<json>'` executes through the gateway.
 - No live external provider call was made during implementation.
+
+## Enforced and not enforced
+
+Enforced in code, with tests in `tests/integration/execution-safety.test.ts`:
+
+- Providers outside this machine (Expo, Revyl, GitHub Actions) refuse to run without `--allow-external`, including when selected by capability.
+- A patch or test command is rejected when the provider would ignore it.
+- `SUBQ_API_KEY` and `REPOCAUSAL_WEBHOOK_SECRET` are removed from provider processes. Other variables are still inherited.
+- A GitHub Actions run is watched only when `gh` returns the ID of the run it triggered.
+- A command that never ran, or timed out, is not counted as a red test.
+
+Designed above but **not implemented**: signed manifests, trust states, the egress proxy, artifact quarantine, attestation, idempotency keys, cleanup reconciliation and the adversarial mock-provider suite.
+
+Known gaps:
+
+- The OCI adapter has never run against a real daemon. It excludes `node_modules` and disables the network, so a Node project needs an image that already contains its dependencies and test runner.
+- The local provider is a private checkout, not a sandbox. Run only code you trust.
 
 ## Recommended next change
 

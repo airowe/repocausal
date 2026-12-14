@@ -108,3 +108,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Defined default-deny provider trust states from documented through approved.
 - Required signed manifests, scoped credentials, egress controls, quarantined artifacts, evidence corroboration and adversarial contract tests before live use.
 - Established invariants that prevent a provider or model from selecting itself or silently downgrading isolation.
+
+## Wrap-up audit, December 14
+
+- Fixed the flagship causal-path panel, which showed zero paths because Savant recorded the Zod edges symptom-first. The recorded response is unchanged.
+- Fixed graph padding. A numeric value means pixels in this React Flow version, so outer nodes touched the frame.
+- Hardened the execution gateway: explicit consent for external providers, real readiness checks, exact GitHub run identity, secret removal, and no red/green credit for commands that never ran. Test environments use `/bin/sh`, so they no longer require zsh.
+- Corrected documentation that overstated provider support or described superseded behavior.
+- Re-recorded the demo from the production build. No Savant request was made.
+- Verification: typecheck, lint, 65 Vitest tests, production build and 13 Playwright tests passed. All 15 published benchmark cells and the Zod repair replayed offline.

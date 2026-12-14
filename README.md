@@ -37,7 +37,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Independent Savant patch critiques for cached repairs, displayed separately from the deterministic local review.
 - Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a local inbox and investigation handoff.
-- Capability-based execution gateway with local, OCI, Revyl, Expo/EAS, CircleCI and GitHub Actions adapters; Shipyard and E2E Testing Army fail closed until documented contracts exist.
+- Experimental execution gateway. The local checkout is exercised end to end; OCI, Revyl, Expo/EAS, CircleCI and GitHub Actions adapters are contract-tested against a fake runner only. External providers need `--allow-external`.
 - Shareable replay links for case, workspace tab and selected evidence.
 - Markdown and JSON incident exports, including the review, context delta, repair tournament and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.

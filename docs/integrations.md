@@ -137,6 +137,8 @@ Incidents live under `REPOCAUSAL_INBOX_DIR`, defaulting to `.repocausal/inbox`.
 
 Open the local [incident inbox](/inbox) to inspect a signal, copy an investigation brief, or hand it to the analysis dialog.
 
+The webhook is authenticated. The `/inbox` page is **not**: anyone who can reach the server can read stored incidents. Keep the server on loopback or put it behind an authenticating proxy, and do not configure the webhook on a public demo.
+
 ## Handoff to analysis
 
 The inbox is intentionally a staging area. Selecting **Investigate** opens the workspace with the normalized report and repository hint prefilled in the analysis dialog.

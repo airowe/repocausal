@@ -198,8 +198,9 @@ environment
   .option("--params <json>", "provider parameters as a JSON object", "{}")
   .option("--patch <file>", "unified diff for local or OCI red/green execution")
   .option("--test-command <command>", "trusted test command")
+  .option("--allow-external", "consent to run outside this machine; the provider may receive the repository")
   .option("--json", "print machine-readable output")
-  .action(async (repository: string, options: { provider?: string; capabilities?: string; params: string; patch?: string; testCommand?: string; json?: boolean }) => {
+  .action(async (repository: string, options: { provider?: string; capabilities?: string; params: string; patch?: string; testCommand?: string; allowExternal?: boolean; json?: boolean }) => {
     const parameters = JSON.parse(options.params) as Record<string, string | boolean | string[] | Record<string, string>>;
     const evidence = await createDefaultGateway().execute({
       providerId: options.provider,
@@ -207,6 +208,7 @@ environment
       repositoryPath: repository,
       patch: options.patch ? await fs.readFile(options.patch, "utf8") : undefined,
       testCommand: options.testCommand,
+      allowExternal: options.allowExternal,
       parameters
     });
     if (options.json) {

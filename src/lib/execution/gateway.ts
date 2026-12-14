@@ -22,6 +22,7 @@ export class ExecutionGateway {
     if (!descriptor.available) {
       return unavailableEvidence(descriptor, request);
     }
+    assertPermitted(descriptor, request);
     return adapter.execute(request, this.runner);
   }
 
@@ -36,6 +37,18 @@ export class ExecutionGateway {
     const available = matches.find((adapter) => providers.find((provider) => provider.id === adapter.descriptor.id)?.available);
     if (!available) throw new Error(`No available provider supports: ${required.join(", ")}`);
     return available;
+  }
+}
+
+function assertPermitted(provider: ProviderDescriptor, request: ExecutionRequest): void {
+  if (request.patch && !provider.capabilities.includes("apply-patch")) {
+    throw new Error(`${provider.label} does not support applying a patch; push it to a ref the provider can run`);
+  }
+  if (request.testCommand && !provider.capabilities.includes("checkout")) {
+    throw new Error(`${provider.label} does not support a test command; it runs a provider-defined job`);
+  }
+  if (provider.isolation === "managed-sandbox" && !request.allowExternal) {
+    throw new Error(`${provider.label} runs outside this machine and may upload the repository; pass --allow-external to consent`);
   }
 }
 
