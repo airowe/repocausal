@@ -92,3 +92,19 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Mapped concrete adapters for Docker/Podman, GitHub Actions, CircleCI, Expo, Shipyard, Revyl and E2E Testing Army with explicit current-status limits.
 - Added normalized execution evidence, credential handles, failure classes, lifecycle reconciliation and a provider contract suite.
 - Recommended implementing Phase 0 before adding named cloud adapters.
+
+## Execution gateway implementation
+
+- Implemented the capability-based `ExecutionGateway` with normalized evidence and deterministic provider selection.
+- Added local checkout, OCI container, Revyl, Expo/EAS, CircleCI local and GitHub Actions adapters.
+- Registered Shipyard and E2E Testing Army as unavailable rather than inventing their APIs.
+- Added `env providers` and `env run` CLI surfaces.
+- Added fake-runner contract tests for routing, secure OCI arguments, GitHub workflow observation, Expo argument construction, Revyl commands and fail-closed providers.
+- Docker daemon is unavailable here, so the OCI adapter is command-tested but not live-executed.
+
+## Provider security review
+
+- Threat-modeled a hostile provider across exfiltration, forged evidence, artifact tampering, capability spoofing, credential theft, SSRF, supply-chain compromise, host escape, persistence, replay confusion, denial of service, prompt injection and cross-tenant leakage.
+- Defined default-deny provider trust states from documented through approved.
+- Required signed manifests, scoped credentials, egress controls, quarantined artifacts, evidence corroboration and adversarial contract tests before live use.
+- Established invariants that prevent a provider or model from selecting itself or silently downgrading isolation.

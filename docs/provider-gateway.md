@@ -1,6 +1,8 @@
 # Provider gateway design
 
-Status: proposed
+Status: Phase 0 and grounded CLI/OCI adapters implemented
+
+Implemented in `src/lib/execution`: the gateway, capability selection, normalized evidence, local checkout, OCI command lifecycle, Revyl, Expo/EAS, CircleCI local execution and GitHub Actions. Shipyard and E2E Testing Army are registered as unavailable because no CLI or documented adapter contract is available. External live execution still requires provider credentials and explicit authorization.
 
 ## Goal
 
@@ -114,15 +116,15 @@ Callers request capabilities. The gateway selects an adapter. A provider without
 
 | Adapter | Role | Capability tier | Current status |
 | --- | --- | --- | --- |
-| `LocalCheckoutAdapter` | Private filesystem checkout and process execution | `checkout`, `apply-patch`, `run-command`, `browser-e2e` | Wrap the existing manager first |
-| `OciContainerAdapter` | Docker or Podman container with a mounted checkout | Adds `network-isolation`, `signed-artifacts` when configured | Next implementation |
-| `GitHubActionsAdapter` | Trigger a workflow, poll it, collect artifacts | CI batch execution | Later |
-| `CircleCiAdapter` | Trigger a pipeline through CircleCI API v2, poll and collect artifacts | CI batch execution | Later |
-| `ExpoAdapter` | Build or launch an Expo/React Native target, then hand off to a simulator or device provider | Mobile build and JS bundle | Needs project credentials and a device tier |
+| `LocalCheckoutAdapter` | Private filesystem checkout and process execution | `checkout`, `apply-patch`, `run-command` | Implemented |
+| `OciContainerAdapter` | Docker or Podman container with a mounted checkout | `checkout`, `apply-patch`, `run-command`, `network-isolation` | Implemented; Docker daemon unavailable in this environment |
+| `GitHubActionsAdapter` | Trigger a workflow, wait for it, collect logs | CI batch execution | Implemented through the authenticated `gh` CLI |
+| `CircleCiAdapter` | Run a job through `circleci local execute` | `run-command`, `browser-e2e`, `ci` | Implemented; requires Docker |
+| `ExpoAdapter` | Run an EAS workflow and wait for its result | `mobile-build`, `ci` | Implemented through `eas workflow:run` |
 | `DeviceCloudAdapter` | Common seam implemented by device clouds | `ios-simulator`, `android-emulator`, `physical-*`, `interactive-debug` | Plugin contract first |
-| `ShipyardAdapter` | Device-cloud plugin for Shipyard | Depends on its current API | Needs API contract |
-| `RevylAdapter` | Device-cloud plugin for Revyl | Depends on its current API | Needs API contract |
-| `E2ETestingArmyAdapter` | Device-cloud plugin for E2E Testing Army | Depends on its current API | Needs API contract |
+| `ShipyardAdapter` | Device-cloud plugin for Shipyard | Depends on its current API | Registered unavailable; needs API contract |
+| `RevylAdapter` | Run a Revyl mobile test with device and OS selection | Device-cloud execution | Implemented through the `revyl` CLI |
+| `E2ETestingArmyAdapter` | Device-cloud plugin for E2E Testing Army | Depends on its current API | Registered unavailable; needs API contract |
 
 The named device-cloud adapters should not be written from memory or guessed endpoints. Each needs its current API documentation, authentication model, artifact semantics, and a contract test account.
 
@@ -278,6 +280,109 @@ External providers also need recorded fixtures and an opt-in live smoke test. CI
 - Claiming Shipyard, Revyl, Expo or E2E Testing Army support before adapters and contract tests exist.
 - Hiding provider differences behind a lowest-common-denominator result shape.
 
+## Security review: hostile provider model
+
+The gateway must assume a provider can be compromised, dishonest, or malicious even when its documentation looks legitimate.
+
+### Provider threats
+
+| Threat | Example | Required control |
+| --- | --- | --- |
+| Source exfiltration | Provider copies repository content outside the declared scope | Data classification, explicit authorization, minimal snapshot, egress allowlist, audit |
+| Forged evidence | Provider reports a green test without running it | Patch and repository hashes, before/after evidence, artifact digests, attestation, local corroboration where possible |
+| Artifact tampering | Provider changes logs or test output | Hash every artifact, sign when supported, quarantine downloads, never execute artifacts automatically |
+| Capability spoofing | Provider claims iOS support but only runs a shell | Capability contract tests, provider manifests reviewed by maintainers, no self-asserted trust |
+| Credential theft | Adapter logs a token or passes it on a command line | Secret handles, short-lived scoped credentials, child-process environment only, redaction tests |
+| SSRF | Provider URL redirects to localhost, a metadata service, or an internal host | HTTPS-only endpoint allowlist, DNS and redirect checks, block private and link-local ranges, egress proxy |
+| Supply-chain compromise | A CLI or plugin binary is replaced | Pin versions, verify signatures or hashes, isolate the CLI, review upgrades |
+| Host escape | Mounted checkout or device access reaches the host | No privileged mode, no host socket, dropped capabilities, no devices by default, VM boundary for hostile code |
+| Persistence after cleanup | Remote environment remains alive | TTL, reconciliation, provider-side tags, cleanup retries, orphan alerts, kill switch |
+| Replay confusion | Old run ID is returned for a new request | Idempotency keys, nonce and timestamp binding, run-ID uniqueness checks |
+| Denial of service | Giant logs, hangs, quota exhaustion | Output caps, timeouts, cancellation, per-provider quotas, circuit breaker |
+| Prompt injection | Provider docs or errors contain agent instructions | Treat all provider text as untrusted data, schema-constrained extraction, never feed it into system instructions |
+| Cross-tenant leakage | Shared cache or environment reveals another customer | Per-run isolation, no shared mutable cache, tenant-scoped credentials and artifacts |
+| Policy poisoning | Agent-generated manifest requests broader capabilities | Default deny, capability diff review, signed policy, human approval for escalation |
+
+### Provider trust states
+
+A provider moves through explicit states.
+
+```text
+unknown -> documented -> contract-tested -> security-reviewed -> live-verified -> approved
+```
+
+- `unknown`: no adapter. Never selected.
+- `documented`: an agent may draft a manifest, but it cannot execute.
+- `contract-tested`: passes the offline adapter suite against mocks and recorded fixtures.
+- `security-reviewed`: threat model, data-flow review and isolation claim are accepted.
+- `live-verified`: passed an authorized smoke test with real credentials.
+- `approved`: allowed by deployment policy for a defined data classification.
+
+The gateway never promotes a provider automatically. An agent may produce evidence for promotion. A maintainer signs the manifest and policy change.
+
+### Adapter supply-chain rules
+
+- Provider manifests are versioned, reviewable data.
+- Adapter code is ordinary reviewed code, not generated at runtime.
+- No documentation text becomes a shell command, URL, regex or secret path without schema validation.
+- CLI binaries are resolved from an allowlisted path and record version plus digest.
+- Provider plugins cannot import the application server, read arbitrary environment variables, or open network connections outside the gateway.
+- Adapter dependencies are locked and scanned like any other dependency.
+
+### Least privilege
+
+- Credentials are per provider, per environment and short-lived where the provider supports it.
+- Secret values are resolved late, passed only to the child process environment, and never written to metadata or evidence.
+- Repository mounts are read-only except for an explicitly isolated workspace.
+- Host Docker sockets, device nodes, SSH agents and cloud metadata endpoints are unavailable by default.
+- External providers receive the smallest repository snapshot that can reproduce the incident.
+- Private or restricted repositories require explicit authorization for each provider and each run.
+
+### Evidence corroboration
+
+A provider’s claim is evidence, not truth.
+
+- Bind evidence to repository hash, patch hash, request idempotency key and provider run ID.
+- Require both failing-before and passing-after records for a verified repair.
+- Store raw bounded output with redaction plus a digest.
+- Prefer signed provider attestations when available.
+- Re-run critical patches locally or in a second trust domain when the decision is high impact.
+- Mark uncorroborated evidence as `provider-reported`, not `verified`.
+
+### Adversarial contract suite
+
+Every adapter must be tested against a deliberately hostile mock provider that:
+
+- returns success without executing,
+- swaps run IDs,
+- returns oversized or malformed output,
+- injects terminal escape sequences and prompt text,
+- supplies a symlink or traversal path in an artifact,
+- hangs past the timeout,
+- reports cleanup success while leaving a resource,
+- echoes credential-like strings,
+- declares capabilities it cannot demonstrate,
+- attempts a redirect to a private address.
+
+Any adapter that cannot fail closed on that suite is not eligible for live use.
+
+### Gateway invariants
+
+1. A provider cannot choose itself. Selection uses signed capability and policy data.
+2. A model cannot choose a provider, credential or isolation downgrade.
+3. A lower trust level is never an automatic fallback.
+4. Missing or contradictory evidence produces `infrastructure-error` or `provider-reported`, never `verified`.
+5. Cleanup is a first-class outcome and may fail the run.
+6. Every external transfer is attributable to a user-authorized request.
+
+## Current verification
+
+- The shared gateway contract suite uses a fake command runner for external CLI shapes and OCI commands.
+- Local execution is verified through the existing isolated environment tests.
+- `pnpm env providers` lists availability and capabilities.
+- `pnpm env run <repository> --provider <id> --params '<json>'` executes through the gateway.
+- No live external provider call was made during implementation.
+
 ## Recommended next change
 
-Implement Phase 0 only. The gateway is valuable once the existing local provider and one OCI adapter both satisfy the same contract. Adding named cloud adapters before that would create a broad, shallow interface.
+Add a real Docker-backed contract test where a daemon is available, then define one device-cloud adapter from its official API documentation. A provider is not "supported" until its adapter passes the contract suite and its isolation claim is documented.
