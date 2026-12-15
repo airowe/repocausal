@@ -158,3 +158,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added raw-body HMAC verification for GitHub `X-Hub-Signature-256` and Sentry `Sentry-Hook-Signature`.
 - Kept the shared-secret fallback for generic webhook senders.
 - No external PR, comment or check run was created during testing.
+
+## Milestone B progress
+
+- Added GitHub App JWT signing with RS256, installation-token exchange and in-memory expiry-aware caching.
+- Added installation and repository discovery behind an admin-only API.
+- Added an admin repository-picker page at `/connect`.
+- Added an HTTP-backed `GitHubApiCodeHost` for draft PRs, inline comments and check runs.
+- Added fake-fetch tests for JWT verification, token reuse, repository listing and PR publication.
+- Remaining Milestone B work: real App installation credentials, branch creation/push orchestration, check-run UI and an optional GitLab adapter.

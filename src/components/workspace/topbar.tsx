@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Command, Inbox, Play, Plus, ScanSearch } from "lucide-react";
+import { BarChart3, Command, Github, Inbox, Play, Plus, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
@@ -24,6 +24,9 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
           </Link>
           <Link href="/inbox" className="flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-faint transition-colors hover:bg-white/[0.035] hover:text-muted">
             <Inbox className="size-3" /> Inbox
+          </Link>
+          <Link href="/connect" className="flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-faint transition-colors hover:bg-white/[0.035] hover:text-muted">
+            <Github className="size-3" /> Connect
           </Link>
         </nav>
       </div>
