@@ -44,6 +44,7 @@ export type IncidentSignal = z.infer<typeof IncidentSignalSchema>;
 
 export const StoredIncidentSchema = IncidentSignalSchema.extend({
   id: z.string(),
+  tenant: z.string().default("default"),
   dedupeKey: z.string(),
   rawPayloadHash: z.string(),
   receivedAt: z.string(),

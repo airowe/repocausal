@@ -18,7 +18,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Invalid inbox status." }, { status: 400 });
   const { id } = await context.params;
-  const incident = await new IncidentInbox().updateStatus(id, body.data.status, session.sub);
+  const incident = await new IncidentInbox().updateStatus(id, body.data.status, session.sub, session.tenant);
   return incident
     ? NextResponse.json({ incident })
     : NextResponse.json({ error: "Incident not found." }, { status: 404 });

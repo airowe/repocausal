@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { createOidcAuthorization, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request): Promise<Response> {
+  const config = oidcConfigFromEnv();
+  if (!config) return NextResponse.json({ error: "OIDC is not configured." }, { status: 503 });
+  try {
+    const discovery = await discoverOidc(config);
+    const flow = createOidcAuthorization({ discovery, config });
+    const nextParam = new URL(request.url).searchParams.get("next");
+    const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/inbox";
+    const response = NextResponse.redirect(flow.url);
+    const secure = process.env.NODE_ENV === "production";
+    response.cookies.set("repocausal_oidc_state", flow.state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("repocausal_oidc_verifier", flow.verifier, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("repocausal_oidc_next", next, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    return response;
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "OIDC start failed." }, { status: 502 });
+  }
+}

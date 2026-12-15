@@ -15,18 +15,18 @@ afterEach(() => {
 
 describe("inbox sessions", () => {
   it("signs, verifies, expires and rejects tampered sessions", () => {
-    const token = createSession({ sub: "alice", role: "responder" }, 60);
-    expect(verifySession(token)).toMatchObject({ sub: "alice", role: "responder" });
+    const token = createSession({ sub: "alice", role: "responder", tenant: "acme" }, 60);
+    expect(verifySession(token)).toMatchObject({ sub: "alice", role: "responder", tenant: "acme" });
     const [payload, signature] = token.split(".");
     expect(verifySession(`${payload}x.${signature}`)).toBeNull();
-    expect(verifySession(createSession({ sub: "alice", role: "responder" }, -1))).toBeNull();
+    expect(verifySession(createSession({ sub: "alice", role: "responder", tenant: "acme" }, -1))).toBeNull();
   });
 
   it("maps configured access tokens to roles with hierarchy", () => {
-    expect(authenticateAccessToken("admin-token")).toEqual({ sub: "inbox-admin", role: "admin" });
-    expect(authenticateAccessToken("viewer-token")).toEqual({ sub: "inbox-viewer", role: "viewer" });
+    expect(authenticateAccessToken("admin-token")).toEqual({ sub: "inbox-admin", role: "admin", tenant: "default" });
+    expect(authenticateAccessToken("viewer-token")).toEqual({ sub: "inbox-viewer", role: "viewer", tenant: "default" });
     expect(authenticateAccessToken("wrong")).toBeNull();
-    expect(hasRole({ sub: "a", role: "admin", exp: 1 }, "responder")).toBe(true);
-    expect(hasRole({ sub: "a", role: "viewer", exp: 1 }, "responder")).toBe(false);
+    expect(hasRole({ sub: "a", role: "admin", tenant: "t", exp: 1 }, "responder")).toBe(true);
+    expect(hasRole({ sub: "a", role: "viewer", tenant: "t", exp: 1 }, "responder")).toBe(false);
   });
 });

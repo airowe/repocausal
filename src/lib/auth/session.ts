@@ -9,14 +9,16 @@ export type Role = (typeof ROLES)[number];
 export interface Session {
   sub: string;
   role: Role;
+  tenant: string;
   exp: number;
 }
 
 export function authenticateAccessToken(token: string): Omit<Session, "exp"> | null {
   const inboxToken = process.env.REPOCAUSAL_INBOX_TOKEN;
   const viewerToken = process.env.REPOCAUSAL_VIEWER_TOKEN;
-  if (inboxToken && constantEqual(token, inboxToken)) return { sub: "inbox-admin", role: "admin" };
-  if (viewerToken && constantEqual(token, viewerToken)) return { sub: "inbox-viewer", role: "viewer" };
+  const tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default";
+  if (inboxToken && constantEqual(token, inboxToken)) return { sub: "inbox-admin", role: "admin", tenant };
+  if (viewerToken && constantEqual(token, viewerToken)) return { sub: "inbox-viewer", role: "viewer", tenant };
   return null;
 }
 
@@ -36,8 +38,8 @@ export function verifySession(token: string | undefined): Session | null {
   if (actual.length !== wanted.length || !timingSafeEqual(actual, wanted)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<Session>;
-    if (!parsed.sub || !parsed.role || !ROLES.includes(parsed.role) || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { sub: parsed.sub, role: parsed.role, exp: parsed.exp };
+    if (!parsed.sub || !parsed.role || !ROLES.includes(parsed.role) || typeof parsed.tenant !== "string" || !parsed.tenant || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
+    return { sub: parsed.sub, role: parsed.role, tenant: parsed.tenant, exp: parsed.exp };
   } catch {
     return null;
   }

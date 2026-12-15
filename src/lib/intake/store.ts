@@ -6,7 +6,7 @@ import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "
 export class IncidentInbox {
   constructor(private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox")) {}
 
-  async ingest(signal: IncidentSignal, rawPayload: unknown): Promise<StoredIncident> {
+  async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
     const incidentsDir = path.join(this.root, "incidents");
     await fs.mkdir(incidentsDir, { recursive: true, mode: 0o700 });
     const rawPayloadHash = sha256(stableStringify(rawPayload));
@@ -50,6 +50,7 @@ export class IncidentInbox {
         : {
             ...signal,
             id,
+            tenant,
             dedupeKey,
             rawPayloadHash,
             receivedAt: now,
@@ -68,29 +69,30 @@ export class IncidentInbox {
     }
   }
 
-  async list(limit = 200, options: { includeMerged?: boolean } = {}): Promise<StoredIncident[]> {
+  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
     const incidentsDir = path.join(this.root, "incidents");
     const names = await fs.readdir(incidentsDir).catch(() => [] as string[]);
     const incidents: StoredIncident[] = [];
     for (const name of names.filter((item) => /^[a-f0-9]{16}\.json$/.test(item))) {
       const incident = await readIncident(path.join(incidentsDir, name));
-      if (incident && (options.includeMerged || !incident.mergedInto)) incidents.push(incident);
+      if (incident && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant)) incidents.push(incident);
     }
     return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
   }
 
-  async get(id: string): Promise<StoredIncident | null> {
+  async get(id: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
-    return readIncident(path.join(this.root, "incidents", `${id}.json`));
+    const incident = await readIncident(path.join(this.root, "incidents", `${id}.json`));
+    return incident && (!tenant || incident.tenant === tenant) ? incident : null;
   }
 
-  async updateStatus(id: string, status: StoredIncident["status"], actor: string): Promise<StoredIncident | null> {
+  async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
     const release = await acquireLock(`${file}.lock`);
     try {
       const incident = await readIncident(file);
-      if (!incident) return null;
+      if (!incident || (tenant && incident.tenant !== tenant)) return null;
       const next = {
         ...incident,
         status,
@@ -103,7 +105,7 @@ export class IncidentInbox {
     }
   }
 
-  async merge(sourceId: string, targetId: string, actor: string): Promise<StoredIncident | null> {
+  async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (sourceId === targetId || !/^[a-f0-9]{16}$/.test(sourceId) || !/^[a-f0-9]{16}$/.test(targetId)) return null;
     const files = [path.join(this.root, "incidents", `${sourceId}.json`), path.join(this.root, "incidents", `${targetId}.json`)].sort();
     const releases: Array<() => Promise<void>> = [];
@@ -111,7 +113,7 @@ export class IncidentInbox {
       for (const file of files) releases.push(await acquireLock(`${file}.lock`));
       const source = await readIncident(files.find((file) => file.includes(sourceId))!);
       const target = await readIncident(files.find((file) => file.includes(targetId))!);
-      if (!source || !target || source.mergedInto) return null;
+      if (!source || !target || source.mergedInto || (tenant && (source.tenant !== tenant || target.tenant !== tenant))) return null;
       const now = new Date().toISOString();
       const nextTarget: StoredIncident = {
         ...target,

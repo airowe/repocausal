@@ -95,4 +95,4 @@ The inbox is stored under `REPOCAUSAL_INBOX_DIR`. The audit file is `audit/delet
 
 ## Remaining enterprise work
 
-The Helm chart, air-gapped policy and audit export are implemented. SSO/OIDC, team mapping, tenant isolation, customer-managed keys and a PostgreSQL metadata store remain future work.
+The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, and tenant-claim scoping are implemented. Customer-managed keys and a PostgreSQL metadata store remain future work. An IdP client registration is required to exercise OIDC.

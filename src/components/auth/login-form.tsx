@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, oidcEnabled }: { next: string; oidcEnabled: boolean }) {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,6 +45,7 @@ export function LoginForm({ next }: { next: string }) {
       <Button type="submit" variant="amber" className="mt-4 w-full" disabled={loading || !token}>
         {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} Unlock inbox
       </Button>
+      {oidcEnabled && <Button asChild variant="secondary" className="mt-2 w-full"><a href={`/api/auth/oidc/start?next=${encodeURIComponent(next)}`}>Continue with SSO</a></Button>}
     </form>
   );
 }

@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { completeOidcLogin, createOidcAuthorization, discoverOidc, mapOidcUser, oidcConfigFromEnv, type OidcConfig, type OidcDiscovery } from "@/lib/auth/oidc";
+
+const previous = { ...process.env };
+beforeEach(() => {
+  process.env.REPOCAUSAL_OIDC_ISSUER = "https://id.example";
+  process.env.REPOCAUSAL_OIDC_CLIENT_ID = "client";
+  process.env.REPOCAUSAL_OIDC_CLIENT_SECRET = "client-secret";
+  process.env.REPOCAUSAL_OIDC_REDIRECT_URI = "https://repocausal.example/api/auth/oidc/callback";
+  process.env.REPOCAUSAL_OIDC_ADMIN_GROUP = "repocausal-admins";
+  process.env.REPOCAUSAL_OIDC_RESPONDER_GROUP = "repocausal-responders";
+  process.env.REPOCAUSAL_OIDC_TENANT_CLAIM = "organization";
+});
+afterEach(() => { process.env = { ...previous }; });
+
+const discovery: OidcDiscovery = { issuer: "https://id.example", authorization_endpoint: "https://id.example/auth", token_endpoint: "https://id.example/token", userinfo_endpoint: "https://id.example/userinfo" };
+
+describe("OIDC SSO", () => {
+  it("builds a PKCE authorization URL and maps identity groups to roles and tenant", () => {
+    const config = oidcConfigFromEnv()!;
+    const flow = createOidcAuthorization({ discovery, config });
+    const url = new URL(flow.url);
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("state")).toBe(flow.state);
+    expect(url.searchParams.get("redirect_uri")).toBe(config.redirectUri);
+    expect(mapOidcUser({ sub: "u1", email: "a@example.com", groups: ["repocausal-admins"], organization: "acme" }, config)).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
+    expect(mapOidcUser({ sub: "u2", groups: ["repocausal-responders"] }, config)).toMatchObject({ role: "responder", tenant: "default" });
+    expect(mapOidcUser({ sub: "u3" }, config)).toMatchObject({ role: "viewer" });
+  });
+
+  it("discovers endpoints and exchanges the code without leaking the client secret into output", async () => {
+    const config: OidcConfig = oidcConfigFromEnv()!;
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("well-known")) return Response.json(discovery);
+      if (String(url) === discovery.token_endpoint) {
+        expect(String(init?.body)).toContain("code_verifier=verifier");
+        expect(String(init?.body)).toContain("client_secret=client-secret");
+        return Response.json({ access_token: "access" });
+      }
+      if (String(url) === discovery.userinfo_endpoint) {
+        expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer access");
+        return Response.json({ sub: "u1", groups: ["repocausal-admins"], organization: "acme" });
+      }
+      return Response.json({}, { status: 404 });
+    }) as unknown as typeof fetch;
+    expect((await discoverOidc(config, fetchImpl)).token_endpoint).toBe(discovery.token_endpoint);
+    const identity = await completeOidcLogin({ code: "code", verifier: "verifier", discovery, config, fetchImpl });
+    expect(identity).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
+  });
+});

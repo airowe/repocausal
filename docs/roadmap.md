@@ -325,7 +325,7 @@ Exit: one mobile crash reproduces on a device cloud with before/after evidence.
 
 ### Milestone E: enterprise deployment
 
-**Status: partially implemented.** Air-gapped policy, audit export, hardened Helm deployment and persistence are present. SSO, tenant isolation, customer-managed keys and PostgreSQL remain.
+**Status: partially implemented.** Air-gapped policy, audit export, hardened Helm deployment, persistence, OIDC SSO with group mapping, and tenant-claim scoping are present. Customer-managed keys and PostgreSQL remain.
 
 - SSO, RBAC, audit.
 - Postgres and object storage.

@@ -195,3 +195,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a hardened Helm chart with non-root execution, dropped capabilities, read-only root filesystem, probes, PVC persistence, external Secret wiring and air-gapped values.
 - Added Helm deployment documentation.
 - Remaining Milestone E work: OIDC/SAML SSO, team mapping, multi-tenant isolation, customer-managed keys and a PostgreSQL metadata store.
+
+## Milestone E continuation
+
+- Added OIDC authorization-code login with PKCE, discovery, userinfo, group-to-role mapping and tenant claims.
+- Added tenant-aware inbox listing, lookup and status/merge mutations.
+- Added SSO entry to the login page when OIDC is configured.
+- Added OIDC and tenant-session tests.
+- Customer-managed keys and the PostgreSQL metadata store remain unimplemented.

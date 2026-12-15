@@ -1,0 +1,31 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { completeOidcLogin, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest): Promise<Response> {
+  const config = oidcConfigFromEnv();
+  if (!config) return NextResponse.json({ error: "OIDC is not configured." }, { status: 503 });
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const expectedState = request.cookies.get("repocausal_oidc_state")?.value;
+  const verifier = request.cookies.get("repocausal_oidc_verifier")?.value;
+  const next = request.cookies.get("repocausal_oidc_next")?.value ?? "/inbox";
+  if (url.searchParams.get("error")) return NextResponse.json({ error: url.searchParams.get("error_description") ?? url.searchParams.get("error") }, { status: 401 });
+  if (!code || !state || !expectedState || state !== expectedState || !verifier) return NextResponse.json({ error: "Invalid OIDC state or missing code." }, { status: 400 });
+  try {
+    const discovery = await discoverOidc(config);
+    const identity = await completeOidcLogin({ code, verifier, discovery, config });
+    const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
+    const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
+    const response = NextResponse.redirect(new URL(destination, request.url));
+    response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
+    for (const name of ["repocausal_oidc_state", "repocausal_oidc_verifier", "repocausal_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });
+    return response;
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "OIDC callback failed." }, { status: 502 });
+  }
+}

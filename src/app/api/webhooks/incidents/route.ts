@@ -30,7 +30,8 @@ export async function POST(request: Request) {
     const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-repocausal-source");
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
-    const stored = await new IncidentInbox().ingest(signal, payload);
+    const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
+    const stored = await new IncidentInbox().ingest(signal, payload, tenant);
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,
