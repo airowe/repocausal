@@ -1,0 +1,42 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { DataCipher } from "@/lib/security/data-cipher";
+import { IncidentInbox } from "@/lib/intake/store";
+import { normalizeIncident } from "@/lib/intake/normalize";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+describe("customer-managed key encryption", () => {
+  it("round-trips AES-256-GCM with authenticated context", () => {
+    const cipher = new DataCipher(randomBytes(32));
+    const encrypted = cipher.encrypt('{"secret":"value"}', "incident.json");
+    expect(encrypted).not.toContain("secret");
+    expect(cipher.decrypt(encrypted, "incident.json")).toBe('{"secret":"value"}');
+    expect(() => cipher.decrypt(encrypted, "other.json")).toThrow();
+    expect(() => new DataCipher(randomBytes(32)).decrypt(encrypted, "incident.json")).toThrow();
+  });
+
+  it("encrypts inbox metadata at rest and reads legacy plaintext", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cmk-"));
+    tempDirs.push(root);
+    const cipher = new DataCipher(randomBytes(32));
+    const inbox = new IncidentInbox(root, cipher);
+    const stored = await inbox.ingest(normalizeIncident("generic", { id: "cmk-1", title: "Encrypted title", summary: "secret body" }), {}, "acme");
+    const file = path.join(root, "incidents", `${stored.id}.json`);
+    const serialized = await fs.readFile(file, "utf8");
+    expect(serialized).toContain("__repocausal_encrypted");
+    expect(serialized).not.toContain("Encrypted title");
+    expect((await inbox.get(stored.id, "acme"))?.title).toBe("Encrypted title");
+    expect(await inbox.get(stored.id, "other")).toBeNull();
+    await expect(new IncidentInbox(root, new DataCipher(randomBytes(32))).get(stored.id)).rejects.toThrow();
+
+    const legacyRoot = path.join(root, "legacy");
+    await fs.mkdir(path.join(legacyRoot, "incidents"), { recursive: true });
+    await fs.writeFile(path.join(legacyRoot, "incidents", `${stored.id}.json`), JSON.stringify({ ...stored, tenant: "acme" }));
+    expect((await new IncidentInbox(legacyRoot, cipher).get(stored.id))?.title).toBe("Encrypted title");
+  });
+});

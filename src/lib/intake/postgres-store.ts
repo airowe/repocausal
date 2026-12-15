@@ -1,0 +1,120 @@
+import { sha256, stableStringify } from "@/lib/hash";
+import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
+import { buildTriage } from "./store";
+
+export interface SqlResult<T = Record<string, unknown>> { rows: T[]; rowCount: number | null }
+export interface SqlClient { query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<SqlResult<T>> }
+
+export const POSTGRES_SCHEMA = `
+CREATE TABLE IF NOT EXISTS repocausal_incidents (
+  id text PRIMARY KEY,
+  tenant text NOT NULL,
+  dedupe_key text NOT NULL UNIQUE,
+  source text NOT NULL,
+  status text NOT NULL,
+  merged_into text,
+  last_seen_at timestamptz NOT NULL,
+  document jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_seen ON repocausal_incidents (tenant, last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_status ON repocausal_incidents (tenant, status);
+CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
+  incident_id text NOT NULL,
+  tenant text NOT NULL,
+  source text NOT NULL,
+  last_seen_at timestamptz NOT NULL,
+  deleted_at timestamptz NOT NULL,
+  reason text NOT NULL
+);
+`;
+
+export class PostgresIncidentStore {
+  constructor(private readonly db: SqlClient) {}
+
+  async migrate(): Promise<void> { await this.db.query(POSTGRES_SCHEMA); }
+
+  async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
+    const now = new Date().toISOString();
+    const dedupeKey = sha256([signal.source, signal.externalId, signal.fingerprint ?? "", signal.service ?? "", signal.title].join("\0"));
+    const id = dedupeKey.slice(0, 16);
+    const document: StoredIncident = {
+      ...signal, id, tenant, dedupeKey,
+      rawPayloadHash: sha256(stableStringify(rawPayload)),
+      receivedAt: now, firstSeenAt: now, lastSeenAt: now,
+      occurrences: 1, status: "new", mergedInto: null,
+      statusHistory: [{ status: "new", at: now, by: "webhook" }],
+      triage: buildTriage(signal)
+    };
+    const result = await this.db.query<{ document: StoredIncident }>(`
+      INSERT INTO repocausal_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+      ON CONFLICT (dedupe_key) DO UPDATE SET
+        last_seen_at = EXCLUDED.last_seen_at,
+        source = EXCLUDED.source,
+        document = EXCLUDED.document || jsonb_build_object(
+          'occurrences', (repocausal_incidents.document->>'occurrences')::int + 1,
+          'firstSeenAt', repocausal_incidents.document->>'firstSeenAt',
+          'statusHistory', repocausal_incidents.document->'statusHistory',
+          'tags', (repocausal_incidents.document->'tags') || (EXCLUDED.document->'tags')
+        )
+      RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(document)]);
+    return StoredIncidentSchema.parse(result.rows[0].document);
+  }
+
+  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
+    const result = await this.db.query<{ document: StoredIncident }>(
+      "SELECT document FROM repocausal_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3",
+      [options.tenant ?? null, Boolean(options.includeMerged), limit]
+    );
+    return result.rows.map((row) => StoredIncidentSchema.parse(row.document));
+  }
+
+  async get(id: string, tenant?: string): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id)) return null;
+    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2)", [id, tenant ?? null]);
+    return result.rows[0] ? StoredIncidentSchema.parse(result.rows[0].document) : null;
+  }
+
+  async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    const event = JSON.stringify({ status, at: new Date().toISOString(), by: actor });
+    const result = await this.db.query<{ document: StoredIncident }>(`
+      UPDATE repocausal_incidents SET
+        status=$3,
+        document=jsonb_set(jsonb_set(document,'{status}',to_jsonb($3::text)),'{statusHistory}',(document->'statusHistory') || jsonb_build_array($4::jsonb))
+      WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) RETURNING document`, [id, tenant ?? null, status, event]);
+    return result.rows[0] ? StoredIncidentSchema.parse(result.rows[0].document) : null;
+  }
+
+  async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    await this.db.query("BEGIN");
+    try {
+      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE", [sourceId, targetId, tenant ?? null]);
+      if (selected.rows.length !== 2) throw new Error("merge targets not found");
+      const source = StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === sourceId)?.document);
+      const target = StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === targetId)?.document);
+      if (source.mergedInto) throw new Error("source already merged");
+      const now = new Date().toISOString();
+      const nextTarget = { ...target, occurrences: target.occurrences + source.occurrences, tags: { ...target.tags, ...source.tags }, statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }] };
+      const nextSource = { ...source, status: "ignored" as const, mergedInto: target.id, statusHistory: [...source.statusHistory, { status: "ignored" as const, at: now, by: `${actor} merged into ${target.id}` }] };
+      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(nextTarget), null]);
+      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(nextSource), target.id]);
+      await this.db.query("COMMIT");
+      return nextTarget;
+    } catch (error) {
+      await this.db.query("ROLLBACK");
+      throw error;
+    }
+  }
+
+  async prune(retentionDays: number): Promise<number> {
+    if (retentionDays < 1) throw new Error("Retention must be at least one day");
+    const result = await this.db.query(`
+      WITH deleted AS (
+        DELETE FROM repocausal_incidents WHERE last_seen_at < now() - ($1 || ' days')::interval RETURNING *
+      ), audited AS (
+        INSERT INTO repocausal_audit_deletions (incident_id, tenant, source, last_seen_at, deleted_at, reason)
+        SELECT id, tenant, source, last_seen_at, now(), $2 FROM deleted
+      ) SELECT count(*)::int AS count FROM deleted`, [retentionDays, `retention:${retentionDays}d`]);
+    return Number(result.rows[0]?.count ?? 0);
+  }
+}

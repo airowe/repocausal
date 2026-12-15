@@ -2,9 +2,16 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
+import { DataCipher } from "@/lib/security/data-cipher";
 
 export class IncidentInbox {
-  constructor(private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox")) {}
+  private readonly cipher: DataCipher | null;
+  constructor(
+    private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox"),
+    cipher: DataCipher | null = DataCipher.fromEnvironment()
+  ) {
+    this.cipher = cipher;
+  }
 
   async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
     const incidentsDir = path.join(this.root, "incidents");
@@ -22,7 +29,7 @@ export class IncidentInbox {
     const release = await acquireLock(`${file}.lock`);
     try {
       const now = new Date().toISOString();
-      const existing = await readIncident(file);
+      const existing = await readIncident(file, this.cipher);
       const triage = buildTriage(signal);
       const stored: StoredIncident = existing
         ? {
@@ -62,7 +69,7 @@ export class IncidentInbox {
             statusHistory: [{ status: "new", at: now, by: "webhook" }],
             triage
           };
-      await writePrivateJson(file, StoredIncidentSchema.parse(stored));
+      await writePrivateJson(file, StoredIncidentSchema.parse(stored), this.cipher);
       return stored;
     } finally {
       await release();
@@ -74,7 +81,7 @@ export class IncidentInbox {
     const names = await fs.readdir(incidentsDir).catch(() => [] as string[]);
     const incidents: StoredIncident[] = [];
     for (const name of names.filter((item) => /^[a-f0-9]{16}\.json$/.test(item))) {
-      const incident = await readIncident(path.join(incidentsDir, name));
+      const incident = await readIncident(path.join(incidentsDir, name), this.cipher);
       if (incident && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant)) incidents.push(incident);
     }
     return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
@@ -82,7 +89,7 @@ export class IncidentInbox {
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
-    const incident = await readIncident(path.join(this.root, "incidents", `${id}.json`));
+    const incident = await readIncident(path.join(this.root, "incidents", `${id}.json`), this.cipher);
     return incident && (!tenant || incident.tenant === tenant) ? incident : null;
   }
 
@@ -91,14 +98,14 @@ export class IncidentInbox {
     const file = path.join(this.root, "incidents", `${id}.json`);
     const release = await acquireLock(`${file}.lock`);
     try {
-      const incident = await readIncident(file);
+      const incident = await readIncident(file, this.cipher);
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
       const next = {
         ...incident,
         status,
         statusHistory: [...incident.statusHistory, { status, at: new Date().toISOString(), by: actor }]
       };
-      await writePrivateJson(file, StoredIncidentSchema.parse(next));
+      await writePrivateJson(file, StoredIncidentSchema.parse(next), this.cipher);
       return next;
     } finally {
       await release();
@@ -111,8 +118,8 @@ export class IncidentInbox {
     const releases: Array<() => Promise<void>> = [];
     try {
       for (const file of files) releases.push(await acquireLock(`${file}.lock`));
-      const source = await readIncident(files.find((file) => file.includes(sourceId))!);
-      const target = await readIncident(files.find((file) => file.includes(targetId))!);
+      const source = await readIncident(files.find((file) => file.includes(sourceId))!, this.cipher);
+      const target = await readIncident(files.find((file) => file.includes(targetId))!, this.cipher);
       if (!source || !target || source.mergedInto || (tenant && (source.tenant !== tenant || target.tenant !== tenant))) return null;
       const now = new Date().toISOString();
       const nextTarget: StoredIncident = {
@@ -128,8 +135,8 @@ export class IncidentInbox {
         status: "ignored",
         statusHistory: [...source.statusHistory, { status: "ignored", at: now, by: `${actor} merged into ${target.id}` }]
       };
-      await writePrivateJson(files.find((file) => file.includes(targetId))!, StoredIncidentSchema.parse(nextTarget));
-      await writePrivateJson(files.find((file) => file.includes(sourceId))!, StoredIncidentSchema.parse(nextSource));
+      await writePrivateJson(files.find((file) => file.includes(targetId))!, StoredIncidentSchema.parse(nextTarget), this.cipher);
+      await writePrivateJson(files.find((file) => file.includes(sourceId))!, StoredIncidentSchema.parse(nextSource), this.cipher);
       return nextTarget;
     } finally {
       for (const release of releases.reverse()) await release();
@@ -145,7 +152,7 @@ export class IncidentInbox {
     for (const name of await fs.readdir(incidentsDir).catch(() => [] as string[])) {
       if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
       const file = path.join(incidentsDir, name);
-      const incident = await readIncident(file);
+      const incident = await readIncident(file, this.cipher);
       if (!incident || Date.parse(incident.lastSeenAt) >= cutoff) continue;
       await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
       await fs.appendFile(auditFile, `${JSON.stringify({ id: incident.id, source: incident.source, lastSeenAt: incident.lastSeenAt, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
@@ -185,18 +192,26 @@ export function buildTriage(signal: IncidentSignal): StoredIncident["triage"] {
   };
 }
 
-async function readIncident(file: string): Promise<StoredIncident | null> {
+async function readIncident(file: string, cipher: DataCipher | null): Promise<StoredIncident | null> {
   try {
-    return StoredIncidentSchema.parse(JSON.parse(await fs.readFile(file, "utf8")));
+    const serialized = await fs.readFile(file, "utf8");
+    const plaintext = DataCipher.isEncrypted(serialized)
+      ? cipher
+        ? cipher.decrypt(serialized, path.basename(file))
+        : (() => { throw new Error("Encrypted incident requires REPOCAUSAL_CMK"); })()
+      : serialized;
+    return StoredIncidentSchema.parse(JSON.parse(plaintext));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
 }
 
-async function writePrivateJson(file: string, value: unknown): Promise<void> {
+async function writePrivateJson(file: string, value: unknown, cipher: DataCipher | null): Promise<void> {
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  const serialized = JSON.stringify(value, null, 2);
+  const content = cipher ? cipher.encrypt(serialized, path.basename(file)) : serialized;
+  await fs.writeFile(temp, `${content}\n`, { mode: 0o600 });
   await fs.rename(temp, file);
 }
 

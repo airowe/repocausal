@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
-import { IncidentInbox } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { isSameOrigin } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Invalid inbox status." }, { status: 400 });
   const { id } = await context.params;
-  const incident = await new IncidentInbox().updateStatus(id, body.data.status, session.sub, session.tenant);
+  const incident = await (await getIncidentStore()).updateStatus(id, body.data.status, session.sub, session.tenant);
   return incident
     ? NextResponse.json({ incident })
     : NextResponse.json({ error: "Incident not found." }, { status: 404 });

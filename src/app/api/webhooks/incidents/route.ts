@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
-import { IncidentInbox } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { loadServiceMap, resolveRepositoryHint } from "@/lib/intake/service-map";
 
 export const runtime = "nodejs";
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
     const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
-    const stored = await new IncidentInbox().ingest(signal, payload, tenant);
+    const stored = await (await getIncidentStore()).ingest(signal, payload, tenant);
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,

@@ -1,4 +1,4 @@
-import { IncidentInbox } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { requireSession } from "@/lib/auth/server";
 import { InboxClient } from "@/components/inbox/inbox-client";
 
@@ -8,7 +8,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const initialId = Array.isArray(params.incident) ? params.incident[0] : params.incident;
   const session = await requireSession("viewer");
-  const inbox = new IncidentInbox();
+  const inbox = await getIncidentStore();
   const retentionDays = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   if (Number.isFinite(retentionDays) && retentionDays >= 1) await inbox.prune(retentionDays);
   const incidents = await inbox.list(200, { tenant: session.tenant });

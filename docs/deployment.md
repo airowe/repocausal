@@ -95,4 +95,14 @@ The inbox is stored under `REPOCAUSAL_INBOX_DIR`. The audit file is `audit/delet
 
 ## Remaining enterprise work
 
-The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, and tenant-claim scoping are implemented. Customer-managed keys and a PostgreSQL metadata store remain future work. An IdP client registration is required to exercise OIDC.
+The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, tenant-claim scoping, AES-256-GCM inbox encryption with an operator-supplied customer key, and a PostgreSQL incident store are implemented. A PostgreSQL server and IdP client registration are required to exercise those integrations end to end.
+
+## Customer-managed key
+
+Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal characters. Inbox incident documents are encrypted with AES-256-GCM and authenticated against their filename. Keep the key outside the repository and back it up separately from the inbox volume. Losing it makes encrypted incidents unrecoverable.
+
+## PostgreSQL metadata store
+
+Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed incident store. The application creates the schema on first use. Without that variable it uses the local filesystem store. The adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
+
+A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.

@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { normalizeIncident } from "@/lib/intake/normalize";
+import { POSTGRES_SCHEMA, PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
+
+class FakeSql implements SqlClient {
+  calls: Array<{ text: string; values?: unknown[] }> = [];
+  constructor(private readonly responder: (text: string, values?: unknown[]) => unknown[] = () => []) {}
+  async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
+    this.calls.push({ text, values });
+    return { rows: this.responder(text, values) as T[], rowCount: null };
+  }
+}
+
+describe("PostgreSQL incident store adapter", () => {
+  it("declares the schema and sends tenant-scoped upserts", async () => {
+    const signal = normalizeIncident("generic", { id: "x", title: "t" });
+    const now = new Date().toISOString();
+    const document = { ...signal, id: "a".repeat(16), tenant: "acme", dedupeKey: "a".repeat(64), rawPayloadHash: "b".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
+    const sql = new FakeSql((text) => text.includes("INSERT INTO repocausal_incidents") ? [{ document }] : []);
+    const store = new PostgresIncidentStore(sql);
+    await store.ingest(normalizeIncident("generic", { id: "x", title: "t" }), {}, "acme");
+    expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_incidents");
+    expect(sql.calls[0].text).toContain("ON CONFLICT (dedupe_key)");
+    expect(sql.calls[0].values?.[1]).toBe("acme");
+  });
+
+  it("passes tenant and merge filters to read and update queries", async () => {
+    const document = { id: "a".repeat(16), tenant: "acme" } as never;
+    const sql = new FakeSql((text) => text.includes("SELECT document") || text.includes("UPDATE repocausal_incidents") ? [{ document }] : []);
+    const store = new PostgresIncidentStore(sql);
+    await store.get("a".repeat(16), "acme").catch(() => null);
+    expect(sql.calls[0].values).toEqual(["a".repeat(16), "acme"]);
+    await store.updateStatus("a".repeat(16), "triaged", "owner", "acme").catch(() => null);
+    expect(sql.calls[1].values?.[1]).toBe("acme");
+  });
+
+  it("audits retention deletion in SQL", async () => {
+    const sql = new FakeSql((text) => text.includes("WITH deleted") ? [{ count: 2 }] : []);
+    expect(await new PostgresIncidentStore(sql).prune(30)).toBe(2);
+    expect(sql.calls[0].text).toContain("repocausal_audit_deletions");
+    expect(sql.calls[0].values).toEqual([30, "retention:30d"]);
+  });
+});

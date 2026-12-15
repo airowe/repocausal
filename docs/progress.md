@@ -203,3 +203,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added SSO entry to the login page when OIDC is configured.
 - Added OIDC and tenant-session tests.
 - Customer-managed keys and the PostgreSQL metadata store remain unimplemented.
+
+## Milestone E completion
+
+- Added AES-256-GCM inbox encryption with an operator-supplied customer key and authenticated filename context.
+- Added legacy plaintext migration reads and fail-closed handling when the key is absent.
+- Added a PostgreSQL incident store with schema, tenant-scoped queries, atomic upsert, status history, merge and audited retention deletion.
+- Added a runtime store factory activated by `REPOCAUSAL_POSTGRES_URL`.
+- Added `pg` as a runtime dependency.
+- Verified the PostgreSQL adapter with a fake SQL client. A live PostgreSQL deployment remains environment-dependent.

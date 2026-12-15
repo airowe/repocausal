@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
-import { IncidentInbox } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { isSameOrigin } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
@@ -17,6 +17,6 @@ export async function POST(request: Request) {
   if (!hasRole(session, "responder")) return NextResponse.json({ error: "Responder role required." }, { status: 403 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Valid sourceId and targetId are required." }, { status: 400 });
-  const incident = await new IncidentInbox().merge(body.data.sourceId, body.data.targetId, session.sub, session.tenant);
+  const incident = await (await getIncidentStore()).merge(body.data.sourceId, body.data.targetId, session.sub, session.tenant);
   return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident merge failed." }, { status: 404 });
 }
