@@ -37,9 +37,11 @@ export class PostgresIncidentStore {
     const now = new Date().toISOString();
     const dedupeKey = sha256([signal.source, signal.externalId, signal.fingerprint ?? "", signal.service ?? "", signal.title].join("\0"));
     const id = dedupeKey.slice(0, 16);
+    const rawPayloadHash = sha256(stableStringify(rawPayload));
     const document: StoredIncident = {
       ...signal, id, tenant, dedupeKey,
-      rawPayloadHash: sha256(stableStringify(rawPayload)),
+      rawPayloadHash,
+      events: [{ id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId }],
       receivedAt: now, firstSeenAt: now, lastSeenAt: now,
       occurrences: 1, status: "new", mergedInto: null,
       statusHistory: [{ status: "new", at: now, by: "webhook" }],

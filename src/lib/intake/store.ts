@@ -30,6 +30,7 @@ export class IncidentInbox {
     try {
       const now = new Date().toISOString();
       const existing = await readIncident(file, this.cipher);
+      const event = { id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId };
       const triage = buildTriage(signal);
       const stored: StoredIncident = existing
         ? {
@@ -49,6 +50,7 @@ export class IncidentInbox {
             occurredAt: signal.occurredAt ?? existing.occurredAt,
             lastSeenAt: now,
             occurrences: existing.occurrences + 1,
+            events: [...existing.events, event].slice(-100),
             rawPayloadHash,
             triage,
             statusHistory: existing.statusHistory,
@@ -64,6 +66,7 @@ export class IncidentInbox {
             firstSeenAt: now,
             lastSeenAt: now,
             occurrences: 1,
+            events: [event],
             status: "new",
             mergedInto: null,
             statusHistory: [{ status: "new", at: now, by: "webhook" }],
@@ -125,6 +128,7 @@ export class IncidentInbox {
       const nextTarget: StoredIncident = {
         ...target,
         occurrences: target.occurrences + source.occurrences,
+        events: [...target.events, ...source.events].slice(-100),
         tags: { ...target.tags, ...source.tags },
         links: dedupeLinks([...target.links, ...source.links]),
         statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }]
@@ -140,6 +144,48 @@ export class IncidentInbox {
       return nextTarget;
     } finally {
       for (const release of releases.reverse()) await release();
+    }
+  }
+
+  async split(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id) || eventIds.length === 0) return null;
+    const file = path.join(this.root, "incidents", `${id}.json`);
+    const release = await acquireLock(`${file}.lock`);
+    try {
+      const source = await readIncident(file, this.cipher);
+      if (!source || (tenant && source.tenant !== tenant)) return null;
+      const selectedIds = new Set(eventIds);
+      const selected = source.events.filter((event) => selectedIds.has(event.id));
+      if (selected.length !== selectedIds.size) return null;
+      const remaining = source.events.filter((event) => !selectedIds.has(event.id));
+      const newId = sha256([source.id, ...[...selectedIds].sort()].join(":")).slice(0, 16);
+      const targetFile = path.join(this.root, "incidents", `${newId}.json`);
+      if (await readIncident(targetFile, this.cipher)) return null;
+      const now = new Date().toISOString();
+      const nextSource: StoredIncident = {
+        ...source,
+        occurrences: Math.max(0, source.occurrences - selected.length),
+        events: remaining,
+        status: remaining.length === 0 ? "ignored" : source.status,
+        statusHistory: [...source.statusHistory, { status: remaining.length === 0 ? "ignored" : source.status, at: now, by: `${actor} split ${selected.length} event(s)` }]
+      };
+      const detached: StoredIncident = {
+        ...source,
+        id: newId,
+        dedupeKey: sha256(`${source.dedupeKey}:${[...selectedIds].sort().join(":")}`),
+        occurrences: selected.length,
+        events: selected,
+        firstSeenAt: selected[0].at,
+        lastSeenAt: selected.at(-1)!.at,
+        status: "new",
+        mergedInto: null,
+        statusHistory: [{ status: "new", at: now, by: `${actor} split from ${source.id}` }]
+      };
+      await writePrivateJson(file, StoredIncidentSchema.parse(nextSource), this.cipher);
+      await writePrivateJson(targetFile, StoredIncidentSchema.parse(detached), this.cipher);
+      return detached;
+    } finally {
+      await release();
     }
   }
 

@@ -227,3 +227,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 ## CodeHost CLI
 
 - Added `repocausal codehost publish` with dry-run default, explicit `--publish`, JSON output and air-gapped refusal.
+
+## Incident split
+
+- Added an event-level timeline to stored incidents.
+- Added tenant-scoped split with a new deduplicated incident, source audit history and merged-safe provenance.
+- Added an authenticated split route.
+- Verified splitting one occurrence out of a repeated incident. Split only covers events recorded by this version; older occurrence counts have no event-level identity.
