@@ -5,6 +5,7 @@ import type { IncidentAnalysis } from "@/lib/contracts";
 import { nodeCommandRunner } from "@/lib/execution/runner";
 import type { CommandRunner } from "@/lib/execution/types";
 import type { CodeHost, PublicationResult } from "./types";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 export interface PublishRepairInput {
   repositoryPath: string;
@@ -34,6 +35,7 @@ export async function publishRepair(input: PublishRepairInput): Promise<PublishR
   assertRef(input.branchName);
   if (input.branchName === input.baseBranch) throw new Error("Repair branch must differ from the base branch");
   if (!input.analysis.patch.diff.trim()) throw new Error("The incident has no proposed patch");
+  if (input.publish && isAirGapped()) throw new Error("External repair publication is disabled in air-gapped mode");
   const runner = input.runner ?? nodeCommandRunner;
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-publish-"));
   const checkout = path.join(scratch, "repo");

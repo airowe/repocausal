@@ -9,6 +9,8 @@ import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { verifyPatch } from "../src/lib/analysis/verify-patch";
 import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
 import { collectOwnership } from "../src/lib/ownership/ownership";
+import { publishRepair } from "../src/lib/codehost/publish-repair";
+import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
@@ -106,6 +108,44 @@ program
     });
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
+  });
+
+const codehost = program.command("codehost").description("Prepare or publish verified repairs to a code host");
+
+codehost
+  .command("publish")
+  .argument("<analysis>", "incident analysis JSON")
+  .requiredOption("--repository-path <path>", "local Git repository")
+  .requiredOption("--repository <owner/name>", "target GitHub repository")
+  .requiredOption("--branch <branch>", "repair branch")
+  .option("--base <branch>", "base branch", "main")
+  .option("--remote <name>", "push remote", "origin")
+  .option("--commit-message <message>", "commit message")
+  .option("--publish", "push the branch and create the draft PR; omitted means dry run")
+  .option("--json", "print machine-readable output")
+  .action(async (analysisPath: string, options: { repositoryPath: string; repository: string; branch: string; base: string; remote: string; commitMessage?: string; publish?: boolean; json?: boolean }) => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
+    const result = await publishRepair({
+      repositoryPath: options.repositoryPath,
+      repository: options.repository,
+      baseBranch: options.base,
+      branchName: options.branch,
+      remote: options.remote,
+      analysis,
+      codeHost: new GitHubCodeHost(),
+      publish: Boolean(options.publish),
+      commitMessage: options.commitMessage
+    });
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(`${options.publish ? "Published" : "Dry run"}: ${result.branch}`);
+      console.log(`Commit: ${result.commitSha ?? "not created"}`);
+      console.log(`Pushed: ${result.pushed}`);
+      if (result.pullRequest) console.log(`Pull request: ${result.pullRequest.url ?? result.pullRequest.error}`);
+      if (result.check) console.log(`Check: ${result.check.ok ? "published" : result.check.error}`);
+      for (const error of result.errors) console.error(`Error: ${error}`);
+    }
+    if (result.errors.length || !result.commitSha) process.exitCode = 1;
   });
 
 const audit = program.command("audit").description("Export incident and retention audit records");

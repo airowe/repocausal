@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { IncidentAnalysisSchema, type IncidentAnalysis } from "@/lib/contracts";
 import { publishRepair } from "@/lib/codehost/publish-repair";
 import { nodeCommandRunner } from "@/lib/execution/runner";
-import type { CodeHost, CodeHostPublication, PublicationResult } from "@/lib/codehost/types";
+import type { CodeHost, CodeHostDescriptor, CodeHostPublication, PublicationResult } from "@/lib/codehost/types";
 import type { CommandRunner } from "@/lib/execution/types";
 
 const execute = promisify(execFile);
@@ -15,7 +15,7 @@ const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
 
 class FakeCodeHost implements CodeHost {
-  descriptor = { id: "fake", label: "Fake", capabilities: ["draft-pull-request", "inline-comment", "check-run", "labels"] as const };
+  descriptor: CodeHostDescriptor = { id: "fake", label: "Fake", capabilities: ["draft-pull-request", "inline-comment", "check-run", "labels"] };
   publications: CodeHostPublication[] = [];
   async availability() { return { available: true, reason: null }; }
   async publish(publication: CodeHostPublication): Promise<PublicationResult> {

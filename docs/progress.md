@@ -223,3 +223,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an isolated branch-publication workflow: clone, patch, commit, optional push, draft PR, inline evidence comments and check run.
 - Added ref validation and cleanup in a temporary checkout.
 - Verified against a local bare Git remote with a fake CodeHost. No external repository was modified.
+
+## CodeHost CLI
+
+- Added `repocausal codehost publish` with dry-run default, explicit `--publish`, JSON output and air-gapped refusal.
