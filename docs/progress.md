@@ -212,3 +212,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a runtime store factory activated by `REPOCAUSAL_POSTGRES_URL`.
 - Added `pg` as a runtime dependency.
 - Verified the PostgreSQL adapter with a fake SQL client. A live PostgreSQL deployment remains environment-dependent.
+
+## Notification delivery
+
+- Added an authenticated, tenant-scoped route and inbox action to deliver an incident to configured Slack, Teams or PagerDuty sinks.
+- Delivery remains explicit and user-triggered. No message is sent from webhook intake automatically.

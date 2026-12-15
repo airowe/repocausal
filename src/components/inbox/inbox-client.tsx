@@ -19,6 +19,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [copied, setCopied] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notifyState, setNotifyState] = useState<string | null>(null);
   const canRespond = role === "responder" || role === "admin";
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
   const filtered = items.filter((incident) => {
@@ -48,6 +49,21 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       setActionError(error instanceof Error ? error.message : String(error));
     } finally {
       setStatusUpdating(null);
+    }
+  }
+
+  async function notifySinks() {
+    if (!selected) return;
+    setNotifyState("sending…");
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}/notify`, { method: "POST" });
+      const payload = await response.json() as { delivered?: number; results?: Array<{ sink: string; ok: boolean }>; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? `Notify failed with ${response.status}`);
+      setNotifyState(`${payload.delivered ?? 0}/${payload.results?.length ?? 0} sinks delivered`);
+    } catch (error) {
+      setNotifyState(null);
+      setActionError(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -148,6 +164,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                       </Button>
                     ))}
                     <Button variant="secondary" size="sm" onClick={copyBrief}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy brief"}</Button>
+                    <Button variant="secondary" size="sm" disabled={!canRespond || notifyState === "sending…"} onClick={notifySinks}>{notifyState === "sending…" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {notifyState ?? "Notify sinks"}</Button>
                     <Button asChild variant="amber" size="sm"><Link href={`/?intake=${selected.id}`}>Investigate</Link></Button>
                   </div>
                 </div>
