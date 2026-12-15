@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
+import { parseProguardMapping, parseStackTrace, symbolicateCrash } from "@/lib/mobile/symbolicate";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+describe("mobile artifact quarantine", () => {
+  it("stores artifacts privately, idempotently, and never marks them executable", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    tempDirs.push(root);
+    const quarantine = new ArtifactQuarantine(root);
+    const first = await quarantine.ingest({ content: '{"crash":true}', filename: "crash.json", source: "revyl" });
+    const second = await quarantine.ingest({ content: '{"crash":true}', filename: "crash.json", source: "revyl" });
+    expect(first.id).toBe(second.id);
+    expect(first.kind).toBe("json");
+    expect(first.executable).toBe(false);
+    expect(await quarantine.list()).toHaveLength(1);
+    expect(await quarantine.readText(first.id)).toContain('"crash":true');
+    expect((await fs.stat(path.join(root, first.id, "crash.json"))).mode & 0o777).toBe(0o600);
+  });
+
+  it("rejects oversized artifacts", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    tempDirs.push(root);
+    await expect(new ArtifactQuarantine(root, 4).ingest({ content: "too large", filename: "log.txt", source: "test" })).rejects.toThrow("exceeds");
+  });
+});
+
+describe("mobile crash symbolication", () => {
+  it("parses and resolves JavaScript frames against repository paths", () => {
+    const result = symbolicateCrash({
+      stack: `TypeError: stale profile\n    at updateUser (src/services/user-service.ts:13:20)\n    at getUser (src/services/user-service.ts:5:10)`,
+      repositoryFiles: ["src/services/user-service.ts", "src/cache/user-cache.ts"],
+      platform: "react-native"
+    });
+    expect(result.frames).toHaveLength(2);
+    expect(result.frames[0]).toMatchObject({ functionName: "updateUser", repositoryPath: "src/services/user-service.ts", line: 13, resolved: true });
+    expect(result.resolvedCount).toBe(2);
+    expect(result.requirements[0].present).toBe(false);
+  });
+
+  it("applies a ProGuard mapping to Android frames", () => {
+    const mapping = "com.example.checkout.Cart -> a.b:\n    void update(int) -> a\n";
+    const parsed = parseProguardMapping(mapping);
+    expect(parsed.classes.get("a.b")).toBe("com.example.checkout.Cart");
+    const result = symbolicateCrash({
+      stack: "java.lang.IllegalStateException\n    at a.b.a(Cart.kt:42)",
+      repositoryFiles: ["android/src/main/java/com/example/checkout/Cart.kt"],
+      platform: "android",
+      proguardMapping: mapping
+    });
+    expect(result.frames[0].functionName).toBe("com.example.checkout.Cart.update");
+    expect(result.requirements[0].present).toBe(true);
+  });
+
+  it("parses iOS native frames and keeps missing debug symbols explicit", () => {
+    const frames = parseStackTrace("0   Checkout  0x0000000104a2b3c4 CheckoutView.render + 88 (CheckoutView.swift:88)");
+    expect(frames[0]).toMatchObject({ moduleName: "Checkout", address: "0x0000000104a2b3c4", file: "CheckoutView.swift", line: 88 });
+    const result = symbolicateCrash({ stack: "0   Checkout  0x0000000104a2b3c4 CheckoutView.render + 88 (CheckoutView.swift:88)", repositoryFiles: ["ios/Checkout/CheckoutView.swift"], platform: "ios" });
+    expect(result.frames[0].repositoryPath).toBe("ios/Checkout/CheckoutView.swift");
+    expect(result.requirements[0].name).toContain("dSYM");
+  });
+});

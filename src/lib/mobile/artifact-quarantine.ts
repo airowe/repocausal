@@ -1,0 +1,111 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { sha256 } from "@/lib/hash";
+
+export interface QuarantinedArtifact {
+  id: string;
+  filename: string;
+  bytes: number;
+  kind: "json" | "xml" | "text" | "zip" | "gzip" | "sqlite" | "plist" | "png" | "jpeg" | "pdf" | "unknown";
+  mediaType: string;
+  source: string;
+  quarantinedAt: string;
+  executable: false;
+  digest: string;
+}
+
+export class ArtifactQuarantine {
+  constructor(
+    private readonly root = process.env.REPOCAUSAL_QUARANTINE_DIR ?? path.join(process.cwd(), ".repocausal", "quarantine"),
+    private readonly maxBytes = Number(process.env.REPOCAUSAL_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024)
+  ) {}
+
+  async ingest(input: { content: Buffer | string; filename: string; source: string; mediaType?: string }): Promise<QuarantinedArtifact> {
+    const buffer = Buffer.isBuffer(input.content) ? input.content : Buffer.from(input.content);
+    if (buffer.length > this.maxBytes) throw new Error(`Artifact exceeds ${this.maxBytes} bytes`);
+    const filename = safeFilename(input.filename);
+    const digest = sha256(buffer);
+    const directory = path.join(this.root, digest);
+    const metadataPath = path.join(directory, "metadata.json");
+    try {
+      return JSON.parse(await fs.readFile(metadataPath, "utf8")) as QuarantinedArtifact;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const kind = detectKind(buffer, filename);
+    const artifact: QuarantinedArtifact = {
+      id: digest,
+      filename,
+      bytes: buffer.length,
+      kind,
+      mediaType: input.mediaType ?? mediaTypeFor(kind),
+      source: input.source.slice(0, 500),
+      quarantinedAt: new Date().toISOString(),
+      executable: false,
+      digest
+    };
+    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+    await fs.writeFile(path.join(directory, filename), buffer, { mode: 0o600 });
+    await fs.writeFile(metadataPath, `${JSON.stringify(artifact, null, 2)}\n`, { mode: 0o600 });
+    return artifact;
+  }
+
+  async list(): Promise<QuarantinedArtifact[]> {
+    const names = await fs.readdir(this.root).catch(() => [] as string[]);
+    const artifacts: QuarantinedArtifact[] = [];
+    for (const name of names.filter((item) => /^[a-f0-9]{64}$/.test(item))) {
+      const artifact = await this.get(name);
+      if (artifact) artifacts.push(artifact);
+    }
+    return artifacts.sort((left, right) => right.quarantinedAt.localeCompare(left.quarantinedAt));
+  }
+
+  async get(id: string): Promise<QuarantinedArtifact | null> {
+    if (!/^[a-f0-9]{64}$/.test(id)) return null;
+    try {
+      return JSON.parse(await fs.readFile(path.join(this.root, id, "metadata.json"), "utf8")) as QuarantinedArtifact;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
+  async readText(id: string, maxBytes = 64_000): Promise<string | null> {
+    const artifact = await this.get(id);
+    if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
+    const buffer = await fs.readFile(path.join(this.root, id, artifact.filename));
+    return buffer.subarray(0, maxBytes).toString("utf8");
+  }
+}
+
+function safeFilename(value: string): string {
+  const base = path.basename(value).replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "");
+  if (!base || base.length > 180) throw new Error("Artifact filename is invalid");
+  return base;
+}
+
+function detectKind(buffer: Buffer, filename: string): QuarantinedArtifact["kind"] {
+  const lower = filename.toLowerCase();
+  if (buffer.subarray(0, 4).toString("binary") === "PK\u0003\u0004") return "zip";
+  if (buffer.subarray(0, 2).toString("hex") === "1f8b") return "gzip";
+  if (buffer.subarray(0, 15).toString("utf8") === "SQLite format 3") return "sqlite";
+  if (buffer.subarray(0, 6).toString("binary") === "bplist") return "plist";
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "png";
+  if (buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "jpeg";
+  if (buffer.subarray(0, 4).toString("utf8") === "%PDF") return "pdf";
+  const head = buffer.subarray(0, 512).toString("utf8").trimStart();
+  if (lower.endsWith(".json") || head.startsWith("{") || head.startsWith("[")) {
+    try { JSON.parse(buffer.toString("utf8")); return "json"; } catch { /* not complete JSON */ }
+  }
+  if (lower.endsWith(".xml") || head.startsWith("<?xml") || head.startsWith("<plist")) return head.startsWith("<plist") ? "plist" : "xml";
+  if (!buffer.includes(0)) return "text";
+  return "unknown";
+}
+
+function mediaTypeFor(kind: QuarantinedArtifact["kind"]): string {
+  return {
+    json: "application/json", xml: "application/xml", text: "text/plain", zip: "application/zip",
+    gzip: "application/gzip", sqlite: "application/vnd.sqlite3", plist: "application/x-plist",
+    png: "image/png", jpeg: "image/jpeg", pdf: "application/pdf", unknown: "application/octet-stream"
+  }[kind];
+}

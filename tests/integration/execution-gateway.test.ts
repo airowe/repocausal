@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import { expectExecutionEvidence, expectProviderDescriptor } from "../contracts/provider-contract";
 import type { CommandResult, CommandRunner } from "@/lib/execution/types";
@@ -39,6 +41,32 @@ describe("execution gateway", () => {
     expectExecutionEvidence(evidence, "revyl");
     expect(evidence.status).toBe("completed");
     expect(runner.calls.at(-1)?.args).toEqual(["test", "run", "checkout-crash", "--json", "--build", "--device-model", "iPhone 16", "--os-version", "iOS 18.5"]);
+  });
+
+  it("collects and quarantines Revyl run evidence when requested", async () => {
+    const runner = new FakeRunner((executable, args) => {
+      if (executable !== "revyl") return {};
+      if (args[0] === "test") return { stdout: '{"task_id":"task-123"}' };
+      if (args[0] === "run" && args[1] === "logs") return { stdout: '{"logs":"device log"}' };
+      if (args[0] === "run" && args[1] === "summary") return { stdout: '{"summary":"passed"}' };
+      return {};
+    });
+    const quarantineDir = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-revyl-"));
+    try {
+      const evidence = await createDefaultGateway(runner).execute({
+        providerId: "revyl",
+        repositoryPath: process.cwd(),
+        allowExternal: true,
+        parameters: { testName: "checkout-crash", collectRunEvidence: true, quarantineDir }
+      });
+      expectExecutionEvidence(evidence, "revyl");
+      expect(evidence.metadata.taskId).toBe("task-123");
+      expect(evidence.steps.filter((step) => step.phase === "artifact")).toHaveLength(2);
+      expect(evidence.artifacts).toHaveLength(2);
+      expect(await fs.readdir(quarantineDir)).toHaveLength(2);
+    } finally {
+      await fs.rm(quarantineDir, { recursive: true, force: true });
+    }
   });
 
   it("uses a secure OCI command and verifies red to green", async () => {

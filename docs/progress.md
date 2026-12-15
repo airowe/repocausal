@@ -177,3 +177,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an authenticated merge route.
 - Split operations remain unimplemented because the inbox does not store an event-level timeline.
 - Notification delivery is library-only; no message is sent automatically from intake.
+
+## Milestone D progress
+
+- Added mobile stack parsing for JS/React Native, Android, iOS and Flutter.
+- Added Android ProGuard class and method mapping plus explicit required-artifact plans for iOS dSYMs, Hermes source maps and Flutter symbols.
+- Added private, content-addressed artifact quarantine with digest metadata, size limits and no execution path.
+- Added optional Revyl run-evidence collection for device logs and summaries, quarantined with hashes.
+- Added symbolication planning to the incident inbox.
+- Added tests for parsing, ProGuard mapping, iOS requirements, quarantine idempotency, size limits and Revyl evidence.
+- Remaining Milestone D work: live device-cloud credentials, native iOS symbolication with atos/dwarfdump, Hermes and Flutter source lookup, Expo simulator handoff and BrowserStack.

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Search, ShieldCheck, Smartphone, TerminalSquare } from "lucide-react";
 import type { StoredIncident } from "@/lib/intake/types";
+import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,9 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     return matchesSource && haystack.includes(query.toLowerCase());
   });
   const selected = items.find((incident) => incident.id === selectedId) ?? filtered[0] ?? items[0] ?? null;
+  const selectedStack = selected?.stackTrace ?? "";
+  const selectedPlatform = (selected?.platform ?? "unknown") as CrashPlatform;
+  const symbolication = selectedStack ? symbolicateCrash({ stack: selectedStack, repositoryFiles: [], platform: selectedPlatform }) : null;
 
   async function updateStatus(status: StoredIncident["status"]) {
     if (!selected || !canRespond) return;
@@ -160,6 +164,21 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                     </div>
                   )}
                 </section>
+
+                {symbolication && (
+                  <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+                    <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Symbolication plan</h2><Badge variant="outline">{symbolication.platform} · {symbolication.frames.length} frames</Badge></div>
+                    <div className="mt-2 rounded border border-amber/20 bg-amber/[0.04] p-2 text-[9px] leading-4 text-amber">{symbolication.requirements[0]?.name}: {symbolication.requirements[0]?.detail}</div>
+                    <div className="mt-2 max-h-44 space-y-1 overflow-auto">
+                      {symbolication.frames.slice(0, 12).map((frame) => (
+                        <div key={frame.index} className="grid gap-1 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px] md:grid-cols-[180px_minmax(0,1fr)]">
+                          <span className="mono truncate text-muted">{frame.functionName}</span>
+                          <span className="mono truncate text-faint">{frame.file ?? "native frame"}{frame.line ? `:${frame.line}` : ""} · {frame.resolved ? "resolved" : frame.reason}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
                   <section className="rounded-lg border border-line bg-panel p-4">

@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { TestEnvironmentManager } from "@/lib/environments/test-environment";
 import { looksLikeSecretPath } from "@/lib/ingestion/redact";
+import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { ExecutionGateway } from "./gateway";
 import type { CommandResult, CommandRunner, ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
 
@@ -230,6 +231,45 @@ class RevylAdapter extends CliProviderAdapter {
       }
     });
   }
+
+  override async execute(request: ExecutionRequest, runner: CommandRunner): Promise<ExecutionEvidence> {
+    const evidence = await super.execute(request, runner);
+    if (!booleanParam(request, "collectRunEvidence") || evidence.status !== "completed") return evidence;
+    const taskId = parseTaskId(evidence.steps[0]?.stdout ?? "");
+    if (!taskId) return { ...evidence, metadata: { ...evidence.metadata, evidenceCollection: "run id missing" } };
+    const logs = await runner.run("revyl", ["run", "logs", taskId, "--json"], { cwd: request.repositoryPath, timeoutMs: request.timeoutMs ?? 300_000 });
+    const summary = await runner.run("revyl", ["run", "summary", taskId, "--json"], { cwd: request.repositoryPath, timeoutMs: request.timeoutMs ?? 300_000 });
+    const steps: ExecutionEvidence["steps"] = [
+      ...evidence.steps,
+      { phase: "artifact", command: ["revyl", "run", "logs", taskId, "--json"], exitCode: logs.exitCode, durationMs: logs.durationMs, stdout: truncate(logs.stdout), stderr: truncate(logs.stderr) },
+      { phase: "artifact", command: ["revyl", "run", "summary", taskId, "--json"], exitCode: summary.exitCode, durationMs: summary.durationMs, stdout: truncate(summary.stdout), stderr: truncate(summary.stderr) }
+    ];
+    const quarantine = new ArtifactQuarantine(stringParam(request, "quarantineDir") || undefined);
+    const artifacts = [...evidence.artifacts];
+    if (logs.stdout) {
+      const artifact = await quarantine.ingest({ content: logs.stdout, filename: `revyl-${taskId}-logs.json`, source: "revyl" });
+      artifacts.push({ name: "revyl-logs", path: artifact.id, url: null, digest: artifact.digest });
+    }
+    if (summary.stdout) {
+      const artifact = await quarantine.ingest({ content: summary.stdout, filename: `revyl-${taskId}-summary.json`, source: "revyl" });
+      artifacts.push({ name: "revyl-summary", path: artifact.id, url: null, digest: artifact.digest });
+    }
+    return {
+      ...evidence,
+      status: logs.exitCode === 0 && summary.exitCode === 0 ? "completed" : "failed",
+      steps,
+      artifacts,
+      metadata: { ...evidence.metadata, taskId }
+    };
+  }
+}
+
+function parseTaskId(output: string): string | null {
+  try {
+    const value = JSON.parse(output) as Record<string, unknown>;
+    for (const key of ["task_id", "taskId", "run_id", "runId", "id"]) if (typeof value[key] === "string" || typeof value[key] === "number") return String(value[key]);
+  } catch { /* fall through to text extraction */ }
+  return /(?:task|run)[_-]?id["'\s:]+([a-zA-Z0-9-]+)/i.exec(output)?.[1] ?? null;
 }
 
 class ExpoAdapter extends CliProviderAdapter {

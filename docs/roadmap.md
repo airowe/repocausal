@@ -314,6 +314,8 @@ Exit: a real monitoring alert can create an investigation and return a verified 
 
 ### Milestone D: real mobile execution
 
+**Status: partially implemented.** Stack parsing, ProGuard mapping, artifact quarantine and Revyl evidence collection are present. Real device-cloud runs, native dSYM resolution, Hermes/Flutter source lookup and BrowserStack remain.
+
 - Revyl adapter live.
 - Expo build/simulator path.
 - Artifact quarantine.

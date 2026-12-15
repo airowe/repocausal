@@ -36,6 +36,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Context atlas showing token composition, largest files, and documentation/ADR surfaces, plus a local context-pressure simulator.
 - Interactive hypothesis-to-evidence navigation and live request timing with cancellation.
 - Independent Savant patch critiques for cached repairs, displayed separately from the deterministic local review.
+- Mobile crash parsing, ProGuard symbolication, debug-artifact requirements, quarantined provider evidence, and Revyl/Expo execution adapters.
 - Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a signed-cookie inbox, role-based status lifecycle, retention audit and investigation handoff.
 - GitHub App authentication with installation-token caching, an admin repository picker, and a `CodeHost` seam for draft PRs, inline comments and check runs.
 - Ownership lookup from the CLI: git blame, CODEOWNERS, rollback candidates and a notification draft. Nothing is sent or reverted.
