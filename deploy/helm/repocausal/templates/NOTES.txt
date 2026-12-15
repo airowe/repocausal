@@ -1,0 +1,10 @@
+RepoCausal is installed.
+
+Health check:
+  kubectl port-forward svc/{{ include "repocausal.fullname" . }} 3000:{{ .Values.service.port }}
+
+Then open http://localhost:3000/api/health.
+
+The inbox requires tokens and a session secret in the existing Secret
+({{ .Values.existingSecret }}). Set REPOCAUSAL_AIR_GAPPED=1 to disable external
+providers and notification sinks.

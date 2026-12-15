@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderCapability, ProviderDescriptor } from "./types";
 import { redactSecrets } from "@/lib/ingestion/redact";
 import { nodeCommandRunner } from "./runner";
+import { airGappedProviderError } from "@/lib/runtime/policy";
 
 const REDACTED = "[REDACTED]";
 const SHORTEST_REDACTED_OUTPUT_VALUE = 6;
@@ -45,6 +46,8 @@ export class ExecutionGateway {
 }
 
 function assertPermitted(provider: ProviderDescriptor, request: ExecutionRequest): void {
+  const airGapped = airGappedProviderError(provider);
+  if (airGapped) throw new Error(airGapped);
   if (request.patch && !provider.capabilities.includes("apply-patch")) {
     throw new Error(`${provider.label} does not support applying a patch; push it to a ref the provider can run`);
   }

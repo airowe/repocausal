@@ -9,6 +9,7 @@ import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { verifyPatch } from "../src/lib/analysis/verify-patch";
 import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
 import { collectOwnership } from "../src/lib/ownership/ownership";
+import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
@@ -105,6 +106,24 @@ program
     });
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
+  });
+
+const audit = program.command("audit").description("Export incident and retention audit records");
+
+audit
+  .command("export")
+  .option("--out <file>", "write the export")
+  .option("--json", "emit JSON instead of Markdown")
+  .action(async (options: { out?: string; json?: boolean }) => {
+    const entries = await collectAuditEntries();
+    const content = options.json ? JSON.stringify(entries, null, 2) + "\n" : auditToMarkdown(entries);
+    if (options.out) {
+      await fs.mkdir(path.dirname(path.resolve(options.out)), { recursive: true });
+      await fs.writeFile(path.resolve(options.out), content, "utf8");
+      console.log(`Wrote ${entries.length} audit entries to ${options.out}`);
+    } else {
+      process.stdout.write(content);
+    }
   });
 
 program

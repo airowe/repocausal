@@ -1,4 +1,5 @@
 import type { IncidentSeverity, IncidentSource } from "@/lib/intake/types";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 export interface NotificationIncident {
   id: string;
@@ -69,6 +70,7 @@ export class PagerDutySink implements NotificationSink {
 }
 
 export function sinksFromEnvironment(fetchImpl: Fetch = fetch): NotificationSink[] {
+  if (isAirGapped()) return [];
   const sinks: NotificationSink[] = [];
   if (process.env.REPOCAUSAL_SLACK_WEBHOOK_URL) sinks.push(new SlackSink(process.env.REPOCAUSAL_SLACK_WEBHOOK_URL, fetchImpl));
   if (process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL) sinks.push(new TeamsSink(process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL, fetchImpl));

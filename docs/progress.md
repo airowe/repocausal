@@ -187,3 +187,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added symbolication planning to the incident inbox.
 - Added tests for parsing, ProGuard mapping, iOS requirements, quarantine idempotency, size limits and Revyl evidence.
 - Remaining Milestone D work: live device-cloud credentials, native iOS symbolication with atos/dwarfdump, Hermes and Flutter source lookup, Expo simulator handoff and BrowserStack.
+
+## Milestone E progress
+
+- Added an air-gapped runtime policy that rejects external providers and suppresses notification sinks.
+- Added an audit export that combines incident status history with retention deletion records, available as Markdown or JSON through the CLI.
+- Added a hardened Helm chart with non-root execution, dropped capabilities, read-only root filesystem, probes, PVC persistence, external Secret wiring and air-gapped values.
+- Added Helm deployment documentation.
+- Remaining Milestone E work: OIDC/SAML SSO, team mapping, multi-tenant isolation, customer-managed keys and a PostgreSQL metadata store.
