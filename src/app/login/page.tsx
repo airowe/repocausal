@@ -1,0 +1,27 @@
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/server";
+import { LoginForm } from "@/components/auth/login-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const next = safeNext(Array.isArray(params.next) ? params.next[0] : params.next);
+  if (await getSession()) redirect(next);
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-6">
+          <div className="text-[10px] uppercase tracking-[0.14em] text-amber">RepoCausal</div>
+          <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">Incident inbox access</h1>
+          <p className="mt-2 text-[11px] leading-5 text-muted">Enter the access token configured by the operator. The session is stored in an HTTP-only signed cookie.</p>
+        </div>
+        <LoginForm next={next} />
+      </div>
+    </main>
+  );
+}
+
+function safeNext(value: string | undefined): string {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/inbox";
+}

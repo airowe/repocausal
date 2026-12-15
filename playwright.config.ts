@@ -6,13 +6,13 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:3210",
     trace: "on-first-retry"
   },
   webServer: {
-    command: "pnpm dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
+    command: "REPOCAUSAL_INBOX_TOKEN=test-inbox-token REPOCAUSAL_SESSION_SECRET=test-session-secret-at-least-24-chars REPOCAUSAL_WEBHOOK_SECRET=test-webhook-secret REPOCAUSAL_INBOX_DIR=.repocausal/e2e-inbox pnpm dev --port 3210",
+    url: "http://localhost:3210",
+    reuseExistingServer: false,
     timeout: 120_000
   },
   projects: [

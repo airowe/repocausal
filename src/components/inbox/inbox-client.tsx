@@ -1,25 +1,57 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Search, Smartphone, TerminalSquare } from "lucide-react";
+import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Search, ShieldCheck, Smartphone, TerminalSquare } from "lucide-react";
 import type { StoredIncident } from "@/lib/intake/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function InboxClient({ incidents, initialId }: { incidents: StoredIncident[]; initialId?: string }) {
+export function InboxClient({ incidents, initialId, role, actor }: { incidents: StoredIncident[]; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string }) {
+  const router = useRouter();
+  const [items, setItems] = useState(incidents);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
   const [selectedId, setSelectedId] = useState(initialId ?? incidents[0]?.id ?? "");
   const [copied, setCopied] = useState(false);
-  const sources = useMemo(() => [...new Set(incidents.map((incident) => incident.source))].sort(), [incidents]);
-  const filtered = incidents.filter((incident) => {
+  const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const canRespond = role === "responder" || role === "admin";
+  const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
+  const filtered = items.filter((incident) => {
     const matchesSource = source === "all" || incident.source === source;
     const haystack = `${incident.title} ${incident.description} ${incident.service ?? ""} ${incident.repositoryHint ?? ""} ${incident.stackTrace ?? ""}`.toLowerCase();
     return matchesSource && haystack.includes(query.toLowerCase());
   });
-  const selected = incidents.find((incident) => incident.id === selectedId) ?? filtered[0] ?? incidents[0] ?? null;
+  const selected = items.find((incident) => incident.id === selectedId) ?? filtered[0] ?? items[0] ?? null;
+
+  async function updateStatus(status: StoredIncident["status"]) {
+    if (!selected || !canRespond) return;
+    setStatusUpdating(status);
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      const payload = await response.json() as { incident?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Update failed with ${response.status}`);
+      setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStatusUpdating(null);
+    }
+  }
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
 
   async function copyBrief() {
     if (!selected) return;
@@ -50,12 +82,16 @@ export function InboxClient({ incidents, initialId }: { incidents: StoredInciden
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-1.5 text-[11px] text-faint hover:text-muted"><ArrowLeft className="size-3" /> Investigation</Link>
           <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink"><Inbox className="size-3.5 text-amber" /> Incident inbox</span>
-          <Badge variant="outline">{incidents.length} signals</Badge>
+          <Badge variant="outline">{items.length} signals</Badge>
         </div>
-        <Link href="/benchmarks" className="text-[11px] text-faint hover:text-muted">Benchmarks</Link>
+        <div className="flex items-center gap-3">
+          <span className="mono flex items-center gap-1 text-[9px] text-faint"><ShieldCheck className="size-3 text-green" /> {actor} · {role}</span>
+          <button onClick={logout} className="flex items-center gap-1 text-[10px] text-faint hover:text-muted"><LogOut className="size-3" /> Sign out</button>
+          <Link href="/benchmarks" className="text-[11px] text-faint hover:text-muted">Benchmarks</Link>
+        </div>
       </div>
 
-      {incidents.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyInbox />
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -101,12 +137,19 @@ export function InboxClient({ incidents, initialId }: { incidents: StoredInciden
                     <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">{selected.title}</h1>
                     <div className="mono mt-1 text-[9px] text-faint">{selected.service ?? "unknown service"} · {selected.repositoryHint ?? "no repository hint"} · last seen {new Date(selected.lastSeenAt).toLocaleString()}</div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(["triaged", "investigating", "resolved", "ignored"] as const).map((status) => (
+                      <Button key={status} aria-pressed={selected.status === status} variant={selected.status === status ? "amber" : "secondary"} size="sm" disabled={!canRespond || statusUpdating !== null} onClick={() => updateStatus(status)}>
+                        {statusUpdating === status ? <Loader2 className="animate-spin" /> : null}{status}
+                      </Button>
+                    ))}
                     <Button variant="secondary" size="sm" onClick={copyBrief}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy brief"}</Button>
                     <Button asChild variant="amber" size="sm"><Link href={`/?intake=${selected.id}`}>Investigate</Link></Button>
                   </div>
                 </div>
 
+                {actionError && <div className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
+                {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status changes require a responder or admin session.</div>}
                 <section className="mt-5 rounded-lg border border-line bg-panel p-4">
                   <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Report</h2>
                   <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-muted">{selected.description || "No description was supplied."}</p>

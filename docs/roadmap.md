@@ -281,6 +281,8 @@ Acceptance:
 
 ### Milestone A: trustworthy baseline
 
+**Status: implemented except full tenant isolation and a live Docker contract run.**
+
 - Inbox authentication and lifecycle.
 - CI workflow.
 - Shared provider contract suite.

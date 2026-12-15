@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import { createDefaultGateway } from "@/lib/execution/adapters";
+import { expectExecutionEvidence, expectProviderDescriptor } from "../contracts/provider-contract";
 import type { CommandResult, CommandRunner } from "@/lib/execution/types";
 
 class FakeRunner implements CommandRunner {
@@ -17,6 +18,7 @@ describe("execution gateway", () => {
   it("lists grounded providers and fail-closed device clouds", async () => {
     const runner = new FakeRunner((executable) => executable === "docker" || executable === "podman" ? { exitCode: 1 } : {});
     const providers = await createDefaultGateway(runner).providers();
+    for (const provider of providers) expectProviderDescriptor(provider);
     expect(providers.find((item) => item.id === "local")?.available).toBe(true);
     expect(providers.find((item) => item.id === "revyl")?.available).toBe(true);
     expect(providers.find((item) => item.id === "expo")?.available).toBe(true);
@@ -34,7 +36,7 @@ describe("execution gateway", () => {
       requiredCapabilities: ["ios-simulator"],
       parameters: { testName: "checkout-crash", build: true, deviceModel: "iPhone 16", osVersion: "iOS 18.5" }
     });
-    expect(evidence.provider.id).toBe("revyl");
+    expectExecutionEvidence(evidence, "revyl");
     expect(evidence.status).toBe("completed");
     expect(runner.calls.at(-1)?.args).toEqual(["test", "run", "checkout-crash", "--json", "--build", "--device-model", "iPhone 16", "--os-version", "iOS 18.5"]);
   });
@@ -58,6 +60,7 @@ describe("execution gateway", () => {
       testCommand: "pnpm test",
       parameters: { image: "node:24-bookworm-slim" }
     });
+    expectExecutionEvidence(evidence, "oci");
     expect(evidence.status).toBe("verified");
     expect(evidence.cleanup).toBe("confirmed");
     const dockerCall = runner.calls.find((call) => call.executable === "docker" && call.args[0] === "run");
@@ -80,6 +83,7 @@ describe("execution gateway", () => {
       repositoryPath: process.cwd(),
       parameters: { workflow: "verify.yml", ref: "main", inputs: { case: "RC-02" } }
     });
+    expectExecutionEvidence(evidence, "github-actions");
     expect(evidence.status).toBe("completed");
     expect(evidence.metadata.runId).toBe("123");
     expect(runner.calls.some((call) => call.args.join(" ") === "workflow run verify.yml --ref main --raw-field case=RC-02")).toBe(true);
@@ -94,12 +98,14 @@ describe("execution gateway", () => {
       repositoryPath: process.cwd(),
       parameters: { workflowFile: ".eas/workflows/verify.yml", ref: "main", inputs: { case: "RC-02" } }
     });
+    expectExecutionEvidence(evidence, "expo");
     expect(evidence.status).toBe("completed");
     expect(runner.calls.at(-1)?.args).toEqual(["workflow:run", ".eas/workflows/verify.yml", "--non-interactive", "--wait", "--json", "--ref", "main", "-F", "case=RC-02"]);
   });
 
   it("returns capability-unavailable instead of pretending Shipyard ran", async () => {
     const evidence = await createDefaultGateway(new FakeRunner()).execute({ providerId: "shipyard", repositoryPath: process.cwd() });
+    expectExecutionEvidence(evidence, "shipyard");
     expect(evidence.status).toBe("capability-unavailable");
     expect(evidence.steps[0].stderr).toContain("No Shipyard CLI");
   });

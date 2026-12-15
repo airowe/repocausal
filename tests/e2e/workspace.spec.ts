@@ -158,11 +158,38 @@ test("independent Savant critic is visible with the verified repair", async ({ p
   await expect(page.getByText(/confidence/i).last()).toBeVisible();
 });
 
-test("incident inbox exposes the authenticated ingestion contract", async ({ page }) => {
-  await page.goto("/inbox");
-  await expect(page.getByText("Incident inbox")).toBeVisible();
-  await expect(page.getByText("No incident signals yet")).toBeVisible();
-  await expect(page.getByText("POST /api/webhooks/incidents?source=sentry")).toBeVisible();
+test("incident inbox requires login and supports the incident lifecycle", async ({ page, request }) => {
+  const inboxDir = ".repocausal/e2e-inbox";
+  const fsp = await import("node:fs/promises");
+  await fsp.rm(inboxDir, { recursive: true, force: true });
+  try {
+    const ingested = await request.post("/api/webhooks/incidents?source=generic", {
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      data: {
+        id: "e2e-incident-1",
+        title: "Checkout crash after update",
+        description: "The checkout screen crashed after the latest release.",
+        severity: "high",
+        service: "checkout",
+        repository: "mobile/checkout",
+        platform: "ios",
+        stack_trace: "at CheckoutView.render(CheckoutView.swift:42)"
+      }
+    });
+    expect([200, 202]).toContain(ingested.status());
+
+    await page.goto("/inbox");
+    await expect(page).toHaveURL(/\/login/);
+    await page.getByLabel("Access token").fill("test-inbox-token");
+    await page.getByRole("button", { name: "Unlock inbox" }).click();
+    await expect(page.getByText("Incident inbox")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
+    await expect(page.getByText(/inbox-admin · admin/)).toBeVisible();
+    await page.getByRole("button", { name: "triaged", exact: true }).click();
+    await expect(page.getByRole("button", { name: "triaged", exact: true })).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await fsp.rm(inboxDir, { recursive: true, force: true });
+  }
 });
 
 test("flagship graph opens with every node inside the frame and a root-cause spine", async ({ page }) => {

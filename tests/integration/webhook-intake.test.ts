@@ -65,9 +65,18 @@ describe("webhook intake", () => {
     const stored = await new IncidentInbox().get(firstBody.incidentId);
     expect(stored?.platform).toBe("ios");
     expect(stored?.description).not.toContain("supersecretvalue");
+    const updated = await new IncidentInbox().updateStatus(firstBody.incidentId, "triaged", "responder@example.com");
+    expect(updated?.status).toBe("triaged");
+    expect(updated?.statusHistory.at(-1)).toMatchObject({ status: "triaged", by: "responder@example.com" });
     const file = path.join(root, "incidents", `${firstBody.incidentId}.json`);
     const stat = await fs.stat(file);
     expect(stat.mode & 0o777).toBe(0o600);
+    const record = JSON.parse(await fs.readFile(file, "utf8"));
+    record.lastSeenAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    await fs.writeFile(file, JSON.stringify(record));
+    expect(await new IncidentInbox().prune(1)).toBe(1);
+    expect(await new IncidentInbox().list()).toHaveLength(0);
+    expect(await fs.readFile(path.join(root, "audit", "deletions.jsonl"), "utf8")).toContain("retention:1d");
   });
 
   it("rejects missing authorization and oversized or malformed bodies", async () => {

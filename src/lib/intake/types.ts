@@ -51,6 +51,11 @@ export const StoredIncidentSchema = IncidentSignalSchema.extend({
   lastSeenAt: z.string(),
   occurrences: z.number().int().positive(),
   status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
+  statusHistory: z.array(z.object({
+    status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
+    at: z.string(),
+    by: z.string()
+  })).default([]),
   triage: z.object({
     likelyMobile: z.boolean(),
     hasStackTrace: z.boolean(),

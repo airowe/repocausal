@@ -43,7 +43,8 @@ export class IncidentInbox {
             lastSeenAt: now,
             occurrences: existing.occurrences + 1,
             rawPayloadHash,
-            triage
+            triage,
+            statusHistory: existing.statusHistory
           }
         : {
             ...signal,
@@ -55,6 +56,7 @@ export class IncidentInbox {
             lastSeenAt: now,
             occurrences: 1,
             status: "new",
+            statusHistory: [{ status: "new", at: now, by: "webhook" }],
             triage
           };
       await writePrivateJson(file, StoredIncidentSchema.parse(stored));
@@ -80,19 +82,43 @@ export class IncidentInbox {
     return readIncident(path.join(this.root, "incidents", `${id}.json`));
   }
 
-  async updateStatus(id: string, status: StoredIncident["status"]): Promise<StoredIncident | null> {
+  async updateStatus(id: string, status: StoredIncident["status"], actor: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
     const release = await acquireLock(`${file}.lock`);
     try {
       const incident = await readIncident(file);
       if (!incident) return null;
-      const next = { ...incident, status };
+      const next = {
+        ...incident,
+        status,
+        statusHistory: [...incident.statusHistory, { status, at: new Date().toISOString(), by: actor }]
+      };
       await writePrivateJson(file, StoredIncidentSchema.parse(next));
       return next;
     } finally {
       await release();
     }
+  }
+
+  async prune(retentionDays: number): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const incidentsDir = path.join(this.root, "incidents");
+    const auditFile = path.join(this.root, "audit", "deletions.jsonl");
+    const cutoff = Date.now() - retentionDays * 86_400_000;
+    let removed = 0;
+    for (const name of await fs.readdir(incidentsDir).catch(() => [] as string[])) {
+      if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
+      const file = path.join(incidentsDir, name);
+      const incident = await readIncident(file);
+      if (!incident || Date.parse(incident.lastSeenAt) >= cutoff) continue;
+      await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
+      await fs.appendFile(auditFile, `${JSON.stringify({ id: incident.id, source: incident.source, lastSeenAt: incident.lastSeenAt, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
+`, { mode: 0o600 });
+      await fs.rm(file, { force: true });
+      removed += 1;
+    }
+    return removed;
   }
 }
 

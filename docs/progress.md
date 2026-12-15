@@ -141,3 +141,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Defined control-plane, execution-plane and evidence-plane responsibilities.
 - Prioritized inbox security and CI before broader integrations.
 - Set GitHub PR workflow, a real mobile provider run and signed telemetry intake as the next product milestones.
+
+## Milestone A
+
+- Added signed HTTP-only inbox sessions with admin and viewer roles, rate-limited login, logout and role-gated status changes.
+- Added incident status history, a PATCH route, retention pruning and deletion audit records.
+- Added a committed GitHub Actions workflow for install, typecheck, lint, tests, build, published benchmark replay and Playwright.
+- Added a shared provider descriptor/evidence contract suite.
+- Added an opt-in live OCI contract test gated by `REPOCAUSAL_DOCKER_CONTRACT=1`.
+- Remaining Milestone A gaps: tenant isolation and an actual live Docker contract run in this session.

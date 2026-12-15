@@ -138,6 +138,8 @@ Incidents live under `REPOCAUSAL_INBOX_DIR`, defaulting to `.repocausal/inbox`.
 
 Open the local [incident inbox](/inbox) to inspect a signal, copy an investigation brief, or hand it to the analysis dialog.
 
+The inbox requires authentication. Set `REPOCAUSAL_INBOX_TOKEN` for an admin session, optionally `REPOCAUSAL_VIEWER_TOKEN` for read-only access, and a `REPOCAUSAL_SESSION_SECRET` of at least 24 characters. Sessions are HTTP-only, SameSite=Lax signed cookies with an eight-hour lifetime. Responders and admins can change incident status; viewers cannot. `REPOCAUSAL_INBOX_RETENTION_DAYS` prunes old incidents and writes a deletion audit record.
+
 The webhook is authenticated. The `/inbox` page is **not**: anyone who can reach the server can read stored incidents. Keep the server on loopback or put it behind an authenticating proxy, and do not configure the webhook on a public demo.
 
 ## Handoff to analysis
