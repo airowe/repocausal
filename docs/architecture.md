@@ -174,3 +174,9 @@ The model-facing JSON Schema is intentionally separate from the domain schema. T
 - The incident inbox page has no authentication, and incident status cannot be changed from it.
 - Local filesystem caching is not a multi-tenant store.
 - The real-world OSS scale case is a seeded regression in a Zod snapshot. Its recorded 750,300-token replay is verified, while surrounding retrieval attempts were mixed. It is reported separately in [evaluation.md](evaluation.md).
+
+## Code-host seam
+
+`src/lib/codehost` defines a small `CodeHost` interface for draft pull requests, inline comments and check runs. The GitHub adapter uses the authenticated `gh` CLI through the shared command runner. Command construction is tested with a fake runner; no external PR or comment is created by the test suite.
+
+Vendor webhook authentication is separate from the gateway. GitHub `X-Hub-Signature-256` and Sentry `Sentry-Hook-Signature` are HMAC-SHA256 checks over the raw request body. The shared-secret header remains a fallback for generic senders.

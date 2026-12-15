@@ -10,8 +10,6 @@ export const maxDuration = 30;
 const MAX_BODY_BYTES = 1_000_000;
 
 export async function POST(request: Request) {
-  const authorization = verifyWebhookAuthorization(request.headers);
-  if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Webhook payload must be JSON." }, { status: 415 });
   }
@@ -19,6 +17,8 @@ export async function POST(request: Request) {
   if (declaredLength > MAX_BODY_BYTES) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
   const raw = await request.text();
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+  const authorization = verifyWebhookAuthorization(request.headers, raw);
+  if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
   let payload: unknown;
   try {
     payload = JSON.parse(raw);

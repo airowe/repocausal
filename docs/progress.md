@@ -150,3 +150,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a shared provider descriptor/evidence contract suite.
 - Added an opt-in live OCI contract test gated by `REPOCAUSAL_DOCKER_CONTRACT=1`.
 - Remaining Milestone A gaps: tenant isolation and an actual live Docker contract run in this session.
+
+## CodeHost and vendor signatures
+
+- Added a `CodeHost` seam for draft pull requests, inline review comments and check runs.
+- Added a GitHub CLI adapter with deterministic argument construction and fake-runner tests.
+- Added raw-body HMAC verification for GitHub `X-Hub-Signature-256` and Sentry `Sentry-Hook-Signature`.
+- Kept the shared-secret fallback for generic webhook senders.
+- No external PR, comment or check run was created during testing.

@@ -28,6 +28,13 @@ x-repocausal-secret: <secret>
 
 The route returns `503` when no secret is configured, `401` for a missing or wrong credential, `415` for a non-JSON body, `413` above 1 MB, and `400` for malformed JSON.
 
+Vendor HMAC signatures take precedence when present:
+
+- GitHub sends `X-Hub-Signature-256: sha256=<hmac>`. Set `REPOCAUSAL_GITHUB_WEBHOOK_SECRET`.
+- Sentry sends `Sentry-Hook-Signature`. Set `REPOCAUSAL_SENTRY_CLIENT_SECRET`.
+
+Both signatures are HMAC-SHA256 over the exact raw request body. RepoCausal verifies them before parsing JSON. If a signature header is present but its secret is not configured, the request fails closed with `503`.
+
 ## Supported sources
 
 Pass `?source=` or `x-repocausal-source` to pin an adapter. RepoCausal also detects common shapes.

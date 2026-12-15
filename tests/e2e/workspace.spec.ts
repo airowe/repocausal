@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Download } from "@playwright/test";
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
   await page.goto("/");
@@ -96,11 +96,15 @@ test("shareable replay state opens the autonomous review and stays in the URL", 
   await expect(page.getByText("Triage queue")).toBeVisible();
   await expect(page.getByText("Savant critic")).toBeVisible();
   await expect(page.getByText("aligned", { exact: true })).toBeVisible();
-  const downloaded = page.waitForEvent("download");
-  await page.getByRole("button", { name: /Audit bundle/ }).click();
-  const file = await downloaded;
-  expect(file.suggestedFilename()).toBe("RC-02-audit-bundle.json");
-  const bundle = JSON.parse(await (await import("node:fs/promises")).readFile(await file.path(), "utf8"));
+  let file: Download | undefined;
+  await expect(async () => {
+    [file] = await Promise.all([
+      page.waitForEvent("download", { timeout: 2_000 }),
+      page.getByRole("button", { name: /Audit bundle/ }).click()
+    ]);
+  }).toPass();
+  expect(file?.suggestedFilename()).toBe("RC-02-audit-bundle.json");
+  const bundle = JSON.parse(await (await import("node:fs/promises")).readFile(await file!.path(), "utf8"));
   expect(bundle.savantCritique.verdict).toBe("accept");
   await page.getByRole("tab", { name: /Source/ }).click();
   await expect.poll(() => page.url()).toContain("tab=source");
