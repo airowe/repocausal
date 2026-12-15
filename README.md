@@ -39,7 +39,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Mobile crash parsing, ProGuard symbolication, debug-artifact requirements, quarantined provider evidence, and Revyl/Expo execution adapters.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
 - Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a signed-cookie inbox, role-based status lifecycle, retention audit and investigation handoff.
-- GitHub App authentication with installation-token caching, an admin repository picker, and a `CodeHost` seam for draft PRs, inline comments and check runs.
+- GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
 - Ownership lookup from the CLI: git blame, CODEOWNERS, rollback candidates and a notification draft. Nothing is sent or reverted.
 - Experimental execution gateway, CLI only. The local checkout and Docker have run red to green for real. Revyl, Expo/EAS, CircleCI and GitHub Actions adapters are tested against a fake runner only, and the external ones need `--allow-external`. See [what is built](docs/provider-gateway.md).
 - Shareable replay links for case, workspace tab and selected evidence.

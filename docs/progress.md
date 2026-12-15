@@ -217,3 +217,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added an authenticated, tenant-scoped route and inbox action to deliver an incident to configured Slack, Teams or PagerDuty sinks.
 - Delivery remains explicit and user-triggered. No message is sent from webhook intake automatically.
+
+## Repair publication
+
+- Added an isolated branch-publication workflow: clone, patch, commit, optional push, draft PR, inline evidence comments and check run.
+- Added ref validation and cleanup in a temporary checkout.
+- Verified against a local bare Git remote with a fake CodeHost. No external repository was modified.
