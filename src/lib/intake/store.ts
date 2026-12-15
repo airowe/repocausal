@@ -44,7 +44,8 @@ export class IncidentInbox {
             occurrences: existing.occurrences + 1,
             rawPayloadHash,
             triage,
-            statusHistory: existing.statusHistory
+            statusHistory: existing.statusHistory,
+            mergedInto: existing.mergedInto
           }
         : {
             ...signal,
@@ -56,6 +57,7 @@ export class IncidentInbox {
             lastSeenAt: now,
             occurrences: 1,
             status: "new",
+            mergedInto: null,
             statusHistory: [{ status: "new", at: now, by: "webhook" }],
             triage
           };
@@ -66,13 +68,13 @@ export class IncidentInbox {
     }
   }
 
-  async list(limit = 200): Promise<StoredIncident[]> {
+  async list(limit = 200, options: { includeMerged?: boolean } = {}): Promise<StoredIncident[]> {
     const incidentsDir = path.join(this.root, "incidents");
     const names = await fs.readdir(incidentsDir).catch(() => [] as string[]);
     const incidents: StoredIncident[] = [];
     for (const name of names.filter((item) => /^[a-f0-9]{16}\.json$/.test(item))) {
       const incident = await readIncident(path.join(incidentsDir, name));
-      if (incident) incidents.push(incident);
+      if (incident && (options.includeMerged || !incident.mergedInto)) incidents.push(incident);
     }
     return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
   }
@@ -98,6 +100,37 @@ export class IncidentInbox {
       return next;
     } finally {
       await release();
+    }
+  }
+
+  async merge(sourceId: string, targetId: string, actor: string): Promise<StoredIncident | null> {
+    if (sourceId === targetId || !/^[a-f0-9]{16}$/.test(sourceId) || !/^[a-f0-9]{16}$/.test(targetId)) return null;
+    const files = [path.join(this.root, "incidents", `${sourceId}.json`), path.join(this.root, "incidents", `${targetId}.json`)].sort();
+    const releases: Array<() => Promise<void>> = [];
+    try {
+      for (const file of files) releases.push(await acquireLock(`${file}.lock`));
+      const source = await readIncident(files.find((file) => file.includes(sourceId))!);
+      const target = await readIncident(files.find((file) => file.includes(targetId))!);
+      if (!source || !target || source.mergedInto) return null;
+      const now = new Date().toISOString();
+      const nextTarget: StoredIncident = {
+        ...target,
+        occurrences: target.occurrences + source.occurrences,
+        tags: { ...target.tags, ...source.tags },
+        links: dedupeLinks([...target.links, ...source.links]),
+        statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }]
+      };
+      const nextSource: StoredIncident = {
+        ...source,
+        mergedInto: target.id,
+        status: "ignored",
+        statusHistory: [...source.statusHistory, { status: "ignored", at: now, by: `${actor} merged into ${target.id}` }]
+      };
+      await writePrivateJson(files.find((file) => file.includes(targetId))!, StoredIncidentSchema.parse(nextTarget));
+      await writePrivateJson(files.find((file) => file.includes(sourceId))!, StoredIncidentSchema.parse(nextSource));
+      return nextTarget;
+    } finally {
+      for (const release of releases.reverse()) await release();
     }
   }
 

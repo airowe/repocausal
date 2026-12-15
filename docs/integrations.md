@@ -170,3 +170,30 @@ The webhook route and inbox run anywhere the Node.js server runs, including CI a
 - Serverless deployments need durable storage if the inbox must survive instance recycling. The current store is local filesystem based.
 
 No committed GitHub Actions workflow currently exercises the endpoint, but the integration test suite does.
+
+## Per-source signatures and rotation
+
+Vendor-native GitHub and Sentry signatures are handled as described above. Other sources can use:
+
+```http
+x-repocausal-source: datadog
+x-repocausal-signature: sha256=<hmac-sha256-hex>
+```
+
+The secret comes from `REPOCAUSAL_<SOURCE>_WEBHOOK_SECRET`, for example `REPOCAUSAL_DATADOG_WEBHOOK_SECRET`. Comma-separate the current and previous secret during rotation; either is accepted until the old value is removed. The shared-secret header remains a fallback when no signature header is present.
+
+## Service mapping
+
+`REPOCAUSAL_SERVICE_MAP` accepts a JSON object or `data/service-map.json` can hold one:
+
+```json
+{ "checkout": "apps/checkout", "checkout-api": "services/checkout-api" }
+```
+
+Exact service names are matched case-insensitively. The longest matching `service/...` or `service-...` prefix is used otherwise.
+
+## Correlation and notifications
+
+Incidents deduplicate by source, external ID, fingerprint, service and title. Responders can merge a duplicate into a target incident through `POST /api/inbox/merge`; merged sources remain auditable but leave the active list. Splitting is not implemented because the inbox stores occurrence counts rather than an event-level timeline.
+
+`src/lib/notifications/sinks.ts` provides Slack, Teams and PagerDuty Events API v2 sinks plus a parallel dispatcher. Sink URLs and routing keys come from server-only environment variables. Tests use fake HTTP and send nothing externally.

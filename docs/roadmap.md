@@ -303,6 +303,8 @@ Exit: a developer can go from incident to reviewed draft PR without leaving Repo
 
 ### Milestone C: production signals
 
+**Status: partially implemented.** Per-source signatures and rotation, service mapping, incident merge and notification sinks are present. Native SDKs, automatic alert correlation, split operations, UI grouping and live notification delivery remain.
+
 - Signed telemetry sources.
 - Incident grouping.
 - Slack/Teams/PagerDuty notifications.

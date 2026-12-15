@@ -167,3 +167,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an HTTP-backed `GitHubApiCodeHost` for draft PRs, inline comments and check runs.
 - Added fake-fetch tests for JWT verification, token reuse, repository listing and PR publication.
 - Remaining Milestone B work: real App installation credentials, branch creation/push orchestration, check-run UI and an optional GitLab adapter.
+
+## Milestone C progress
+
+- Added generic per-source HMAC verification with comma-separated secret rotation for non-vendor senders.
+- Added service-to-repository mapping from `REPOCAUSAL_SERVICE_MAP` or `data/service-map.json`.
+- Added incident merge with audit history and merged-source exclusion from the active list.
+- Added Slack, Teams and PagerDuty notification sinks with bounded results and fake-HTTP tests.
+- Added an authenticated merge route.
+- Split operations remain unimplemented because the inbox does not store an event-level timeline.
+- Notification delivery is library-only; no message is sent automatically from intake.

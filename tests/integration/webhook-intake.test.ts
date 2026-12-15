@@ -68,6 +68,19 @@ describe("webhook intake", () => {
     const updated = await new IncidentInbox().updateStatus(firstBody.incidentId, "triaged", "responder@example.com");
     expect(updated?.status).toBe("triaged");
     expect(updated?.statusHistory.at(-1)).toMatchObject({ status: "triaged", by: "responder@example.com" });
+
+    const related = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      body: JSON.stringify({ ...payload, id: "related-crash", title: "Related checkout crash" })
+    }));
+    const relatedBody = await related.json() as { incidentId: string };
+    const merged = await new IncidentInbox().merge(relatedBody.incidentId, firstBody.incidentId, "responder@example.com");
+    expect(merged?.occurrences).toBe(3);
+    expect(merged?.statusHistory.at(-1)?.by).toContain(`merged ${relatedBody.incidentId}`);
+    expect((await new IncidentInbox().get(relatedBody.incidentId))?.mergedInto).toBe(firstBody.incidentId);
+    expect(await new IncidentInbox().list()).toHaveLength(1);
+
     const file = path.join(root, "incidents", `${firstBody.incidentId}.json`);
     const stat = await fs.stat(file);
     expect(stat.mode & 0o777).toBe(0o600);

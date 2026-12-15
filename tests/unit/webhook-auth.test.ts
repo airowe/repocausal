@@ -41,7 +41,19 @@ describe("vendor webhook signatures", () => {
   });
 
   it("retains the shared-secret fallback for non-vendor senders", () => {
-    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toEqual({ ok: true, source: "shared-secret" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toEqual({ ok: true, source: "generic" });
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer wrong" })).ok).toBe(false);
+  });
+
+  it("rotates per-source HMAC secrets without a downtime window", () => {
+    process.env.REPOCAUSAL_DATADOG_WEBHOOK_SECRET = "old-datadog,new-datadog";
+    const body = '{"alert":"latency"}';
+    const oldDigest = createHmac("sha256", "old-datadog").update(body).digest("hex");
+    const newDigest = createHmac("sha256", "new-datadog").update(body).digest("hex");
+    const headers = (digest: string) => new Headers({ "x-repocausal-source": "datadog", "x-repocausal-signature": `sha256=${digest}` });
+    expect(verifyWebhookAuthorization(headers(oldDigest), body)).toEqual({ ok: true, source: "datadog" });
+    expect(verifyWebhookAuthorization(headers(newDigest), body)).toEqual({ ok: true, source: "datadog" });
+    expect(verifyWebhookAuthorization(headers("0".repeat(64)), body).ok).toBe(false);
+    delete process.env.REPOCAUSAL_DATADOG_WEBHOOK_SECRET;
   });
 });

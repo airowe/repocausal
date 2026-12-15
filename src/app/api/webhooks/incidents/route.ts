@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { IncidentInbox } from "@/lib/intake/store";
+import { loadServiceMap, resolveRepositoryHint } from "@/lib/intake/service-map";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
   try {
     const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-repocausal-source");
     const signal = normalizeIncident(hint, payload);
+    if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
     const stored = await new IncidentInbox().ingest(signal, payload);
     return NextResponse.json({
       accepted: true,
