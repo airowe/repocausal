@@ -1,0 +1,89 @@
+import type { CodeHost, CodeHostAvailability, CodeHostDescriptor, CodeHostPublication, PublicationResult } from "./types";
+
+export interface GitLabConfig {
+  token?: string;
+  projectId?: string;
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+}
+
+export class GitLabCodeHost implements CodeHost {
+  descriptor: CodeHostDescriptor = { id: "gitlab", label: "GitLab", capabilities: ["draft-pull-request", "check-run", "labels"] };
+  private readonly token: string;
+  private readonly projectId: string;
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(config: GitLabConfig = {}) {
+    this.token = config.token ?? process.env.GITLAB_TOKEN ?? "";
+    this.projectId = config.projectId ?? process.env.GITLAB_PROJECT_ID ?? "";
+    this.baseUrl = (config.baseUrl ?? process.env.GITLAB_URL ?? "https://gitlab.com").replace(/\/$/, "");
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  async availability(): Promise<CodeHostAvailability> {
+    return this.token && this.projectId
+      ? { available: true, reason: null }
+      : { available: false, reason: "GITLAB_TOKEN and GITLAB_PROJECT_ID are required" };
+  }
+
+  async publish(publication: CodeHostPublication): Promise<PublicationResult> {
+    const project = encodeURIComponent(this.projectId);
+    try {
+      if (publication.kind === "pull-request") {
+        return this.request(publication.kind, `/api/v4/projects/${project}/merge_requests`, {
+          method: "POST",
+          body: JSON.stringify({
+            source_branch: publication.head,
+            target_branch: publication.base,
+            title: publication.draft ? `Draft: ${publication.title}` : publication.title,
+            description: publication.body,
+            labels: publication.labels?.join(",")
+          })
+        });
+      }
+      if (publication.kind === "inline-comment") {
+        return {
+          ok: false,
+          kind: publication.kind,
+          provider: "gitlab",
+          id: null,
+          url: null,
+          output: "",
+          error: "GitLab inline comments require base, start and head SHAs; use a merge-request note or extend the publication contract."
+        };
+      }
+      return this.request(publication.kind, `/api/v4/projects/${project}/statuses/${encodeURIComponent(publication.headSha)}`, {
+        method: "POST",
+        body: JSON.stringify({
+          state: publication.conclusion === "success" ? "success" : publication.conclusion === "failure" ? "failed" : "pending",
+          name: publication.name,
+          description: publication.title,
+          target_url: publication.detailsUrl
+        })
+      });
+    } catch (error) {
+      return { ok: false, kind: publication.kind, provider: "gitlab", id: null, url: null, output: "", error: error instanceof Error ? error.message : "GitLab request failed" };
+    }
+  }
+
+  private async request(kind: CodeHostPublication["kind"], pathname: string, init: RequestInit): Promise<PublicationResult> {
+    const response = await this.fetchImpl(`${this.baseUrl}${pathname}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", "PRIVATE-TOKEN": this.token, ...init.headers },
+      signal: AbortSignal.timeout(20_000)
+    });
+    const text = await response.text();
+    if (!response.ok) return { ok: false, kind, provider: "gitlab", id: null, url: null, output: text.slice(0, 500), error: `GitLab returned ${response.status}` };
+    const value = text ? JSON.parse(text) as Record<string, unknown> : {};
+    return {
+      ok: true,
+      kind,
+      provider: "gitlab",
+      id: value.id === undefined ? null : String(value.id),
+      url: typeof value.web_url === "string" ? value.web_url : typeof value.target_url === "string" ? value.target_url : null,
+      output: text.slice(0, 2_000),
+      error: null
+    };
+  }
+}

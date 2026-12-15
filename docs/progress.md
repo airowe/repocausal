@@ -234,3 +234,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant-scoped split with a new deduplicated incident, source audit history and merged-safe provenance.
 - Added an authenticated split route.
 - Verified splitting one occurrence out of a repeated incident. Split only covers events recorded by this version; older occurrence counts have no event-level identity.
+
+## GitLab CodeHost
+
+- Added a second CodeHost adapter for GitLab merge requests and commit statuses.
+- GitLab inline comments fail closed because the current publication contract does not carry base/start/head SHAs.
+- Added fake-HTTP tests for authentication, draft title, labels and status publication.
