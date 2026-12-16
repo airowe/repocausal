@@ -5,6 +5,7 @@ import { getIncidentStore } from "@/lib/intake/store-factory";
 import { dispatchNotifications, sinksFromEnvironment } from "@/lib/notifications/sinks";
 import { evaluateNotificationPolicy, loadNotificationPolicy } from "@/lib/notifications/policy";
 import { isSameOrigin } from "@/lib/http/same-origin";
+import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,5 +38,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (decision.decision === "approval-required") return NextResponse.json({ decision, error: "Notification policy requires explicit approval." }, { status: 409 });
   if (body.dryRun) return NextResponse.json({ decision, dryRun: true, results: [], delivered: 0 });
   const results = await dispatchNotifications(notification, sinks.filter((sink) => decision.sinkIds.includes(sink.id)));
-  return NextResponse.json({ decision, results, delivered: results.filter((item) => item.ok).length });
+  const delivered = results.filter((item) => item.ok).length;
+  let auditRecorded = true;
+  try {
+    await new EvidenceLedger().append({ kind: "notification-delivery", actor: session.sub, tenant: session.tenant, subject: incident.id, payload: { decision, results, delivered } });
+  } catch {
+    auditRecorded = false;
+  }
+  return NextResponse.json({ decision, results, delivered, auditRecorded });
 }

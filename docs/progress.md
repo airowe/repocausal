@@ -252,3 +252,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added sink allowlists, explicit approval gates and dry-run decisions.
 - Wired policy evaluation into the authenticated notification route.
 - Added policy matching and fallback tests.
+
+## Attested evidence ledger
+
+- Added a hash-chained evidence ledger with sequence, previous-hash, payload-hash and entry-hash verification.
+- Recorded notification decisions and delivery results from the authenticated notify route.
+- Added tamper-detection tests.
