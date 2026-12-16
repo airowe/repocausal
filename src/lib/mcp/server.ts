@@ -9,6 +9,7 @@ import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import { CausalMemory } from "@/lib/memory/causal-memory";
+import { blastRadius, buildCrossRepoGraph, findDependencyPath } from "@/lib/graph/cross-repo-graph";
 
 interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 interface RpcResponse { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } }
@@ -19,7 +20,8 @@ const TOOLS = [
   { name: "review_incident", description: "Run the deterministic local review on an incident JSON file.", inputSchema: { type: "object", properties: { analysisPath: { type: "string" } }, required: ["analysisPath"], additionalProperties: false } },
   { name: "ownership", description: "Blame a file range, resolve CODEOWNERS and draft rollback candidates.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, filePath: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["repositoryPath", "filePath", "startLine", "endLine"], additionalProperties: false } },
   { name: "audit_export", description: "Export the local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } }
+  { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } },
+  { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" }, tenant: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } }
 ] as const;
 
 export async function handleMcpRequest(request: RpcRequest, root = process.env.REPOCAUSAL_ROOT ?? process.cwd()): Promise<RpcResponse | null> {
@@ -67,6 +69,14 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
   }
   if (name === "search_causal_memory") {
     return new CausalMemory().search({ tenant: process.env.REPOCAUSAL_TENANT_ID ?? "default", query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
+  }
+  if (name === "trace_cross_repo_dependency") {
+    const manifestPath = await authorizedPath(requiredString(args, "manifestPath"), root);
+    const tenant = typeof args.tenant === "string" ? args.tenant : process.env.REPOCAUSAL_TENANT_ID ?? "default";
+    const graph = buildCrossRepoGraph(JSON.parse(await fs.readFile(manifestPath, "utf8")), tenant);
+    const from = requiredString(args, "from");
+    const to = typeof args.to === "string" ? args.to : null;
+    return { path: to ? findDependencyPath(graph, from, to) : null, blastRadius: blastRadius(graph, from), cycles: graph.cycles, nodes: graph.nodes.length, edges: graph.edges.length };
   }
   throw new Error(`Unknown tool: ${name}`);
 }

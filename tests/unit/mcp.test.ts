@@ -20,6 +20,12 @@ describe("RepoCausal MCP server", () => {
     tempDirs.push(root);
     await fs.mkdir(path.join(root, "repo", "src"), { recursive: true });
     await fs.writeFile(path.join(root, "repo", "src", "a.ts"), "export const a = 1;\n");
+    await fs.writeFile(path.join(root, "deps.json"), JSON.stringify({ repositories: [
+      { id: "a", service: "a", tenant: "default", dependsOn: ["b"] },
+      { id: "b", service: "b", tenant: "default", dependsOn: [] }
+    ] }));
+    const trace = await handleMcpRequest({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "trace_cross_repo_dependency", arguments: { manifestPath: "deps.json", from: "a", to: "b" } } }, root);
+    expect((trace?.result as { content: Array<{ text: string }> }).content[0].text).toContain('\"path\"');
     const scan = await handleMcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "scan_repository", arguments: { repositoryPath: "repo" } } }, root);
     expect(scan?.result).toMatchObject({ isError: false });
     expect((scan?.result as { content: Array<{ text: string }> }).content[0].text).toContain("repositoryHash");

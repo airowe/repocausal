@@ -307,3 +307,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added lease-based claims, expired-lease recovery, heartbeats, retry backoff, dead-lettering and a `runOnce` worker contract.
 - Added tests for exclusive leases, failed-attempt dead-lettering and persisted handler results.
 - This is the worker foundation for the incident-commander agent; the agent handler itself remains planned.
+
+## Cross-repository graph
+
+- Added a validated service/repository dependency graph with tenant filtering and cycle detection.
+- Added dependency-path search and reverse blast-radius analysis.
+- Exposed graph tracing through the MCP server under an authorized manifest path.
+- Added path, isolation, cycle and MCP tests.
