@@ -20,6 +20,9 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notifyState, setNotifyState] = useState<string | null>(null);
+  const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [grouping, setGrouping] = useState(false);
   const canRespond = role === "responder" || role === "admin";
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
   const filtered = items.filter((incident) => {
@@ -64,6 +67,50 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     } catch (error) {
       setNotifyState(null);
       setActionError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function splitSelected() {
+    if (!selected || !canRespond || selectedEventIds.length === 0) return;
+    setGrouping(true);
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}/split`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventIds: selectedEventIds })
+      });
+      const payload = await response.json() as { incident?: StoredIncident; source?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident || !payload.source) throw new Error(payload.error ?? `Split failed with ${response.status}`);
+      setItems((current) => [payload.incident!, ...current.map((incident) => incident.id === payload.source!.id ? payload.source! : incident)]);
+      setSelectedId(payload.incident.id);
+      setSelectedEventIds([]);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setGrouping(false);
+    }
+  }
+
+  async function mergeInto() {
+    if (!selected || !canRespond || !mergeTargetId) return;
+    setGrouping(true);
+    setActionError(null);
+    try {
+      const response = await fetch("/api/inbox/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceId: selected.id, targetId: mergeTargetId })
+      });
+      const payload = await response.json() as { incident?: StoredIncident; source?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Merge failed with ${response.status}`);
+      setItems((current) => current.filter((incident) => incident.id !== selected.id).map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+      setSelectedId(payload.incident.id);
+      setMergeTargetId("");
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setGrouping(false);
     }
   }
 
@@ -170,8 +217,31 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 </div>
 
                 {actionError && <div className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
-                {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status changes require a responder or admin session.</div>}
-                <section className="mt-5 rounded-lg border border-line bg-panel p-4">
+                {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
+
+                <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+                  <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Grouping</h2><span className="mono text-[8px] text-faint">{selected.events.length} recorded events</span></div>
+                  <div className="mt-2 max-h-44 space-y-1 overflow-auto">
+                    {selected.events.length > 0 ? selected.events.map((event) => (
+                      <label key={event.id} className="flex items-center gap-2 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px]">
+                        <input type="checkbox" checked={selectedEventIds.includes(event.id)} onChange={(change) => setSelectedEventIds((current) => change.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} disabled={!canRespond || grouping} className="accent-amber" />
+                        <span className="mono text-muted">{event.id}</span>
+                        <span className="text-faint">{event.externalId}</span>
+                        <span className="ml-auto mono text-faint">{new Date(event.at).toLocaleTimeString()}</span>
+                      </label>
+                    )) : <p className="text-[9px] text-faint">No event-level identity is available for this incident.</p>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button variant="secondary" size="sm" disabled={!canRespond || grouping || selectedEventIds.length === 0} onClick={splitSelected}>{grouping ? <Loader2 className="animate-spin" /> : null} Split selected ({selectedEventIds.length})</Button>
+                    <select value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)} disabled={!canRespond || grouping} className="h-7 rounded border border-line bg-[#080b0f] px-2 text-[9px] text-muted">
+                      <option value="">Merge this incident into…</option>
+                      {items.filter((incident) => incident.id !== selected.id).map((incident) => <option key={incident.id} value={incident.id}>{incident.id} · {incident.title.slice(0, 48)}</option>)}
+                    </select>
+                    <Button variant="secondary" size="sm" disabled={!canRespond || grouping || !mergeTargetId} onClick={mergeInto}>Merge</Button>
+                  </div>
+                </section>
+
+                <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Report</h2>
                   <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-muted">{selected.description || "No description was supplied."}</p>
                   {selected.stackTrace && (

@@ -181,6 +181,15 @@ test("incident inbox requires login and supports the incident lifecycle", async 
       }
     });
     expect([200, 202]).toContain(ingested.status());
+    const ingestedBody = await ingested.json() as { incidentId: string };
+    const duplicate = await request.post("/api/webhooks/incidents?source=generic", {
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      data: {
+        id: "e2e-incident-1", title: "Checkout crash after update", description: "The checkout screen crashed after the latest release.",
+        severity: "high", service: "checkout", repository: "mobile/checkout", platform: "ios", stack_trace: "at CheckoutView.render(CheckoutView.swift:42)"
+      }
+    });
+    expect(duplicate.status()).toBe(200);
 
     await page.goto("/inbox");
     await expect(page).toHaveURL(/\/login/);
@@ -191,6 +200,12 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await expect(page.getByText(/inbox-admin · admin/)).toBeVisible();
     await page.getByRole("button", { name: "triaged", exact: true }).click();
     await expect(page.getByRole("button", { name: "triaged", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: /Split selected/ }).click();
+    await expect(page.getByText("2 signals")).toBeVisible();
+    await page.locator("select").selectOption(ingestedBody.incidentId);
+    await page.getByRole("button", { name: "Merge", exact: true }).click();
+    await expect(page.getByText("1 signals")).toBeVisible();
   } finally {
     await fsp.rm(inboxDir, { recursive: true, force: true });
   }

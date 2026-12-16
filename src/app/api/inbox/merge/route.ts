@@ -17,6 +17,8 @@ export async function POST(request: Request) {
   if (!hasRole(session, "responder")) return NextResponse.json({ error: "Responder role required." }, { status: 403 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Valid sourceId and targetId are required." }, { status: 400 });
-  const incident = await (await getIncidentStore()).merge(body.data.sourceId, body.data.targetId, session.sub, session.tenant);
-  return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident merge failed." }, { status: 404 });
+  const store = await getIncidentStore();
+  const incident = await store.merge(body.data.sourceId, body.data.targetId, session.sub, session.tenant);
+  const source = incident ? await store.get(body.data.sourceId, session.tenant) : null;
+  return incident ? NextResponse.json({ incident, source }) : NextResponse.json({ error: "Incident merge failed." }, { status: 404 });
 }

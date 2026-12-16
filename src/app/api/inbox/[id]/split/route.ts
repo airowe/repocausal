@@ -20,5 +20,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const store = await getIncidentStore();
   if (!("split" in store)) return NextResponse.json({ error: "The configured store does not support splitting." }, { status: 501 });
   const incident = await store.split(id, body.data.eventIds, session.sub, session.tenant);
-  return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident split failed." }, { status: 404 });
+  const source = incident ? await store.get(id, session.tenant) : null;
+  return incident ? NextResponse.json({ incident, source }) : NextResponse.json({ error: "Incident split failed." }, { status: 404 });
 }
