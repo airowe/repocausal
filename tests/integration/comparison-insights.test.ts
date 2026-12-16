@@ -6,7 +6,8 @@ import {
   buildCausalPaths,
   buildContextDelta,
   buildRepairTournament,
-  projectContextBudget
+  projectContextBudget,
+  projectContextExclusions
 } from "@/lib/analysis/comparison-insights";
 
 describe("comparison insights", () => {
@@ -62,6 +63,16 @@ describe("comparison insights", () => {
     expect(paths[0].includesRootCause).toBe(true);
     expect(paths[0].nodeIds).toContain("root-cause");
     expect(paths.some((item) => !item.includesRootCause)).toBe(true);
+  });
+
+  it("projects explicit file exclusions without rerunning the model", async () => {
+    const receipt = JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")).contextReceipt;
+    const projection = projectContextExclusions(receipt, ["src/services/user-service.ts"], "src/services/user-service.ts", ["src/services/user-service.ts", "src/cache/user-cache.ts"]);
+    expect(projection.rootCauseRetained).toBe(false);
+    expect(projection.evidenceRetained).toBe(1);
+    expect(projection.evidenceTotal).toBe(2);
+    expect(projection.excludedFiles).toBe(1);
+    expect(projection.retainedTokens).toBeLessThan(receipt.estimatedTokens);
   });
 });
 

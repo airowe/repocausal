@@ -7,11 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { formatBytes, formatNumber } from "@/lib/utils";
-import { projectContextBudget } from "@/lib/analysis/comparison-insights";
+import { projectContextBudget, projectContextExclusions } from "@/lib/analysis/comparison-insights";
 
 export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }) {
   const [showExcluded, setShowExcluded] = useState(false);
   const [budgetPct, setBudgetPct] = useState(100);
+  const [excludedPaths, setExcludedPaths] = useState<string[]>([]);
   const receipt = analysis.contextReceipt;
   const excludedCounts = receipt.filesExcluded.reduce<Record<string, number>>((counts, file) => {
     counts[file.reason] = (counts[file.reason] ?? 0) + 1;
@@ -31,6 +32,12 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
   const protectedRetained = Object.values(projection.protectedRetained).filter(Boolean).length;
   const rootCauseRetained = projection.protectedRetained[analysis.rootCause.filePath] ?? false;
   const droppedByPath = new Map(receipt.filesIncluded.map((file) => [file.path, file]));
+  const excludedSet = new Set(excludedPaths);
+  const exclusionProjection = projectContextExclusions(receipt, excludedPaths, analysis.rootCause.filePath, analysis.evidence.map((item) => item.filePath));
+  const importantPaths = new Set([analysis.rootCause.filePath, ...analysis.evidence.map((item) => item.filePath)]);
+  const explorerFiles = [...receipt.filesIncluded]
+    .sort((left, right) => Number(importantPaths.has(right.path)) - Number(importantPaths.has(left.path)) || right.estimatedTokens - left.estimatedTokens)
+    .slice(0, 80);
 
   function exportReceipt() {
     download(`${analysis.caseId ?? analysis.id}-context-receipt.json`, JSON.stringify(receipt, null, 2), "application/json");
@@ -122,6 +129,49 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
                 ))}
                 {projection.dropped.length === 0 && <div className="text-[8px] text-green">Nothing excluded at the recorded size.</div>}
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel rounded-lg p-4" aria-label="Counterfactual explorer">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-[12px] font-medium text-ink">Counterfactual explorer</h3>
+              <p className="mt-1 text-[10px] text-faint">Exclude individual files from the recorded manifest. This projects context composition only; it does not rerun Savant or claim counterfactual accuracy.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">manifest only</Badge>
+              <Button variant="ghost" size="sm" onClick={() => setExcludedPaths([])} disabled={excludedPaths.length === 0}>Reset</Button>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
+            <div className="max-h-64 overflow-auto rounded border border-line bg-[#0a0d12]">
+              {explorerFiles.map((file) => (
+                <label key={file.path} className="flex items-center gap-2 border-b border-line/60 px-2 py-1.5 last:border-0 hover:bg-white/[0.02]">
+                  <input
+                    type="checkbox"
+                    aria-label={`Exclude ${file.path}`}
+                    checked={excludedSet.has(file.path)}
+                    onChange={(event) => setExcludedPaths((current) => event.target.checked ? [...current, file.path] : current.filter((item) => item !== file.path))}
+                    className="accent-amber"
+                  />
+                  <span className="mono min-w-0 flex-1 truncate text-[8px] text-muted" title={file.path}>{file.path}</span>
+                  {importantPaths.has(file.path) && <span className="size-1.5 rounded-full bg-cyan" />}
+                  <span className="mono text-[8px] text-faint">{formatNumber(file.estimatedTokens)}</span>
+                </label>
+              ))}
+            </div>
+            <div>
+              <div className="grid grid-cols-2 gap-2">
+                <ProjectionMetric label="tokens kept" value={formatNumber(exclusionProjection.retainedTokens)} />
+                <ProjectionMetric label="files kept" value={`${exclusionProjection.retainedFiles}/${receipt.filesIncluded.length}`} />
+                <ProjectionMetric label="excluded" value={`${exclusionProjection.excludedFiles}`} tone={exclusionProjection.excludedFiles ? "red" : "green"} />
+                <ProjectionMetric label="evidence" value={`${exclusionProjection.evidenceRetained}/${exclusionProjection.evidenceTotal}`} tone={exclusionProjection.evidenceRetained === exclusionProjection.evidenceTotal ? "green" : "red"} />
+              </div>
+              <div className={exclusionProjection.rootCauseRetained ? "mt-3 rounded border border-green/20 bg-green/[0.04] px-3 py-2 text-[10px] text-green" : "mt-3 rounded border border-red/20 bg-red/[0.04] px-3 py-2 text-[10px] text-red"}>
+                {exclusionProjection.rootCauseRetained ? "The root-cause file remains in the projected manifest." : "The root-cause file is excluded from the projected manifest."}
+              </div>
+              <p className="mt-2 text-[9px] leading-4 text-faint">Files with a cyan marker are cited by the root cause or evidence chain.</p>
             </div>
           </div>
         </section>

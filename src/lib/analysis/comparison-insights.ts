@@ -268,3 +268,30 @@ export function projectContextBudget(receipt: ContextReceipt, budgetTokens: numb
     protectedRetained: Object.fromEntries(protectedPaths.map((path) => [path, retainedSet.has(path)]))
   };
 }
+
+export interface ContextExclusionProjection {
+  retainedTokens: number;
+  retainedFiles: number;
+  excludedFiles: number;
+  rootCauseRetained: boolean;
+  evidenceRetained: number;
+  evidenceTotal: number;
+}
+
+export function projectContextExclusions(
+  receipt: ContextReceipt,
+  excludedPaths: string[],
+  rootCausePath: string,
+  evidencePaths: string[]
+): ContextExclusionProjection {
+  const excluded = new Set(excludedPaths);
+  const retained = receipt.filesIncluded.filter((file) => !excluded.has(file.path));
+  return {
+    retainedTokens: retained.reduce((sum, file) => sum + file.estimatedTokens, 0),
+    retainedFiles: retained.length,
+    excludedFiles: receipt.filesIncluded.length - retained.length,
+    rootCauseRetained: !excluded.has(rootCausePath),
+    evidenceRetained: evidencePaths.filter((path) => !excluded.has(path)).length,
+    evidenceTotal: new Set(evidencePaths).size
+  };
+}

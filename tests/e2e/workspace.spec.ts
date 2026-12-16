@@ -21,6 +21,9 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await expect(page.getByText("Context atlas")).toBeVisible();
   await expect(page.getByText("Documentation and ADR surfaces")).toBeVisible();
   await page.goto("/?case=RC-02&tab=context");
+  await expect(page.getByText("Counterfactual explorer")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Exclude src/services/user-service.ts" }).check();
+  await expect(page.getByText("The root-cause file is excluded from the projected manifest.")).toBeVisible();
   const budget = page.getByRole("slider", { name: "Context budget percentage" });
   await expect(budget).toBeVisible();
   await budget.evaluate((element) => {

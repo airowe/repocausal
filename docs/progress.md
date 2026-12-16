@@ -265,3 +265,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Exposed repository scan, local incident review, ownership, provider listing and audit export.
 - Constrained repository paths to `REPOCAUSAL_ROOT` or the working directory.
 - Added JSON-RPC and path-containment tests.
+
+## Counterfactual explorer
+
+- Added explicit per-file exclusion projection to the context receipt.
+- Shows projected tokens, retained files, excluded files, root-cause survival and evidence survival.
+- Added a manifest-only warning so the projection is not mistaken for a new Savant run.
+- Added unit and browser coverage.
