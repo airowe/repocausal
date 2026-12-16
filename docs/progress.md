@@ -314,3 +314,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added dependency-path search and reverse blast-radius analysis.
 - Exposed graph tracing through the MCP server under an authorized manifest path.
 - Added path, isolation, cycle and MCP tests.
+
+## Incident commander workflow
+
+- Added a durable stage machine over the investigation queue.
+- Enforces legal transitions from receipt through grouping, analysis, criticism, patching, verification, approval, publication and resolution.
+- Supports wait, approval, completion and failure outcomes.
+- Added transition persistence and invalid-jump tests.
