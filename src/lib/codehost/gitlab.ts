@@ -43,15 +43,31 @@ export class GitLabCodeHost implements CodeHost {
         });
       }
       if (publication.kind === "inline-comment") {
-        return {
-          ok: false,
-          kind: publication.kind,
-          provider: "gitlab",
-          id: null,
-          url: null,
-          output: "",
-          error: "GitLab inline comments require base, start and head SHAs; use a merge-request note or extend the publication contract."
-        };
+        if (!publication.position) {
+          return {
+            ok: false,
+            kind: publication.kind,
+            provider: "gitlab",
+            id: null,
+            url: null,
+            output: "",
+            error: "GitLab inline comments require base, start and head SHAs."
+          };
+        }
+        return this.request(publication.kind, `/api/v4/projects/${project}/merge_requests/${publication.pullNumber}/discussions`, {
+          method: "POST",
+          body: JSON.stringify({
+            body: publication.body,
+            position: {
+              position_type: "text",
+              base_sha: publication.position.baseSha,
+              start_sha: publication.position.startSha,
+              head_sha: publication.position.headSha,
+              new_path: publication.path,
+              new_line: publication.line
+            }
+          })
+        });
       }
       return this.request(publication.kind, `/api/v4/projects/${project}/statuses/${encodeURIComponent(publication.headSha)}`, {
         method: "POST",

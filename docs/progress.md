@@ -342,3 +342,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added deterministic statement hashing and signature verification.
 - Added `audit attest` CLI export with an operator-supplied signing key.
 - Added tamper-rejection tests.
+
+## Positioned GitLab comments
+
+- Extended the CodeHost comment contract with GitLab's base/start/head SHA position.
+- Added GitLab merge-request discussion comments using that position.
+- Kept an explicit failure when the SHA triple is absent.
+- Added request-shape and fail-closed tests.

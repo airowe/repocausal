@@ -25,6 +25,11 @@ export interface InlineCommentPublication {
   path: string;
   line: number;
   body: string;
+  position?: {
+    baseSha: string;
+    startSha: string;
+    headSha: string;
+  };
 }
 
 export interface CheckRunPublication {
