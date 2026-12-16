@@ -24,7 +24,8 @@
     "build:cli": "esbuild scripts/cli.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js && chmod +x dist/cli.js",
     "perf:probe": "tsx scripts/perf-probe.ts",
     "perf:bundle": "tsx scripts/bundle-budget.ts",
-    "mcp": "tsx scripts/mcp.ts"
+    "mcp": "tsx scripts/mcp.ts",
+    "sbom": "tsx scripts/sbom.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

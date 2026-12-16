@@ -280,3 +280,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Records verification evidence, conflict status and rollback risk.
 - Exposed as `repocausal rollback simulate` with JSON output.
 - Added a real local Git red/green regression test.
+
+## Supply-chain SBOM
+
+- Added a deterministic CycloneDX 1.5 SBOM generator over the resolved pnpm dependency tree.
+- Added SBOM unit coverage and a CI artifact upload step.
+- Documented optional cosign signing and verification with customer-managed keys.
+- The real dependency tree currently resolves 578 unique package URLs.
