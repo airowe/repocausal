@@ -240,3 +240,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a second CodeHost adapter for GitLab merge requests and commit statuses.
 - GitLab inline comments fail closed because the current publication contract does not carry base/start/head SHAs.
 - Added fake-HTTP tests for authentication, draft title, labels and status publication.
+
+## Parallel hardening
+
+- Parallelized repository file reads with a bounded worker pool and added a serial-versus-parallel manifest equivalence test.
+- Added a client bundle-size regression gate and wired it into CI after the production build.

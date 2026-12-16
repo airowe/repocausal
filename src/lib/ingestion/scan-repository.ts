@@ -21,6 +21,7 @@ export async function scanRepository(rootInput: string): Promise<RepositoryScan>
   const gitignore = await loadGitignore(root);
   const files: ScannedFile[] = [];
   const excluded: RepositoryScan["excluded"] = [];
+  const pending: Array<{ absolutePath: string; relativePath: string; size: number }> = [];
   let totalBytes = 0;
   let redactions = 0;
 
@@ -68,43 +69,51 @@ export async function scanRepository(rootInput: string): Promise<RepositoryScan>
         continue;
       }
 
-      if (files.length >= MAX_FILES || totalBytes + fileStat.size > MAX_SCAN_BYTES) {
+      if (pending.length >= MAX_FILES) {
         excluded.push({ path: relativePath, reason: "budget", bytes: fileStat.size });
         continue;
       }
-      const buffer = await readRegularFile(absolutePath);
-      if (!buffer) {
-        excluded.push({ path: relativePath, reason: "unsupported", bytes: fileStat.size });
-        continue;
-      }
-      if (isBinary(buffer)) {
-        excluded.push({ path: relativePath, reason: "binary", bytes: fileStat.size });
-        continue;
-      }
-      const raw = buffer.toString("utf8");
-      const category = categorizeFile(relativePath);
-      if (isLikelyGenerated(relativePath, raw)) {
-        excluded.push({ path: relativePath, reason: "generated", bytes: fileStat.size });
-        continue;
-      }
-      const redacted = redactSecrets(raw);
-      redactions += redacted.redactions;
-      totalBytes += fileStat.size;
-      files.push({
-        path: relativePath,
-        absolutePath,
-        content: redacted.content,
-        bytes: fileStat.size,
-        estimatedTokens: estimateTokens(redacted.content),
-        sha256: sha256(redacted.content),
-        category,
-        redactions: redacted.redactions,
-        priority: priorityFor(category, relativePath)
-      });
+      pending.push({ absolutePath, relativePath, size: fileStat.size });
     }
   }
 
   await walk(root);
+  const processed = await mapLimit(pending, scanConcurrency(), async (item) => {
+    const buffer = await readRegularFile(item.absolutePath);
+    if (!buffer) return { kind: "excluded" as const, entry: { path: item.relativePath, reason: "unsupported" as const, bytes: item.size } };
+    if (isBinary(buffer)) return { kind: "excluded" as const, entry: { path: item.relativePath, reason: "binary" as const, bytes: item.size } };
+    const raw = buffer.toString("utf8");
+    const category = categorizeFile(item.relativePath);
+    if (isLikelyGenerated(item.relativePath, raw)) return { kind: "excluded" as const, entry: { path: item.relativePath, reason: "generated" as const, bytes: item.size } };
+    const redacted = redactSecrets(raw);
+    return {
+      kind: "included" as const,
+      file: {
+        path: item.relativePath,
+        absolutePath: item.absolutePath,
+        content: redacted.content,
+        bytes: item.size,
+        estimatedTokens: estimateTokens(redacted.content),
+        sha256: sha256(redacted.content),
+        category,
+        redactions: redacted.redactions,
+        priority: priorityFor(category, item.relativePath)
+      }
+    };
+  });
+  for (const result of processed) {
+    if (result.kind === "excluded") {
+      excluded.push(result.entry);
+      continue;
+    }
+    if (files.length >= MAX_FILES || totalBytes + result.file.bytes > MAX_SCAN_BYTES) {
+      excluded.push({ path: result.file.path, reason: "budget", bytes: result.file.bytes });
+      continue;
+    }
+    files.push(result.file);
+    totalBytes += result.file.bytes;
+    redactions += result.file.redactions;
+  }
   files.sort((left, right) => right.priority - left.priority || left.path.localeCompare(right.path, "en-US"));
   return {
     root,
@@ -161,4 +170,23 @@ function isBinary(buffer: Buffer): boolean {
 
 function toPosix(value: string): string {
   return value.split(path.sep).join("/");
+}
+
+function scanConcurrency(): number {
+  const value = Number(process.env.REPOCAUSAL_SCAN_CONCURRENCY ?? 8);
+  return Number.isInteger(value) ? Math.max(1, Math.min(32, value)) : 8;
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }

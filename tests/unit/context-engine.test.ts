@@ -39,6 +39,21 @@ describe("context engine", () => {
     expect(scan.excluded.some((file) => file.path === ".env" && file.reason === "secret")).toBe(true);
   });
 
+  it("produces the same manifest with serial and parallel file reads", async () => {
+    const root = await repo();
+    const previous = process.env.REPOCAUSAL_SCAN_CONCURRENCY;
+    try {
+      process.env.REPOCAUSAL_SCAN_CONCURRENCY = "1";
+      const serial = await scanRepository(root);
+      process.env.REPOCAUSAL_SCAN_CONCURRENCY = "8";
+      const parallel = await scanRepository(root);
+      expect(parallel.files.map((file) => [file.path, file.sha256, file.estimatedTokens])).toEqual(serial.files.map((file) => [file.path, file.sha256, file.estimatedTokens]));
+      expect(parallel.excluded).toEqual(serial.excluded);
+    } finally {
+      if (previous === undefined) delete process.env.REPOCAUSAL_SCAN_CONCURRENCY; else process.env.REPOCAUSAL_SCAN_CONCURRENCY = previous;
+    }
+  });
+
   it("packs full, retrieval-limited, and counterfactual contexts with distinct receipts", async () => {
     const root = await repo();
     const scan = await scanRepository(root);

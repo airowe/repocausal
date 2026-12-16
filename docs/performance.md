@@ -46,3 +46,9 @@ A native component becomes worthwhile for CPU-heavy work at much larger scale:
 - streaming multi-gigabyte artifacts.
 
 A pragmatic split is TypeScript for the product surface and orchestration, with an optional Rust or Go worker for CPU-bound ingestion or a hardened sandbox supervisor. Measure before moving a boundary. The current 750K-token replay works without one.
+
+## Additional hardening
+
+- Repository file reads now use bounded concurrency (`REPOCAUSAL_SCAN_CONCURRENCY`, default 8, capped at 32). Serial and parallel scans are tested to produce identical manifests.
+- `pnpm perf:bundle` enforces a 410 KB gzip budget across all client JavaScript chunks. CI runs it immediately after the production build.
+- The budget is a regression gate, not a first-load measurement. The measured first-load transfer remains lower because not every route chunk is requested.
