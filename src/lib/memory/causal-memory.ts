@@ -1,0 +1,95 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import type { IncidentAnalysis } from "@/lib/contracts";
+import { sha256 } from "@/lib/hash";
+
+const EntrySchema = z.object({
+  id: z.string(),
+  tenant: z.string(),
+  rememberedAt: z.string(),
+  caseId: z.string().nullable(),
+  title: z.string(),
+  rootCausePath: z.string(),
+  summary: z.string(),
+  evidencePaths: z.array(z.string()),
+  vector: z.record(z.string(), z.number())
+});
+const FileSchema = z.object({ version: z.literal(1), entries: z.array(EntrySchema) });
+export type CausalMemoryEntry = z.infer<typeof EntrySchema>;
+export type CausalMemoryMatch = CausalMemoryEntry & { score: number };
+
+export class CausalMemory {
+  constructor(private readonly file = process.env.REPOCAUSAL_MEMORY_FILE ?? path.join(process.cwd(), ".repocausal", "memory", "causal-memory.json")) {}
+
+  async remember(analysis: IncidentAnalysis, tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
+    const data = await this.load();
+    const id = sha256([tenant, analysis.caseId ?? analysis.id, analysis.provenance.responseHash, analysis.rootCause.filePath].join(":")).slice(0, 24);
+    const entry: CausalMemoryEntry = {
+      id,
+      tenant,
+      rememberedAt: new Date().toISOString(),
+      caseId: analysis.caseId,
+      title: analysis.title,
+      rootCausePath: analysis.rootCause.filePath,
+      summary: analysis.summary,
+      evidencePaths: [...new Set(analysis.evidence.map((item) => item.filePath))],
+      vector: vector([analysis.title, analysis.summary, analysis.rootCause.title, analysis.rootCause.explanation, ...analysis.evidence.map((item) => item.claim)].join(" "))
+    };
+    data.entries = [entry, ...data.entries.filter((item) => item.id !== id)].slice(0, 2_000);
+    await this.save(data);
+    return entry;
+  }
+
+  async search(input: { tenant: string; query: string; limit?: number }): Promise<CausalMemoryMatch[]> {
+    const query = vector(input.query);
+    const data = await this.load();
+    return data.entries
+      .filter((entry) => entry.tenant === input.tenant)
+      .map((entry) => ({ ...entry, score: cosine(query, entry.vector) }))
+      .filter((entry) => entry.score > 0)
+      .sort((left, right) => right.score - left.score || right.rememberedAt.localeCompare(left.rememberedAt))
+      .slice(0, Math.max(1, Math.min(50, input.limit ?? 8)));
+  }
+
+  async list(tenant: string): Promise<CausalMemoryEntry[]> {
+    return (await this.load()).entries.filter((entry) => entry.tenant === tenant).sort((left, right) => right.rememberedAt.localeCompare(left.rememberedAt));
+  }
+
+  private async load(): Promise<z.infer<typeof FileSchema>> {
+    try {
+      return FileSchema.parse(JSON.parse(await fs.readFile(this.file, "utf8")));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, entries: [] };
+      throw error;
+    }
+  }
+
+  private async save(data: z.infer<typeof FileSchema>): Promise<void> {
+    await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
+    const temp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(temp, `${JSON.stringify(FileSchema.parse(data), null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(temp, this.file);
+  }
+}
+
+function vector(text: string): Record<string, number> {
+  const stop = new Set(["the", "and", "that", "this", "with", "from", "when", "then", "into", "have", "for", "but", "not", "are", "was", "were", "its", "our", "their"]);
+  const values: Record<string, number> = {};
+  for (const token of text.toLowerCase().match(/[a-z][a-z0-9_.-]{2,}/g) ?? []) {
+    if (!stop.has(token)) values[token] = (values[token] ?? 0) + 1;
+  }
+  return values;
+}
+
+function cosine(left: Record<string, number>, right: Record<string, number>): number {
+  let dot = 0;
+  let leftNorm = 0;
+  let rightNorm = 0;
+  for (const [key, value] of Object.entries(left)) {
+    leftNorm += value * value;
+    if (right[key]) dot += value * right[key];
+  }
+  for (const value of Object.values(right)) rightNorm += value * value;
+  return leftNorm && rightNorm ? dot / Math.sqrt(leftNorm * rightNorm) : 0;
+}

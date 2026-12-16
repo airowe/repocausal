@@ -287,3 +287,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added SBOM unit coverage and a CI artifact upload step.
 - Documented optional cosign signing and verification with customer-managed keys.
 - The real dependency tree currently resolves 578 unique package URLs.
+
+## Causal memory
+
+- Added tenant-scoped causal memory with deterministic local token vectors and cosine ranking.
+- Deduplicates remembered incidents by case, response hash and root-cause path.
+- Exposes memory search through the MCP server.
+- Added ranking, isolation, deduplication and file-permission tests.

@@ -8,6 +8,7 @@ import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
 import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
 import { createDefaultGateway } from "@/lib/execution/adapters";
+import { CausalMemory } from "@/lib/memory/causal-memory";
 
 interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 interface RpcResponse { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } }
@@ -17,7 +18,8 @@ const TOOLS = [
   { name: "scan_repository", description: "Scan an authorized repository and return its context receipt.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" } }, required: ["repositoryPath"], additionalProperties: false } },
   { name: "review_incident", description: "Run the deterministic local review on an incident JSON file.", inputSchema: { type: "object", properties: { analysisPath: { type: "string" } }, required: ["analysisPath"], additionalProperties: false } },
   { name: "ownership", description: "Blame a file range, resolve CODEOWNERS and draft rollback candidates.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, filePath: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["repositoryPath", "filePath", "startLine", "endLine"], additionalProperties: false } },
-  { name: "audit_export", description: "Export the local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } }
+  { name: "audit_export", description: "Export the local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } }
 ] as const;
 
 export async function handleMcpRequest(request: RpcRequest, root = process.env.REPOCAUSAL_ROOT ?? process.cwd()): Promise<RpcResponse | null> {
@@ -62,6 +64,9 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
   if (name === "audit_export") {
     const entries = await collectAuditEntries();
     return { entries: entries.length, markdown: auditToMarkdown(entries).slice(0, 200_000) };
+  }
+  if (name === "search_causal_memory") {
+    return new CausalMemory().search({ tenant: process.env.REPOCAUSAL_TENANT_ID ?? "default", query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
   }
   throw new Error(`Unknown tool: ${name}`);
 }
