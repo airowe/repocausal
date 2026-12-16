@@ -131,6 +131,18 @@ describe("execution gateway", () => {
     expect(runner.calls.at(-1)?.args).toEqual(["workflow:run", ".eas/workflows/verify.yml", "--non-interactive", "--wait", "--json", "--ref", "main", "-F", "case=RC-02"]);
   });
 
+  it("hands an Expo simulator build to the local emulator without a shell", async () => {
+    const runner = new FakeRunner((executable) => executable === "eas" ? { stdout: "launched" } : {});
+    const evidence = await createDefaultGateway(runner).execute({
+      providerId: "expo-simulator",
+      repositoryPath: process.cwd(),
+      parameters: { platform: "ios", buildId: "build-123", simulator: "iPhone 16", profile: "preview" }
+    });
+    expectExecutionEvidence(evidence, "expo-simulator");
+    expect(evidence.status).toBe("completed");
+    expect(runner.calls.at(-1)?.args).toEqual(["build:run", "-p", "ios", "--id", "build-123", "--simulator", "iPhone 16", "--profile", "preview"]);
+  });
+
   it("returns capability-unavailable instead of pretending Shipyard ran", async () => {
     const evidence = await createDefaultGateway(new FakeRunner()).execute({ providerId: "shipyard", repositoryPath: process.cwd() });
     expectExecutionEvidence(evidence, "shipyard");

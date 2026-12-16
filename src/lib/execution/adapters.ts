@@ -206,6 +206,7 @@ export function createDefaultGateway(runner?: CommandRunner): ExecutionGateway {
     new OciContainerAdapter(),
     new RevylAdapter(),
     new ExpoAdapter(),
+    new ExpoSimulatorAdapter(),
     new CircleCiAdapter(),
     new GitHubActionsAdapter(),
     new UnavailableAdapter({ id: "shipyard", label: "Shipyard", kind: "device-cloud", capabilities: ["ios-simulator", "android-emulator", "physical-device", "interactive-debug"], isolation: "managed-sandbox" }, "No Shipyard CLI or documented adapter contract is installed"),
@@ -282,6 +283,32 @@ class ExpoAdapter extends CliProviderAdapter {
         const args = ["workflow:run", requiredParam(request, "workflowFile"), "--non-interactive", "--wait", "--json"];
         const ref = stringParam(request, "ref"); if (ref) args.push("--ref", ref);
         for (const [key, value] of Object.entries(inputParams(request))) args.push("-F", `${key}=${value}`);
+        return args;
+      }
+    });
+  }
+}
+
+class ExpoSimulatorAdapter extends CliProviderAdapter {
+  constructor() {
+    super({
+      descriptor: { id: "expo-simulator", label: "Expo simulator/emulator", kind: "mobile-build", capabilities: ["mobile-build", "ios-simulator", "android-emulator", "interactive-debug"], isolation: "process" },
+      executable: "eas",
+      readiness: { executable: "eas", args: ["whoami"], reason: "EAS CLI is not authenticated" },
+      buildArgs: (request) => {
+        const platform = stringParam(request, "platform") ?? "ios";
+        if (!["ios", "android"].includes(platform)) throw Error("Expo simulator platform must be ios or android");
+        const args = ["build:run", "-p", platform];
+        const id = stringParam(request, "buildId"); if (id) args.push("--id", id);
+        else {
+          const buildPath = stringParam(request, "buildPath"); if (buildPath) args.push("--path", buildPath);
+          else {
+            const buildUrl = stringParam(request, "buildUrl"); if (buildUrl) args.push("--url", buildUrl);
+            else args.push("--latest");
+          }
+        }
+        const simulator = stringParam(request, "simulator"); if (simulator) args.push("--simulator", simulator);
+        const profile = stringParam(request, "profile"); if (profile) args.push("--profile", profile);
         return args;
       }
     });

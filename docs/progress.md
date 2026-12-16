@@ -356,3 +356,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Resolves React Native/Hermes generated line and column positions to original source positions before repository matching.
 - Reports source-map presence in the debug-artifact plan.
 - Added source-map resolution and end-to-end stack symbolication tests.
+
+## Expo simulator handoff
+
+- Added `eas build:run` support for iOS simulators and Android emulators.
+- Supports latest, build ID, local archive path, URL, simulator name/UDID and build profile.
+- Validates platform values and constructs argv without a shell.
+- Added fake-runner coverage.
