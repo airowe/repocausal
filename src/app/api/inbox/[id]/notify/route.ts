@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { dispatchNotifications, sinksFromEnvironment } from "@/lib/notifications/sinks";
+import { evaluateNotificationPolicy, loadNotificationPolicy } from "@/lib/notifications/policy";
 import { isSameOrigin } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
@@ -18,7 +19,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!incident) return NextResponse.json({ error: "Incident not found." }, { status: 404 });
   const sinks = sinksFromEnvironment();
   if (sinks.length === 0) return NextResponse.json({ error: "No notification sinks are configured." }, { status: 503 });
-  const results = await dispatchNotifications({
+  const body = await request.json().catch(() => ({})) as { approved?: boolean; dryRun?: boolean };
+  const notification = {
     id: incident.id,
     title: incident.title,
     description: incident.description,
@@ -26,7 +28,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     source: incident.source,
     service: incident.service,
     repositoryHint: incident.repositoryHint,
+    tenant: session.tenant,
+    occurrences: incident.occurrences,
     inboxUrl: new URL(`/inbox?incident=${incident.id}`, request.url).toString()
-  }, sinks);
-  return NextResponse.json({ results, delivered: results.filter((item) => item.ok).length });
+  };
+  const decision = evaluateNotificationPolicy({ policy: loadNotificationPolicy(), incident: notification, availableSinkIds: sinks.map((sink) => sink.id), approved: body.approved });
+  if (decision.decision === "suppress") return NextResponse.json({ decision, results: [], delivered: 0 });
+  if (decision.decision === "approval-required") return NextResponse.json({ decision, error: "Notification policy requires explicit approval." }, { status: 409 });
+  if (body.dryRun) return NextResponse.json({ decision, dryRun: true, results: [], delivered: 0 });
+  const results = await dispatchNotifications(notification, sinks.filter((sink) => decision.sinkIds.includes(sink.id)));
+  return NextResponse.json({ decision, results, delivered: results.filter((item) => item.ok).length });
 }

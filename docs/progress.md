@@ -245,3 +245,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Parallelized repository file reads with a bounded worker pool and added a serial-versus-parallel manifest equivalence test.
 - Added a client bundle-size regression gate and wired it into CI after the production build.
+
+## Notification policy
+
+- Added ordered notification rules by severity, source, service, tenant and minimum occurrences.
+- Added sink allowlists, explicit approval gates and dry-run decisions.
+- Wired policy evaluation into the authenticated notification route.
+- Added policy matching and fallback tests.

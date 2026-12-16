@@ -60,7 +60,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     setNotifyState("sending…");
     setActionError(null);
     try {
-      const response = await fetch(`/api/inbox/${selected.id}/notify`, { method: "POST" });
+      const response = await fetch(`/api/inbox/${selected.id}/notify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true }) });
       const payload = await response.json() as { delivered?: number; results?: Array<{ sink: string; ok: boolean }>; error?: string };
       if (!response.ok) throw new Error(payload.error ?? `Notify failed with ${response.status}`);
       setNotifyState(`${payload.delivered ?? 0}/${payload.results?.length ?? 0} sinks delivered`);
