@@ -321,3 +321,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Enforces legal transitions from receipt through grouping, analysis, criticism, patching, verification, approval, publication and resolution.
 - Supports wait, approval, completion and failure outcomes.
 - Added transition persistence and invalid-jump tests.
+
+## PR-native publication preview
+
+- Added a publication-readiness model for PR title, body, check-run summary and blockers.
+- Surfaced readiness, copyable PR body and downloadable publication plan in the patch workspace.
+- Blocks publication when the patch path is unsafe, evidence is missing, the root cause is unverified or red/green verification is incomplete.
+- Added unit and browser coverage.

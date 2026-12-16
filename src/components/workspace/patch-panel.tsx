@@ -1,9 +1,30 @@
-import { Bot, CheckCircle2, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { Bot, Check, CheckCircle2, Clipboard, Download, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
 import type { IncidentAnalysis, PatchCritique } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { DiffViewer } from "@/components/inspector/diff-viewer";
+import { Button } from "@/components/ui/button";
+import { buildPublicationPreview } from "@/lib/codehost/publication-preview";
 
 export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; critic?: PatchCritique | null }) {
+  const [copied, setCopied] = useState(false);
+  const preview = buildPublicationPreview(analysis);
+  async function copyBody() {
+    await navigator.clipboard.writeText(preview.body);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1_500);
+  }
+  function downloadPlan() {
+    const blob = new Blob([JSON.stringify({ title: preview.title, body: preview.body, check: preview.check, ready: preview.ready, blockers: preview.blockers }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${analysis.caseId ?? analysis.id}-publication-plan.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_280px] xl:grid-rows-1">
       <DiffViewer diff={analysis.patch.diff || "(no patch proposed)"} className="m-3 min-h-0" />
@@ -17,6 +38,22 @@ export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; c
         <div className="mt-3 flex items-center gap-2">
           <Badge variant={analysis.patch.risk === "low" ? "green" : analysis.patch.risk === "high" ? "red" : "amber"}>{analysis.patch.risk} risk</Badge>
           <Badge variant="outline">{analysis.patch.touchedFiles.length} files</Badge>
+        </div>
+
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><ShieldAlert className={preview.ready ? "size-3 text-green" : "size-3 text-amber"} /> Publication readiness</h4>
+            <Badge variant={preview.ready ? "green" : "amber"}>{preview.ready ? "ready" : `${preview.blockers.length} blockers`}</Badge>
+          </div>
+          <div className="mono mt-2 rounded border border-line bg-[#0a0d12] p-2 text-[8px] leading-4 text-muted">
+            <div className="text-ink">{preview.title}</div>
+            <div className="mt-1 text-faint">check: {preview.check.name} · {preview.check.conclusion}</div>
+          </div>
+          {!preview.ready && <ul className="mt-2 space-y-1">{preview.blockers.map((blocker) => <li key={blocker} className="text-[9px] leading-3.5 text-amber">• {blocker}</li>)}</ul>}
+          <div className="mt-2 flex gap-1.5">
+            <Button variant="secondary" size="sm" onClick={copyBody}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy PR body"}</Button>
+            <Button variant="ghost" size="sm" onClick={downloadPlan}><Download /> Plan JSON</Button>
+          </div>
         </div>
 
         <div className="mt-4 border-t border-line pt-3">
