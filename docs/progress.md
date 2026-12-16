@@ -272,3 +272,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Shows projected tokens, retained files, excluded files, root-cause survival and evidence survival.
 - Added a manifest-only warning so the projection is not mistaken for a new Savant run.
 - Added unit and browser coverage.
+
+## Rollback simulator
+
+- Added isolated revert generation for a blamed commit.
+- Runs the trusted regression before and after the revert through the managed test environment.
+- Records verification evidence, conflict status and rollback risk.
+- Exposed as `repocausal rollback simulate` with JSON output.
+- Added a real local Git red/green regression test.
