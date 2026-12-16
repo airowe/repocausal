@@ -300,3 +300,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an admin-only `/admin` console for tenant identity, storage, customer-key, SSO, webhook, retention, audit and provider posture.
 - Shows configuration state only, never secret values.
 - Added browser coverage through the authenticated admin flow.
+
+## Durable investigation queue
+
+- Added a crash-safe file-backed job queue with private atomic records and cross-process locks.
+- Added lease-based claims, expired-lease recovery, heartbeats, retry backoff, dead-lettering and a `runOnce` worker contract.
+- Added tests for exclusive leases, failed-attempt dead-lettering and persisted handler results.
+- This is the worker foundation for the incident-commander agent; the agent handler itself remains planned.

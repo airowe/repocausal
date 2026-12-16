@@ -1,0 +1,39 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { FileJobQueue } from "@/lib/jobs/durable-queue";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+describe("durable investigation queue", () => {
+  it("leases a job, records success, retries failures and dead-letters", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    let now = Date.parse("2026-12-16T12:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    const job = await queue.enqueue({ type: "investigate", tenant: "acme", payload: { incident: "a" }, maxAttempts: 2 });
+    const claimed = await queue.claim({ workerId: "worker-a", leaseMs: 1_000 });
+    expect(claimed?.id).toBe(job.id);
+    expect(claimed?.attempts).toBe(1);
+    expect(await queue.claim({ workerId: "worker-b" })).toBeNull();
+    now += 2_000;
+    const reclaimed = await queue.claim({ workerId: "worker-b", leaseMs: 1_000 });
+    expect(reclaimed?.attempts).toBe(2);
+    expect((await queue.fail(job.id, "worker-b", "boom"))?.status).toBe("dead");
+    expect((await queue.get(job.id))?.lastError).toBe("boom");
+  });
+
+  it("runs a handler once and persists the result", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const job = await queue.enqueue({ type: "review", tenant: "acme", payload: { value: 2 } });
+    const run = await queue.runOnce(async (claimed) => (claimed.payload as { value: number }).value * 3, { workerId: "w" });
+    expect(run.outcome).toBe("succeeded");
+    expect(run.result).toBe(6);
+    expect((await queue.get(job.id))?.status).toBe("succeeded");
+    expect((await queue.get(job.id))?.result).toBe(6);
+  });
+});

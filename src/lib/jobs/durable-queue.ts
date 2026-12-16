@@ -1,0 +1,184 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+const JobSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  tenant: z.string(),
+  payload: z.unknown(),
+  status: z.enum(["queued", "running", "succeeded", "failed", "dead"]),
+  attempts: z.number().int().nonnegative(),
+  maxAttempts: z.number().int().positive(),
+  availableAt: z.string(),
+  leaseUntil: z.string().nullable(),
+  lockedBy: z.string().nullable(),
+  lastError: z.string().nullable(),
+  result: z.unknown().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+export type JobRecord = z.infer<typeof JobSchema>;
+
+export interface WorkerOptions {
+  workerId?: string;
+  leaseMs?: number;
+  now?: () => number;
+}
+
+export class FileJobQueue {
+  constructor(
+    private readonly root = process.env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"),
+    private readonly now: () => number = Date.now
+  ) {}
+
+  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord> {
+    const now = new Date(this.now()).toISOString();
+    const job: JobRecord = {
+      id: randomUUID(),
+      type: input.type,
+      tenant: input.tenant,
+      payload: input.payload,
+      status: "queued",
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 3,
+      availableAt: input.availableAt ?? now,
+      leaseUntil: null,
+      lockedBy: null,
+      lastError: null,
+      result: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    await this.write(job);
+    return job;
+  }
+
+  async claim(input: WorkerOptions = {}): Promise<JobRecord | null> {
+    const workerId = input.workerId ?? `worker-${process.pid}`;
+    const leaseMs = input.leaseMs ?? 60_000;
+    const now = this.now();
+    for (const job of await this.list()) {
+      if (!["queued", "running"].includes(job.status)) continue;
+      if (Date.parse(job.availableAt) > now) continue;
+      if (job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) > now) continue;
+      const release = await this.lock(job.id);
+      try {
+        const current = await this.read(job.id);
+        if (!current || !["queued", "running"].includes(current.status)) continue;
+        if (current.status === "running" && current.leaseUntil && Date.parse(current.leaseUntil) > now) continue;
+        const claimed: JobRecord = {
+          ...current,
+          status: "running",
+          attempts: current.attempts + 1,
+          lockedBy: workerId,
+          leaseUntil: new Date(now + leaseMs).toISOString(),
+          updatedAt: new Date(now).toISOString()
+        };
+        await this.write(claimed);
+        return claimed;
+      } finally {
+        await release();
+      }
+    }
+    return null;
+  }
+
+  async heartbeat(id: string, workerId: string, leaseMs = 60_000): Promise<JobRecord | null> {
+    return this.mutate(id, (job) => job.status === "running" && job.lockedBy === workerId
+      ? { ...job, leaseUntil: new Date(this.now() + leaseMs).toISOString(), updatedAt: new Date(this.now()).toISOString() }
+      : null);
+  }
+
+  async succeed(id: string, workerId: string, result: unknown = null): Promise<JobRecord | null> {
+    return this.mutate(id, (job) => job.status === "running" && job.lockedBy === workerId
+      ? { ...job, status: "succeeded", result, lockedBy: null, leaseUntil: null, updatedAt: new Date(this.now()).toISOString() }
+      : null);
+  }
+
+  async fail(id: string, workerId: string, error: string): Promise<JobRecord | null> {
+    return this.mutate(id, (job) => {
+      if (job.status !== "running" || job.lockedBy !== workerId) return null;
+      const dead = job.attempts >= job.maxAttempts;
+      const delayMs = Math.min(60_000, 1_000 * 2 ** Math.max(0, job.attempts - 1));
+      return {
+        ...job,
+        status: dead ? "dead" : "queued",
+        availableAt: dead ? job.availableAt : new Date(this.now() + delayMs).toISOString(),
+        leaseUntil: null,
+        lockedBy: null,
+        lastError: error.slice(0, 4_000),
+        updatedAt: new Date(this.now()).toISOString()
+      };
+    });
+  }
+
+  async runOnce<T>(handler: (job: JobRecord) => Promise<T>, options: WorkerOptions = {}): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }> {
+    const job = await this.claim(options);
+    if (!job) return { job: null as never, outcome: "empty" };
+    try {
+      const result = await handler(job);
+      const completed = await this.succeed(job.id, job.lockedBy!, result);
+      return { job: completed ?? job, outcome: "succeeded", result };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const failed = await this.fail(job.id, job.lockedBy!, message);
+      return { job: failed ?? job, outcome: "failed", error: message };
+    }
+  }
+
+  async list(): Promise<JobRecord[]> {
+    const names = await fs.readdir(this.root).catch(() => [] as string[]);
+    const jobs: JobRecord[] = [];
+    for (const name of names.filter((item) => /^[a-f0-9-]{36}\.json$/.test(item))) {
+      try { jobs.push(JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8")))); } catch { /* ignore torn temp files */ }
+    }
+    return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+  }
+
+  async get(id: string): Promise<JobRecord | null> { return this.read(id); }
+
+  private async mutate(id: string, change: (job: JobRecord) => JobRecord | null): Promise<JobRecord | null> {
+    const release = await this.lock(id);
+    try {
+      const job = await this.read(id);
+      if (!job) return null;
+      const next = change(job);
+      if (!next) return null;
+      await this.write(next);
+      return next;
+    } finally {
+      await release();
+    }
+  }
+
+  private async read(id: string): Promise<JobRecord | null> {
+    if (!/^[a-f0-9-]{36}$/.test(id)) return null;
+    try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, `${id}.json`), "utf8"))); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+  }
+
+  private async write(job: JobRecord): Promise<void> {
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    const target = path.join(this.root, `${job.id}.json`);
+    const temp = `${target}.${process.pid}.${this.now()}.tmp`;
+    await fs.writeFile(temp, `${JSON.stringify(JobSchema.parse(job), null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(temp, target);
+  }
+
+  private async lock(id: string): Promise<() => Promise<void>> {
+    const file = path.join(this.root, `${id}.lock`);
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        const handle = await fs.open(file, "wx", 0o600);
+        return async () => { await handle.close(); await fs.unlink(file).catch(() => undefined); };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    throw new Error("Job lock timeout");
+  }
+}
