@@ -258,3 +258,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a hash-chained evidence ledger with sequence, previous-hash, payload-hash and entry-hash verification.
 - Recorded notification decisions and delivery results from the authenticated notify route.
 - Added tamper-detection tests.
+
+## MCP integration
+
+- Added a dependency-free MCP stdio server with initialize, ping and tools/list.
+- Exposed repository scan, local incident review, ownership, provider listing and audit export.
+- Constrained repository paths to `REPOCAUSAL_ROOT` or the working directory.
+- Added JSON-RPC and path-containment tests.
