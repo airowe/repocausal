@@ -228,3 +228,10 @@ test("flagship graph opens with every node inside the frame and a root-cause spi
     return Math.min(...nodes.flatMap((node) => [node!.x - frame.x, frame.x + frame.width - node!.x - node!.width]));
   }).toBeGreaterThan(minimumMargin);
 });
+
+test("benchmark arena renders measured case champions", async ({ page }) => {
+  await page.goto("/benchmarks");
+  await expect(page.getByRole("heading", { name: /Long context versus fragmented retrieval/ })).toBeVisible();
+  await expect(page.getByText("Case champions")).toBeVisible();
+  await expect(page.getByText("composite score").first()).toBeVisible();
+});

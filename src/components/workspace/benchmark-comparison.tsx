@@ -22,6 +22,11 @@ export function BenchmarkComparison({ report, className, incidents, onOpenIncide
     );
   }
 
+  const caseChampions = report.cases.map((caseId) => {
+    const runs = report.runs.filter((run) => run.caseId === caseId);
+    const ranked = runs.map((run) => ({ run, score: compositeScore(run) })).sort((left, right) => right.score - left.score);
+    return { caseId, best: ranked[0] ?? null, runs: ranked };
+  }).filter((item) => item.best);
   const metrics = [
     { key: "rootCauseAccuracy", label: "Root cause" },
     { key: "evidenceRecall", label: "Evidence recall" },
@@ -93,6 +98,23 @@ export function BenchmarkComparison({ report, className, incidents, onOpenIncide
             </div>
           ))}
         </div>
+
+        <section className="panel rounded-lg p-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[12px] font-medium text-ink">Case champions</h3>
+            <span className="mono text-[9px] text-faint">composite = 35% root + 20% recall + 15% causal + 10% precision + 10% patch + 10% tests</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {caseChampions.map(({ caseId, best }) => best && (
+              <div key={caseId} className="rounded border border-line bg-[#0a0d12] p-2.5">
+                <div className="flex items-center justify-between"><span className="mono text-[9px] text-amber">{caseId}</span><Badge variant={best.run.mode === "full-context" ? "amber" : best.run.mode === "retrieval" ? "cyan" : "red"}>{labelMode(best.run.mode)}</Badge></div>
+                <div className="mono mt-2 text-[15px] text-ink">{(best.score * 100).toFixed(1)}</div>
+                <div className="text-[8px] uppercase tracking-[0.08em] text-faint">composite score</div>
+                <div className="mono mt-1 text-[8px] text-muted">root {pct(best.run.rootCauseAccuracy)} · recall {pct(best.run.evidenceRecall)}</div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="panel overflow-hidden rounded-lg">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -203,4 +225,8 @@ function ContextArena({ incidents, onOpenIncident }: { incidents: IncidentAnalys
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return <div className="rounded border border-line bg-[#0a0d12] px-1.5 py-1"><div className="mono text-[9px] text-muted">{value}</div><div className="text-[7px] uppercase text-faint">{label}</div></div>;
+}
+
+function compositeScore(run: BenchmarkReport["runs"][number]): number {
+  return run.rootCauseAccuracy * 0.35 + run.evidenceRecall * 0.2 + run.causalChainCoverage * 0.15 + run.evidencePrecision * 0.1 + (run.patchApplicable ? 1 : 0) * 0.1 + run.regressionTestPassRate * 0.1;
 }
