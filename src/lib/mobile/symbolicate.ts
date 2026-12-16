@@ -1,3 +1,5 @@
+import { resolveSourceMap } from "./source-map";
+
 export type CrashPlatform = "ios" | "android" | "react-native" | "flutter" | "unknown";
 
 export interface StackFrame {
@@ -34,6 +36,7 @@ export function symbolicateCrash(input: {
   repositoryFiles: string[];
   platform?: CrashPlatform;
   proguardMapping?: string;
+  sourceMap?: string;
 }): SymbolicationResult {
   const platform = input.platform ?? detectPlatform(input.stack);
   let frames = parseStackTrace(input.stack);
@@ -43,6 +46,17 @@ export function symbolicateCrash(input: {
     frames = frames.map((frame) => applyProguardMapping(frame, mapping));
     notes.push(`Applied ${mapping.classes.size} obfuscated class mappings.`);
   }
+  if (platform === "react-native" && input.sourceMap) {
+    let resolved = 0;
+    frames = frames.map((frame) => {
+      if (!frame.file || frame.line === null) return frame;
+      const original = resolveSourceMap(input.sourceMap!, frame.line, frame.column ?? 0);
+      if (!original) return frame;
+      resolved += 1;
+      return { ...frame, file: original.source, line: original.line, column: original.column, reason: "Hermes source map resolved" };
+    });
+    notes.push(`Hermes source map resolved ${resolved} frame(s).`);
+  }
   frames = frames.map((frame) => resolveFrame(frame, input.repositoryFiles));
   return {
     platform,
@@ -51,7 +65,7 @@ export function symbolicateCrash(input: {
     requirements: [
       {
         name: platform === "android" ? "ProGuard/R8 mapping" : platform === "ios" ? "dSYM and app binary" : platform === "react-native" ? "Metro/Hermes source map" : platform === "flutter" ? "Flutter debug symbols" : "Debug symbols",
-        present: platform === "android" ? Boolean(input.proguardMapping) : false,
+        present: platform === "android" ? Boolean(input.proguardMapping) : platform === "react-native" ? Boolean(input.sourceMap) : false,
         detail: platform === "ios"
           ? "Native frames require atos or dwarfdump with the matching dSYM and UUID."
           : platform === "react-native"

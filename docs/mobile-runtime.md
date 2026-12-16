@@ -24,7 +24,7 @@ Symbolication requirements are explicit rather than guessed:
 | React Native / Hermes | Exact Metro/Hermes source map |
 | Flutter | `--split-debug-info` symbols |
 
-Android ProGuard class and method mappings are applied today. Native iOS symbolication still needs `atos` or `dwarfdump` with the matching binary UUID. Hermes and Flutter source lookup remain planned.
+Android ProGuard class and method mappings are applied today. Hermes source maps are decoded locally and resolved before repository path matching. Native iOS symbolication still needs `atos` or `dwarfdump` with the matching binary UUID. Flutter symbol lookup remains planned.
 
 ## Artifact quarantine
 

@@ -349,3 +349,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added GitLab merge-request discussion comments using that position.
 - Kept an explicit failure when the SHA triple is absent.
 - Added request-shape and fail-closed tests.
+
+## Hermes source maps
+
+- Added a local Source Map v3 VLQ decoder.
+- Resolves React Native/Hermes generated line and column positions to original source positions before repository matching.
+- Reports source-map presence in the debug-artifact plan.
+- Added source-map resolution and end-to-end stack symbolication tests.
