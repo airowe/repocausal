@@ -335,3 +335,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Quarantines the redacted signal plus bounded optional artifacts.
 - Returns parsed stack frames and platform-specific symbolication requirements.
 - Added authorization, quarantine and symbolication-plan tests.
+
+## Signed evidence attestation
+
+- Added Ed25519 attestation over the verified evidence-ledger head.
+- Added deterministic statement hashing and signature verification.
+- Added `audit attest` CLI export with an operator-supplied signing key.
+- Added tamper-rejection tests.

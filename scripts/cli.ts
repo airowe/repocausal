@@ -13,6 +13,7 @@ import { publishRepair } from "../src/lib/codehost/publish-repair";
 import { simulateRollback } from "../src/lib/rollback/simulate-rollback";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
+import { EvidenceLedger } from "../src/lib/audit/evidence-ledger";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
@@ -170,6 +171,22 @@ codehost
   });
 
 const audit = program.command("audit").description("Export incident and retention audit records");
+
+audit
+  .command("attest")
+  .option("--signer <name>", "signer label", "operator")
+  .option("--out <file>", "write the signed attestation")
+  .action(async (options: { signer: string; out?: string }) => {
+    const privateKey = process.env.REPOCAUSAL_LEDGER_SIGNING_KEY;
+    if (!privateKey) throw Error("REPOCAUSAL_LEDGER_SIGNING_KEY is required");
+    const attestation = await new EvidenceLedger().exportAttestation({ privateKey, signer: options.signer });
+    const content = JSON.stringify(attestation, null, 2) + "\n";
+    if (options.out) {
+      await fs.mkdir(path.dirname(path.resolve(options.out)), { recursive: true });
+      await fs.writeFile(path.resolve(options.out), content, "utf8");
+      console.log(`Wrote signed attestation to ${options.out}`);
+    } else process.stdout.write(content);
+  });
 
 audit
   .command("export")

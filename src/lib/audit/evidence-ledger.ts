@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { z } from "zod";
 import { sha256, stableStringify } from "@/lib/hash";
 
@@ -16,6 +17,20 @@ export const EvidenceLedgerEntrySchema = z.object({
   payload: z.unknown()
 });
 export type EvidenceLedgerEntry = z.infer<typeof EvidenceLedgerEntrySchema>;
+
+export const LedgerAttestationSchema = z.object({
+  version: z.literal(1),
+  ledger: z.literal("repocausal-evidence"),
+  entries: z.number().int().nonnegative(),
+  headSequence: z.number().int().positive(),
+  headHash: z.string(),
+  signedAt: z.string(),
+  signer: z.string(),
+  algorithm: z.literal("Ed25519"),
+  statementHash: z.string(),
+  signature: z.string()
+});
+export type LedgerAttestation = z.infer<typeof LedgerAttestationSchema>;
 
 export class EvidenceLedger {
   constructor(private readonly file = process.env.REPOCAUSAL_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".repocausal", "audit", "evidence-ledger.jsonl")) {}
@@ -72,6 +87,27 @@ export class EvidenceLedger {
     return { valid: errors.length === 0, entries: entries.length, errors };
   }
 
+  async exportAttestation(input: { privateKey: string; signer?: string }): Promise<LedgerAttestation> {
+    const verification = await this.verify();
+    if (!verification.valid) throw new Error(`Evidence ledger is invalid: ${verification.errors.join("; ")}`);
+    const entries = await this.read();
+    const head = entries.at(-1);
+    if (!head) throw new Error("Evidence ledger is empty");
+    const statement = {
+      version: 1 as const,
+      ledger: "repocausal-evidence" as const,
+      entries: entries.length,
+      headSequence: head.sequence,
+      headHash: head.entryHash,
+      signedAt: new Date().toISOString(),
+      signer: input.signer ?? "operator",
+      algorithm: "Ed25519" as const
+    };
+    const statementBytes = Buffer.from(stableStringify(statement));
+    const signature = cryptoSign(null, statementBytes, input.privateKey.replaceAll("\\n", "\n")).toString("base64");
+    return LedgerAttestationSchema.parse({ ...statement, statementHash: sha256(statementBytes.toString("utf8")), signature });
+  }
+
   private async lock(): Promise<() => Promise<void>> {
     const lockFile = `${this.file}.lock`;
     for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -85,4 +121,13 @@ export class EvidenceLedger {
     }
     throw new Error("Evidence ledger is busy");
   }
+}
+
+export function verifyLedgerAttestation(attestation: unknown, publicKey: string): boolean {
+  const parsed = LedgerAttestationSchema.safeParse(attestation);
+  if (!parsed.success) return false;
+  const { signature, statementHash, ...statement } = parsed.data;
+  const statementBytes = Buffer.from(stableStringify(statement));
+  if (sha256(statementBytes.toString("utf8")) !== statementHash) return false;
+  return cryptoVerify(null, statementBytes, publicKey.replaceAll("\\n", "\n"), Buffer.from(signature, "base64"));
 }
