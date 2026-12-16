@@ -363,3 +363,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Supports latest, build ID, local archive path, URL, simulator name/UDID and build profile.
 - Validates platform values and constructs argv without a shell.
 - Added fake-runner coverage.
+
+## Native iOS symbolication
+
+- Added `atos`-backed Apple address symbolication with architecture, load-address and hex-address validation.
+- Parses function names plus source file and line.
+- Exposed the operation through the CLI.
+- Added argv, parsing, rejection and failure tests with a fake runner.

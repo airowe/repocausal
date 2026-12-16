@@ -15,6 +15,7 @@ import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
 import { EvidenceLedger } from "../src/lib/audit/evidence-ledger";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
+import { symbolicateAppleAddresses } from "../src/lib/mobile/apple-symbolication";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
 
@@ -110,6 +111,21 @@ program
     });
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
+  });
+
+const mobile = program.command("mobile").description("Mobile crash analysis utilities");
+
+mobile
+  .command("apple-symbolicate")
+  .argument("<binary>", "app binary or dSYM DWARF file")
+  .argument("<addresses...>", "hexadecimal addresses")
+  .requiredOption("--arch <architecture>", "arm64, arm64e or x86_64")
+  .requiredOption("--load-address <address>", "Mach-O load address")
+  .option("--json", "print machine-readable output")
+  .action(async (binary: string, addresses: string[], options: { arch: string; loadAddress: string; json?: boolean }) => {
+    const symbols = await symbolicateAppleAddresses({ binaryPath: binary, architecture: options.arch, loadAddress: options.loadAddress, addresses });
+    if (options.json) console.log(JSON.stringify(symbols, null, 2));
+    else for (const item of symbols) console.log(`${item.address}  ${item.symbol}${item.file ? `  ${item.file}:${item.line}` : ""}`);
   });
 
 const rollback = program.command("rollback").description("Simulate a commit rollback in isolation");
