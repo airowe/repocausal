@@ -370,3 +370,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Parses function names plus source file and line.
 - Exposed the operation through the CLI.
 - Added argv, parsing, rejection and failure tests with a fake runner.
+
+## PostgreSQL field-level encryption
+
+- Encrypts sensitive JSONB fields with the customer key while preserving tenant, status, source, merge and timestamp columns for queries.
+- Decrypts on ingest responses, list, get, status update and merge.
+- Keeps existing plaintext records readable and re-encrypts them on the next write.
+- Added a fake-SQL test proving sensitive title and description never appear in stored parameters while the returned incident is decrypted.

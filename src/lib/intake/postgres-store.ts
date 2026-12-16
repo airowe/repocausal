@@ -1,6 +1,7 @@
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { buildTriage, type IncidentStore } from "./store";
+import { DataCipher } from "@/lib/security/data-cipher";
 
 export interface SqlResult<T = Record<string, unknown>> { rows: T[]; rowCount: number | null }
 export interface SqlClient { query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<SqlResult<T>> }
@@ -29,7 +30,10 @@ CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
 `;
 
 export class PostgresIncidentStore implements IncidentStore {
-  constructor(private readonly db: SqlClient) {}
+  constructor(
+    private readonly db: SqlClient,
+    private readonly cipher: DataCipher | null = DataCipher.fromEnvironment()
+  ) {}
 
   async migrate(): Promise<void> { await this.db.query(POSTGRES_SCHEMA); }
 
@@ -59,8 +63,8 @@ export class PostgresIncidentStore implements IncidentStore {
           'statusHistory', repocausal_incidents.document->'statusHistory',
           'tags', (repocausal_incidents.document->'tags') || (EXCLUDED.document->'tags')
         )
-      RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(document)]);
-    return StoredIncidentSchema.parse(result.rows[0].document);
+      RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(this.encode(document))]);
+    return this.decode(StoredIncidentSchema.parse(result.rows[0].document));
   }
 
   async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
@@ -68,13 +72,13 @@ export class PostgresIncidentStore implements IncidentStore {
       "SELECT document FROM repocausal_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3",
       [options.tenant ?? null, Boolean(options.includeMerged), limit]
     );
-    return result.rows.map((row) => StoredIncidentSchema.parse(row.document));
+    return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
   }
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2)", [id, tenant ?? null]);
-    return result.rows[0] ? StoredIncidentSchema.parse(result.rows[0].document) : null;
+    return result.rows[0] ? this.decode(StoredIncidentSchema.parse(result.rows[0].document)) : null;
   }
 
   async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
@@ -84,7 +88,7 @@ export class PostgresIncidentStore implements IncidentStore {
         status=$3,
         document=jsonb_set(jsonb_set(document,'{status}',to_jsonb($3::text)),'{statusHistory}',(document->'statusHistory') || jsonb_build_array($4::jsonb))
       WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) RETURNING document`, [id, tenant ?? null, status, event]);
-    return result.rows[0] ? StoredIncidentSchema.parse(result.rows[0].document) : null;
+    return result.rows[0] ? this.decode(StoredIncidentSchema.parse(result.rows[0].document)) : null;
   }
 
   async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
@@ -92,20 +96,30 @@ export class PostgresIncidentStore implements IncidentStore {
     try {
       const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE", [sourceId, targetId, tenant ?? null]);
       if (selected.rows.length !== 2) throw new Error("merge targets not found");
-      const source = StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === sourceId)?.document);
-      const target = StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === targetId)?.document);
+      const source = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === sourceId)?.document));
+      const target = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === targetId)?.document));
       if (source.mergedInto) throw new Error("source already merged");
       const now = new Date().toISOString();
       const nextTarget = { ...target, occurrences: target.occurrences + source.occurrences, tags: { ...target.tags, ...source.tags }, statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }] };
       const nextSource = { ...source, status: "ignored" as const, mergedInto: target.id, statusHistory: [...source.statusHistory, { status: "ignored" as const, at: now, by: `${actor} merged into ${target.id}` }] };
-      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(nextTarget), null]);
-      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(nextSource), target.id]);
+      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(this.encode(nextTarget)), null]);
+      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(this.encode(nextSource)), target.id]);
       await this.db.query("COMMIT");
       return nextTarget;
     } catch (error) {
       await this.db.query("ROLLBACK");
       throw error;
     }
+  }
+
+  private encode(document: StoredIncident): StoredIncident {
+    if (!this.cipher) return document;
+    return mapSensitive(document, (path, value) => this.cipher!.encrypt(value, `${document.tenant}:${document.id}:${path}`));
+  }
+
+  private decode(document: StoredIncident): StoredIncident {
+    if (!this.cipher) return document;
+    return mapSensitive(document, (path, value) => DataCipher.isEncrypted(value) ? this.cipher!.decrypt(value, `${document.tenant}:${document.id}:${path}`) : value);
   }
 
   async prune(retentionDays: number): Promise<number> {
@@ -119,4 +133,23 @@ export class PostgresIncidentStore implements IncidentStore {
       ) SELECT count(*)::int AS count FROM deleted`, [retentionDays, `retention:${retentionDays}d`]);
     return Number(result.rows[0]?.count ?? 0);
   }
+}
+
+function mapSensitive(document: StoredIncident, transform: (path: string, value: string) => string): StoredIncident {
+  const out = structuredClone(document);
+  const apply = (key: "title" | "description" | "service" | "repositoryHint" | "environment" | "release" | "fingerprint" | "stackTrace", value: string | null) => {
+    if (value !== null) out[key] = transform(key, value);
+  };
+  apply("title", out.title);
+  apply("description", out.description);
+  apply("service", out.service);
+  apply("repositoryHint", out.repositoryHint);
+  apply("environment", out.environment);
+  apply("release", out.release);
+  apply("fingerprint", out.fingerprint);
+  apply("stackTrace", out.stackTrace);
+  out.tags = Object.fromEntries(Object.entries(out.tags).map(([key, value]) => [key, transform(`tags.${key}`, value)]));
+  out.links = out.links.map((link, index) => ({ label: transform(`links.${index}.label`, link.label), url: transform(`links.${index}.url`, link.url) }));
+  out.triage = { ...out.triage, suggestedQuery: transform("triage.suggestedQuery", out.triage.suggestedQuery) };
+  return out;
 }

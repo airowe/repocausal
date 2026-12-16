@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeIncident } from "@/lib/intake/normalize";
+import { DataCipher } from "@/lib/security/data-cipher";
+import { randomBytes } from "node:crypto";
 import { POSTGRES_SCHEMA, PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
 
 class FakeSql implements SqlClient {
@@ -22,6 +24,18 @@ describe("PostgreSQL incident store adapter", () => {
     expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_incidents");
     expect(sql.calls[0].text).toContain("ON CONFLICT (dedupe_key)");
     expect(sql.calls[0].values?.[1]).toBe("acme");
+  });
+
+  it("encrypts sensitive JSONB fields while returning a decrypted incident", async () => {
+    const sql = new FakeSql((text, values) => text.includes("INSERT INTO repocausal_incidents") ? [{ document: JSON.parse(String(values?.[7])) }] : []);
+    const store = new PostgresIncidentStore(sql, new DataCipher(randomBytes(32)));
+    const stored = await store.ingest(normalizeIncident("generic", { id: "sensitive-1", title: "Sensitive title", description: "Sensitive body" }), {}, "acme");
+    expect(stored.title).toBe("Sensitive title");
+    expect(stored.description).toBe("Sensitive body");
+    const serialized = String(sql.calls[0].values?.[7]);
+    expect(serialized).not.toContain("Sensitive title");
+    expect(serialized).not.toContain("Sensitive body");
+    expect(serialized).toContain("__repocausal_encrypted");
   });
 
   it("passes tenant and merge filters to read and update queries", async () => {
