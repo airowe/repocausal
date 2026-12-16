@@ -294,3 +294,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Deduplicates remembered incidents by case, response hash and root-cause path.
 - Exposes memory search through the MCP server.
 - Added ranking, isolation, deduplication and file-permission tests.
+
+## Tenant administration console
+
+- Added an admin-only `/admin` console for tenant identity, storage, customer-key, SSO, webhook, retention, audit and provider posture.
+- Shows configuration state only, never secret values.
+- Added browser coverage through the authenticated admin flow.

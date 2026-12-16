@@ -209,6 +209,9 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.locator("select").selectOption(ingestedBody.incidentId);
     await page.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByText("1 signals")).toBeVisible();
+    await page.goto("/admin");
+    await expect(page.getByText("Tenant administration")).toBeVisible();
+    await expect(page.getByText("Execution providers")).toBeVisible();
   } finally {
     await fsp.rm(inboxDir, { recursive: true, force: true });
   }
