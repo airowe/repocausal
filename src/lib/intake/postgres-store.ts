@@ -1,6 +1,6 @@
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
-import { buildTriage } from "./store";
+import { buildTriage, type IncidentStore } from "./store";
 
 export interface SqlResult<T = Record<string, unknown>> { rows: T[]; rowCount: number | null }
 export interface SqlClient { query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<SqlResult<T>> }
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
 );
 `;
 
-export class PostgresIncidentStore {
+export class PostgresIncidentStore implements IncidentStore {
   constructor(private readonly db: SqlClient) {}
 
   async migrate(): Promise<void> { await this.db.query(POSTGRES_SCHEMA); }

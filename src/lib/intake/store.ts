@@ -4,7 +4,17 @@ import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
 
-export class IncidentInbox {
+
+export interface IncidentStore {
+  ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
+  list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
+  get(id: string, tenant?: string): Promise<StoredIncident | null>;
+  updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  prune(retentionDays: number): Promise<number>;
+}
+
+export class IncidentInbox implements IncidentStore {
   private readonly cipher: DataCipher | null;
   constructor(
     private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox"),

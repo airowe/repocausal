@@ -1,11 +1,11 @@
-import { IncidentInbox } from "./store";
+import { IncidentInbox, type IncidentStore } from "./store";
 import { PostgresIncidentStore, type SqlClient } from "./postgres-store";
 import type { Pool } from "pg";
 
 let pool: Pool | null = null;
 let migrated = false;
 
-export async function getIncidentStore(): Promise<IncidentInbox | PostgresIncidentStore> {
+export async function getIncidentStore(): Promise<IncidentStore> {
   if (!process.env.REPOCAUSAL_POSTGRES_URL) return new IncidentInbox();
   if (!pool) {
     const { Pool: PgPool } = await import("pg");
