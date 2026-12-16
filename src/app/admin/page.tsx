@@ -8,6 +8,7 @@ import { collectAuditEntries } from "@/lib/audit/export";
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { Badge } from "@/components/ui/badge";
+import { TenantDataControls } from "@/components/admin/tenant-data-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,8 @@ export default async function AdminPage() {
           <QuickLink href="/benchmarks" icon={<BarChart3 />} title="Benchmark arena" detail="Inspect measured context comparisons." />
           <QuickLink href="/connect" icon={<Workflow />} title="Code host" detail="GitHub App installations and repositories." />
         </div>
+
+        <TenantDataControls tenant={session.tenant} />
 
         <section className="rounded border border-amber/20 bg-amber/[0.04] p-3 text-[10px] leading-4 text-amber">
           Webhook authentication is {webhook ? "configured" : "not configured"}. Configure a shared or vendor-specific secret before exposing the intake endpoint publicly.

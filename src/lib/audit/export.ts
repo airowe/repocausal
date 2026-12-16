@@ -6,6 +6,7 @@ export interface AuditEntry {
   type: "incident-status" | "retention-deletion";
   at: string;
   actor: string | null;
+  tenant: string | null;
   incidentId: string;
   title: string | null;
   source: string | null;
@@ -23,6 +24,7 @@ export async function collectAuditEntries(inboxRoot = process.env.REPOCAUSAL_INB
         type: "incident-status",
         at: event.at,
         actor: event.by,
+        tenant: incident.tenant,
         incidentId: incident.id,
         title: incident.title,
         source: incident.source,
@@ -34,12 +36,13 @@ export async function collectAuditEntries(inboxRoot = process.env.REPOCAUSAL_INB
   const deletions = await fs.readFile(path.join(inboxRoot, "audit", "deletions.jsonl"), "utf8").catch(() => "");
   for (const line of deletions.split("\n").filter(Boolean)) {
     try {
-      const record = JSON.parse(line) as { id?: string; source?: string; lastSeenAt?: string; deletedAt?: string; reason?: string };
+      const record = JSON.parse(line) as { id?: string; tenant?: string; source?: string; lastSeenAt?: string; deletedAt?: string; reason?: string };
       if (!record.id || !record.deletedAt) continue;
       entries.push({
         type: "retention-deletion",
         at: record.deletedAt,
         actor: "retention-policy",
+        tenant: record.tenant ?? null,
         incidentId: record.id,
         title: null,
         source: record.source ?? null,

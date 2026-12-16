@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import { Download, Loader2, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export function TenantDataControls({ tenant }: { tenant: string }) {
+  const [confirmation, setConfirmation] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  async function remove() {
+    setDeleting(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/tenant/delete", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: confirmation }) });
+      const body = await response.json() as { deleted?: number; archivePath?: string | null; error?: string };
+      if (!response.ok) throw new Error(body.error ?? `Delete failed with ${response.status}`);
+      setMessage(`Deleted ${body.deleted ?? 0} incident(s). Archive: ${body.archivePath ?? "none"}`);
+      setConfirmation("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeleting(false);
+    }
+  }
+  return (
+    <section className="panel rounded-lg p-4">
+      <h2 className="text-[12px] font-medium text-ink">Tenant data controls</h2>
+      <p className="mt-1 text-[10px] leading-4 text-faint">Export writes incidents and tenant audit entries to JSON. Delete first archives the tenant incidents, then removes them from the active inbox and records an audit entry.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button asChild variant="secondary" size="sm"><a href="/api/admin/tenant/export"><Download /> Export tenant data</a></Button>
+      </div>
+      <div className="mt-4 rounded border border-red/20 bg-red/[0.04] p-3">
+        <div className="flex items-center gap-1.5 text-[10px] font-medium text-red"><ShieldAlert className="size-3.5" /> Delete active tenant data</div>
+        <p className="mt-1 text-[9px] text-faint">Type <span className="mono text-muted">{tenant}</span> to confirm.</p>
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Tenant deletion confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="h-8 min-w-0 flex-1 rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" />
+          <Button variant="destructive" size="sm" disabled={confirmation !== tenant || deleting} onClick={remove}>{deleting ? <Loader2 className="animate-spin" /> : null} Delete</Button>
+        </div>
+      </div>
+      {message && <div className="mono mt-2 text-[9px] text-muted">{message}</div>}
+    </section>
+  );
+}

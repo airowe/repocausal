@@ -199,6 +199,24 @@ export class IncidentInbox implements IncidentStore {
     }
   }
 
+  async exportTenant(tenant: string): Promise<StoredIncident[]> {
+    return this.list(10_000, { includeMerged: true, tenant });
+  }
+
+  async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
+    const incidents = await this.exportTenant(tenant);
+    if (incidents.length === 0) return { deleted: 0, archivePath: null };
+    const archiveDir = path.join(this.root, "tenant-archives");
+    await fs.mkdir(archiveDir, { recursive: true, mode: 0o700 });
+    const archivePath = path.join(archiveDir, `${tenant.replace(/[^a-zA-Z0-9._-]/g, "_")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+    await fs.writeFile(archivePath, `${JSON.stringify({ tenant, exportedAt: new Date().toISOString(), incidents }, null, 2)}\n`, { mode: 0o600 });
+    for (const incident of incidents) await fs.rm(path.join(this.root, "incidents", `${incident.id}.json`), { force: true });
+    const auditFile = path.join(this.root, "audit", "tenant-deletions.jsonl");
+    await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
+    await fs.appendFile(auditFile, `${JSON.stringify({ tenant, actor, deleted: incidents.length, archivePath, deletedAt: new Date().toISOString() })}\n`, { mode: 0o600 });
+    return { deleted: incidents.length, archivePath };
+  }
+
   async prune(retentionDays: number): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const incidentsDir = path.join(this.root, "incidents");

@@ -106,3 +106,7 @@ Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal charac
 Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed incident store. The application creates the schema on first use. Without that variable it uses the local filesystem store. The adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
 
 A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
+
+## Tenant data controls
+
+Administrators can export a tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The filesystem store archives the tenant's incidents first, removes them from the active inbox, and writes an audit record. Stores that do not implement tenant export/deletion return `501` rather than pretending the operation succeeded.

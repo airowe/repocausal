@@ -1,0 +1,29 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { IncidentInbox } from "@/lib/intake/store";
+import { normalizeIncident } from "@/lib/intake/normalize";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+describe("tenant data controls", () => {
+  it("exports and archive-deletes one tenant without touching another", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-tenant-data-"));
+    tempDirs.push(root);
+    const inbox = new IncidentInbox(root);
+    await inbox.ingest(normalizeIncident("generic", { id: "a", title: "Acme incident" }), {}, "acme");
+    await inbox.ingest(normalizeIncident("generic", { id: "b", title: "Other incident" }), {}, "other");
+    const exported = await inbox.exportTenant("acme");
+    expect(exported).toHaveLength(1);
+    expect(exported[0].title).toBe("Acme incident");
+    const deleted = await inbox.deleteTenant("acme", "admin@example.com");
+    expect(deleted.deleted).toBe(1);
+    expect(deleted.archivePath).toBeTruthy();
+    expect((await fs.stat(deleted.archivePath!)).mode & 0o777).toBe(0o600);
+    expect(await inbox.list(10, { tenant: "acme", includeMerged: true })).toHaveLength(0);
+    expect(await inbox.list(10, { tenant: "other" })).toHaveLength(1);
+    expect(await fs.readFile(path.join(root, "audit", "tenant-deletions.jsonl"), "utf8")).toContain("admin@example.com");
+  });
+});

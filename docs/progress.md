@@ -377,3 +377,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Decrypts on ingest responses, list, get, status update and merge.
 - Keeps existing plaintext records readable and re-encrypts them on the next write.
 - Added a fake-SQL test proving sensitive title and description never appear in stored parameters while the returned incident is decrypted.
+
+## Tenant data controls
+
+- Added tenant-scoped JSON export containing incidents and audit entries.
+- Added archive-first tenant deletion with exact-name confirmation and an audit record.
+- Added admin UI controls and API routes.
+- Added isolation tests proving another tenant remains untouched.
+- PostgreSQL tenant export/deletion remains unimplemented and fails closed.
