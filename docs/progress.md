@@ -328,3 +328,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Surfaced readiness, copyable PR body and downloadable publication plan in the patch workspace.
 - Blocks publication when the patch path is unsafe, evidence is missing, the root cause is unverified or red/green verification is incomplete.
 - Added unit and browser coverage.
+
+## Native crash upload pipeline
+
+- Added an authenticated mobile crash route that normalizes into the incident inbox.
+- Quarantines the redacted signal plus bounded optional artifacts.
+- Returns parsed stack frames and platform-specific symbolication requirements.
+- Added authorization, quarantine and symbolication-plan tests.

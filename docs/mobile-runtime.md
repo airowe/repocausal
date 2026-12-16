@@ -47,3 +47,9 @@ Set `REPOCAUSAL_QUARANTINE_DIR` and `REPOCAUSAL_MAX_ARTIFACT_BYTES` to change th
 - **BrowserStack** is not implemented yet.
 
 All external providers require explicit consent and valid credentials. Tests use fake command runners and do not contact a device cloud.
+
+## Crash upload endpoint
+
+`POST /api/mobile/crashes` accepts an authenticated JSON crash, normalizes it into the incident inbox, quarantines the redacted signal and optional artifacts, and returns parsed frames plus required debug-symbol artifacts.
+
+Authentication uses the shared webhook secret or a configured vendor signature. The raw vendor payload is not stored in the inbox; its hash remains on the incident. Quarantined artifacts are private and non-executable.
