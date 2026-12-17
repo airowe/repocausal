@@ -441,3 +441,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added authenticated debug-artifact upload and metadata query routes.
 - Added platform/release/build/kind registration for source maps, Hermes maps, ProGuard mappings, dSYM bundles and Flutter symbols.
 - Added route and quarantine-label tests. No artifact is executed.
+
+## Crash artifact linkage
+
+- Crash ingestion now resolves matching quarantined debug artifacts by tenant, platform and release.
+- Symbolication requirements are marked present when a matching dSYM, ProGuard, Hermes or Flutter artifact exists.
+- The response reports available artifact kinds without exposing artifact content.
+- Extended the crash route test to prove dSYM discovery and requirement satisfaction.

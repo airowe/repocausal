@@ -48,17 +48,30 @@ export async function POST(request: Request) {
     }
     const platform = crashPlatform(signal.platform);
     const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform });
+    const debugArtifacts = (await quarantine.list({ labels: { tenant: stored.tenant, platform: stored.platform } }))
+      .filter((artifact) => !stored.release || artifact.labels.release === stored.release);
+    const artifactKinds = [...new Set(debugArtifacts.map((artifact) => artifact.labels.kind).filter(Boolean))];
+    const requirements = symbolication.requirements.map((requirement) => ({ ...requirement, present: requirement.present || artifactKinds.includes(artifactKind(requirement.name, platform)) }));
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,
       tenant: stored.tenant,
       severity: stored.severity,
       quarantineIds: artifacts.map((artifact) => artifact.id),
-      symbolication: { platform: symbolication.platform, frames: symbolication.frames, requirements: symbolication.requirements, resolvedCount: symbolication.resolvedCount }
+      availableDebugArtifacts: artifactKinds,
+      symbolication: { platform: symbolication.platform, frames: symbolication.frames, requirements, resolvedCount: symbolication.resolvedCount }
     }, { status: 202 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Crash ingestion failed." }, { status: 422 });
   }
+}
+
+function artifactKind(requirement: string, platform: CrashPlatform): string {
+  if (/dSYM/i.test(requirement) || platform === "ios") return "dsym";
+  if (/ProGuard/i.test(requirement) || platform === "android") return "proguard";
+  if (/Hermes/i.test(requirement) || platform === "react-native") return "hermes-map";
+  if (/Flutter/i.test(requirement) || platform === "flutter") return "flutter-symbols";
+  return "source-map";
 }
 
 function crashPlatform(platform: string): CrashPlatform {

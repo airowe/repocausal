@@ -23,6 +23,7 @@ afterEach(async () => {
 
 describe("mobile crash route", () => {
   it("normalizes, quarantines and plans symbolication", async () => {
+    await new ArtifactQuarantine().ingest({ content: "dwarf", filename: "Checkout.dSYM", source: "test", labels: { tenant: "default", platform: "ios", release: "4.8.1", kind: "dsym" } });
     const payload = {
       platform: "ios",
       exception: { name: "NSInvalidArgumentException", message: "bad selector" },
@@ -37,12 +38,14 @@ describe("mobile crash route", () => {
       body: JSON.stringify(payload)
     }));
     expect(response.status).toBe(202);
-    const body = await response.json() as { incidentId: string; quarantineIds: string[]; symbolication: { frames: unknown[]; requirements: Array<{ name: string }> } };
+    const body = await response.json() as { incidentId: string; quarantineIds: string[]; availableDebugArtifacts: string[]; symbolication: { frames: unknown[]; requirements: Array<{ name: string; present: boolean }> } };
     expect(body.quarantineIds).toHaveLength(2);
     expect(body.symbolication.frames).toHaveLength(1);
     expect(body.symbolication.requirements[0].name).toContain("dSYM");
+    expect(body.symbolication.requirements[0].present).toBe(true);
+    expect(body.availableDebugArtifacts).toContain("dsym");
     expect(await new IncidentInbox().get(body.incidentId)).toMatchObject({ platform: "ios", release: "4.8.1" });
-    expect(await new ArtifactQuarantine().list()).toHaveLength(2);
+    expect(await new ArtifactQuarantine().list()).toHaveLength(3);
   });
 
   it("rejects an unauthenticated crash upload", async () => {
