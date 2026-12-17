@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function TenantDataControls({ tenant }: { tenant: string }) {
+export function TenantDataControls({ tenant, archives }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }> }) {
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -30,6 +30,10 @@ export function TenantDataControls({ tenant }: { tenant: string }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary" size="sm"><a href="/api/admin/tenant/export"><Download /> Export tenant data</a></Button>
       </div>
+      {archives.length > 0 && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2">
+        <div className="text-[9px] uppercase tracking-[0.08em] text-faint">Archived bundles</div>
+        <div className="mt-1.5 space-y-1">{archives.map((archive) => <a key={archive.id} href={`/api/admin/tenant/archives/${encodeURIComponent(archive.id)}`} className="mono flex items-center justify-between gap-2 text-[8px] text-cyan hover:underline"><span className="truncate">{archive.id}</span><span className="shrink-0 text-faint">{archive.documentCount} · {archive.archivedAt.slice(0, 19)}</span></a>)}</div>
+      </div>}
       <div className="mt-4 rounded border border-red/20 bg-red/[0.04] p-3">
         <div className="flex items-center gap-1.5 text-[10px] font-medium text-red"><ShieldAlert className="size-3.5" /> Delete active tenant data</div>
         <p className="mt-1 text-[9px] text-faint">Type <span className="mono text-muted">{tenant}</span> to confirm.</p>

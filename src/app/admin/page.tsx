@@ -3,7 +3,7 @@ import { ArrowLeft, BarChart3, Database, Inbox, KeyRound, LockKeyhole, ServerCog
 import { requireSession } from "@/lib/auth/server";
 import { oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { DataCipher } from "@/lib/security/data-cipher";
-import { IncidentInbox } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { collectAuditEntries } from "@/lib/audit/export";
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import { isAirGapped } from "@/lib/runtime/policy";
@@ -14,11 +14,15 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const session = await requireSession("admin", "/admin");
+  const store = await getIncidentStore();
   const [providers, auditEntries, incidents] = await Promise.all([
     createDefaultGateway().providers(),
     collectAuditEntries(),
-    new IncidentInbox().list(1_000, { tenant: session.tenant })
+    store.list(1_000, { tenant: session.tenant })
   ]);
+  const archives = "listTenantArchives" in store && typeof store.listTenantArchives === "function"
+    ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
+    : [];
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
@@ -76,7 +80,7 @@ export default async function AdminPage() {
           <QuickLink href="/connect" icon={<Workflow />} title="Code host" detail="GitHub App installations and repositories." />
         </div>
 
-        <TenantDataControls tenant={session.tenant} />
+        <TenantDataControls tenant={session.tenant} archives={archives} />
 
         <section className="rounded border border-amber/20 bg-amber/[0.04] p-3 text-[10px] leading-4 text-amber">
           Webhook authentication is {webhook ? "configured" : "not configured"}. Configure a shared or vendor-specific secret before exposing the intake endpoint publicly.

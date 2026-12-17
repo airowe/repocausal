@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
-import { buildTriage, type IncidentStore } from "./store";
+import { buildTriage, type IncidentStore, type TenantArchiveSummary } from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
 
 export interface SqlResult<T = Record<string, unknown>> { rows: T[]; rowCount: number | null }
@@ -167,6 +167,16 @@ export class PostgresIncidentStore implements IncidentStore {
       await this.db.query("ROLLBACK");
       throw error;
     }
+  }
+
+  async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
+    const result = await this.db.query<{ id: string; archived_at: string; document_count: number }>("SELECT id,archived_at,document_count FROM repocausal_tenant_archives WHERE tenant=$1 ORDER BY archived_at DESC", [tenant]);
+    return result.rows.map((row) => ({ id: row.id, archivedAt: row.archived_at, documentCount: row.document_count }));
+  }
+
+  async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
+    const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM repocausal_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
+    return result.rows[0]?.payload ?? null;
   }
 
   async prune(retentionDays: number): Promise<number> {

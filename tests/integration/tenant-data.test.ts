@@ -22,6 +22,10 @@ describe("tenant data controls", () => {
     expect(deleted.deleted).toBe(1);
     expect(deleted.archivePath).toBeTruthy();
     expect((await fs.stat(deleted.archivePath!)).mode & 0o777).toBe(0o600);
+    const archives = await inbox.listTenantArchives("acme");
+    expect(archives).toHaveLength(1);
+    expect(await inbox.getTenantArchive(archives[0].id, "acme")).toMatchObject({ tenant: "acme" });
+    expect(await inbox.getTenantArchive(archives[0].id, "other")).toBeNull();
     expect(await inbox.list(10, { tenant: "acme", includeMerged: true })).toHaveLength(0);
     expect(await inbox.list(10, { tenant: "other" })).toHaveLength(1);
     expect(await fs.readFile(path.join(root, "audit", "tenant-deletions.jsonl"), "utf8")).toContain("admin@example.com");

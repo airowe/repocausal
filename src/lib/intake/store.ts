@@ -5,6 +5,12 @@ import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "
 import { DataCipher } from "@/lib/security/data-cipher";
 
 
+export interface TenantArchiveSummary {
+  id: string;
+  archivedAt: string;
+  documentCount: number;
+}
+
 export interface IncidentStore {
   ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
   list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
@@ -215,6 +221,31 @@ export class IncidentInbox implements IncidentStore {
     await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
     await fs.appendFile(auditFile, `${JSON.stringify({ tenant, actor, deleted: incidents.length, archivePath, deletedAt: new Date().toISOString() })}\n`, { mode: 0o600 });
     return { deleted: incidents.length, archivePath };
+  }
+
+  async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
+    const dir = path.join(this.root, "tenant-archives");
+    const prefix = `${tenant.replace(/[^a-zA-Z0-9._-]/g, "_")}-`;
+    const names = await fs.readdir(dir).catch(() => [] as string[]);
+    const archives: TenantArchiveSummary[] = [];
+    for (const name of names.filter((item) => item.startsWith(prefix) && item.endsWith(".json"))) {
+      try {
+        const bundle = JSON.parse(await fs.readFile(path.join(dir, name), "utf8")) as { tenant?: string; exportedAt?: string; incidents?: unknown[] };
+        if (bundle.tenant === tenant) archives.push({ id: name, archivedAt: bundle.exportedAt ?? "", documentCount: bundle.incidents?.length ?? 0 });
+      } catch { /* skip malformed archive */ }
+    }
+    return archives.sort((left, right) => right.archivedAt.localeCompare(left.archivedAt));
+  }
+
+  async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
+    if (!/^[A-Za-z0-9._-]+\.json$/.test(id)) return null;
+    try {
+      const bundle = JSON.parse(await fs.readFile(path.join(this.root, "tenant-archives", id), "utf8")) as { tenant?: string };
+      return bundle.tenant === tenant ? bundle : null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
   }
 
   async prune(retentionDays: number): Promise<number> {

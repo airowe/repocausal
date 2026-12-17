@@ -407,3 +407,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added optional HorizontalPodAutoscaler configuration.
 - Documented multi-region data-residency limits.
 - Helm and kubectl are not installed, so templates were YAML-validated but not linted or deployed.
+
+## Tenant archive retrieval
+
+- Added tenant-scoped archive summaries for the filesystem and PostgreSQL stores.
+- Added an admin-only, tenant-checked archive download route.
+- Listed archived bundles in the tenant data controls with document counts and timestamps.
+- Extended isolation tests to prove another tenant cannot retrieve the archive.
