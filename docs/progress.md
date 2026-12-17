@@ -566,3 +566,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Records include actor, tenant, subject and payload hash.
 - Audit write failure is returned rather than silently ignored.
 - Added ledger verification coverage for admin changes.
+
+## CodeHost CLI completion
+
+- Added `codehost comment` for GitHub and GitLab review comments.
+- Added GitLab base/start/head SHA options for positioned comments.
+- Added `codehost check` for GitHub check runs and GitLab commit statuses.
+- Verified CLI help and bundle generation. No external code-host action was executed.
