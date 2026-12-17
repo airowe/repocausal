@@ -519,3 +519,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a customer-facing data-processing template covering roles, processing, security, subprocessors, residency, retention, audit, breach, customer responsibilities and termination.
 - Clearly marked it for owner and legal review rather than as an executed agreement.
+
+## SAML service-provider metadata
+
+- Added validated SAML SP configuration and escaped EntityDescriptor metadata.
+- Added `/api/auth/saml/metadata` for IdP setup.
+- Tracks whether IdP SSO URL, entity ID and certificate are present.
+- Deliberately does not expose SAML login until signed assertion validation, audience, recipient, replay and time checks are implemented.
