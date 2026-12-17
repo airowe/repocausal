@@ -25,7 +25,8 @@
     "perf:probe": "tsx scripts/perf-probe.ts",
     "perf:bundle": "tsx scripts/bundle-budget.ts",
     "mcp": "tsx scripts/mcp.ts",
-    "sbom": "tsx scripts/sbom.ts"
+    "sbom": "tsx scripts/sbom.ts",
+    "security:container": "tsx scripts/container-security.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

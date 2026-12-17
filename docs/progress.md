@@ -507,3 +507,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Launches `repocausal mcp serve` with `shell: false` and an authorized workspace root.
 - Adds commands for investigation, inbox, administration and dependency graph pages.
 - Validated the manifest as JSON and the extension entry point with `node --check`.
+
+## Container security gate
+
+- Added a tested Dockerfile policy for non-root execution, privilege flags, world-writable paths, remote shell installs and baked secrets.
+- Added advisory checks for mutable base images, frozen installs and health checks.
+- Added optional Trivy and Cosign availability reporting with a strict `--require-scanner` mode.
+- Documented image scanning and signing operations.
