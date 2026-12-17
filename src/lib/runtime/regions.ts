@@ -11,17 +11,17 @@ const RegionsSchema = z.object({
 });
 export type RegionSettings = { region: string; postgresUrl: string | null; inboxDir: string | null; label: string | null };
 
-export function resolveTenantRegion(tenant: string | undefined): string {
+export function resolveTenantRegion(tenant: string | undefined, override?: string): string {
   const regions = RegionsSchema.parse(JSON.parse(process.env.REPOCAUSAL_REGIONS ?? "{}"));
   const mapping = JSON.parse(process.env.REPOCAUSAL_TENANT_REGIONS ?? "{}") as Record<string, unknown>;
   const mapped = tenant ? mapping[tenant] : undefined;
-  const region = typeof mapped === "string" && mapped ? mapped : regions.defaultRegion;
+  const region = override || (typeof mapped === "string" && mapped ? mapped : regions.defaultRegion);
   return region;
 }
 
-export function regionSettings(tenant: string | undefined): RegionSettings {
+export function regionSettings(tenant: string | undefined, override?: string): RegionSettings {
   const parsed = RegionsSchema.parse(JSON.parse(process.env.REPOCAUSAL_REGIONS ?? "{}"));
-  const region = resolveTenantRegion(tenant);
+  const region = resolveTenantRegion(tenant, override);
   const config = parsed.regions[region] ?? {};
   return {
     region,

@@ -526,3 +526,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/api/auth/saml/metadata` for IdP setup.
 - Tracks whether IdP SSO URL, entity ID and certificate are present.
 - Deliberately does not expose SAML login until signed assertion validation, audience, recipient, replay and time checks are implemented.
+
+## Tenant policy administration
+
+- Added per-tenant region and retention overrides.
+- Applied region overrides before environment region mapping and retention overrides before inbox pruning.
+- Added admin API and console editor with validation.
+- Added persistence, permission and region-precedence tests.

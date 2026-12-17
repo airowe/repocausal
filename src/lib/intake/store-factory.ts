@@ -2,12 +2,14 @@ import { IncidentInbox, type IncidentStore } from "./store";
 import { PostgresIncidentStore, type SqlClient } from "./postgres-store";
 import type { Pool } from "pg";
 import { regionSettings } from "@/lib/runtime/regions";
+import { getTenantPolicy } from "@/lib/tenants/policy";
 
 const pools = new Map<string, Pool>();
 const migrated = new Set<string>();
 
 export async function getIncidentStore(tenant?: string): Promise<IncidentStore> {
-  const settings = regionSettings(tenant);
+  const policy = tenant ? await getTenantPolicy(tenant) : {};
+  const settings = regionSettings(tenant, policy.region);
   if (!settings.postgresUrl) return new IncidentInbox(settings.inboxDir ?? undefined);
   let pool = pools.get(settings.postgresUrl);
   if (!pool) {

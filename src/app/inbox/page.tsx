@@ -1,6 +1,7 @@
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { requireSession } from "@/lib/auth/server";
 import { InboxClient } from "@/components/inbox/inbox-client";
+import { getTenantPolicy } from "@/lib/tenants/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const initialId = Array.isArray(params.incident) ? params.incident[0] : params.incident;
   const session = await requireSession("viewer");
   const inbox = await getIncidentStore(session.tenant);
-  const retentionDays = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
+  const policy = await getTenantPolicy(session.tenant);
+  const retentionDays = policy.retentionDays ?? Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   if (Number.isFinite(retentionDays) && retentionDays >= 1) await inbox.prune(retentionDays);
   const incidents = await inbox.list(200, { tenant: session.tenant });
   return <div className="flex min-h-screen flex-col bg-canvas"><InboxClient incidents={incidents} initialId={initialId} role={session.role} actor={session.sub} /></div>;

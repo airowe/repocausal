@@ -10,7 +10,9 @@ import { isAirGapped } from "@/lib/runtime/policy";
 import { Badge } from "@/components/ui/badge";
 import { TenantDataControls } from "@/components/admin/tenant-data-controls";
 import { TeamMapEditor } from "@/components/admin/team-map-editor";
+import { TenantPolicyEditor } from "@/components/admin/tenant-policy-editor";
 import { loadTeamMap } from "@/lib/auth/team-map";
+import { getTenantPolicy } from "@/lib/tenants/policy";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +28,7 @@ export default async function AdminPage() {
   const archives = "listTenantArchives" in store && typeof store.listTenantArchives === "function"
     ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
     : [];
-  const teamMap = await loadTeamMap();
+  const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap(), getTenantPolicy(session.tenant)]);
   const ledger = await new EvidenceLedger().verify().catch((error) => ({ valid: false, entries: 0, errors: [error instanceof Error ? error.message : "Ledger unavailable"] }));
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
@@ -86,6 +88,8 @@ export default async function AdminPage() {
         </div>
 
         <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} ledger={ledger} canAttest={Boolean(process.env.REPOCAUSAL_LEDGER_SIGNING_KEY)} />
+
+        <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
 
         <TeamMapEditor initial={teamMap} />
 
