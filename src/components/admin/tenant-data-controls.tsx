@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function TenantDataControls({ tenant, archives, keyCount }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }>; keyCount: number }) {
+export function TenantDataControls({ tenant, archives, keyCount, ledger, canAttest }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }>; keyCount: number; ledger: { valid: boolean; entries: number; errors: string[] }; canAttest: boolean }) {
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -36,6 +36,11 @@ export function TenantDataControls({ tenant, archives, keyCount }: { tenant: str
           setMessage(response.ok ? `Re-encrypted ${body.rotated ?? 0} incident(s) with the primary key.` : body.error ?? "Key rotation failed.");
         }}>Re-encrypt with primary key</Button>}
       </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-[#0a0d12] p-2">
+        <div className="flex items-center gap-2"><span className="text-[9px] uppercase tracking-[0.08em] text-faint">Evidence ledger</span><span className={ledger.valid ? "text-[9px] text-green" : "text-[9px] text-red"}>{ledger.valid ? "verified" : "invalid"}</span><span className="mono text-[8px] text-faint">{ledger.entries} entries</span></div>
+        {canAttest ? <a href="/api/admin/ledger/attestation" className="text-[9px] text-cyan hover:underline">Download signed attestation</a> : <span className="text-[8px] text-faint">Signing key not configured</span>}
+      </div>
+      {ledger.errors.length > 0 && <div className="mt-1 text-[8px] text-red">{ledger.errors.slice(0, 3).join(" · ")}</div>}
       {archives.length > 0 && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2">
         <div className="text-[9px] uppercase tracking-[0.08em] text-faint">Archived bundles</div>
         <div className="mt-1.5 space-y-1">{archives.map((archive) => <a key={archive.id} href={`/api/admin/tenant/archives/${encodeURIComponent(archive.id)}`} className="mono flex items-center justify-between gap-2 text-[8px] text-cyan hover:underline"><span className="truncate">{archive.id}</span><span className="shrink-0 text-faint">{archive.documentCount} · {archive.archivedAt.slice(0, 19)}</span></a>)}</div>

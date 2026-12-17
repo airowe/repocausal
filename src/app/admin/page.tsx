@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { TenantDataControls } from "@/components/admin/tenant-data-controls";
 import { TeamMapEditor } from "@/components/admin/team-map-editor";
 import { loadTeamMap } from "@/lib/auth/team-map";
+import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function AdminPage() {
     ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
     : [];
   const teamMap = await loadTeamMap();
+  const ledger = await new EvidenceLedger().verify().catch((error) => ({ valid: false, entries: 0, errors: [error instanceof Error ? error.message : "Ledger unavailable"] }));
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
@@ -83,7 +85,7 @@ export default async function AdminPage() {
           <QuickLink href="/connect" icon={<Workflow />} title="Code host" detail="GitHub App installations and repositories." />
         </div>
 
-        <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} />
+        <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} ledger={ledger} canAttest={Boolean(process.env.REPOCAUSAL_LEDGER_SIGNING_KEY)} />
 
         <TeamMapEditor initial={teamMap} />
 
