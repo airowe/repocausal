@@ -15,6 +15,7 @@ import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
 import { EvidenceLedger } from "../src/lib/audit/evidence-ledger";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
+import { serveMcp } from "../src/lib/mcp/server";
 import { symbolicateAppleAddresses } from "../src/lib/mobile/apple-symbolication";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
@@ -112,6 +113,13 @@ program
     console.log(options.json ? JSON.stringify(result, null, 2) : `Verification: ${result.status}\n${result.stdout}\n${result.stderr}`.trim());
     if (result.status !== "passed" && result.status !== "not-run") process.exitCode = 1;
   });
+
+const mcp = program.command("mcp").description("Model Context Protocol integration");
+
+mcp
+  .command("serve")
+  .description("Serve RepoCausal MCP tools over stdio")
+  .action(() => serveMcp());
 
 const mobile = program.command("mobile").description("Mobile crash analysis utilities");
 

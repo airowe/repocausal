@@ -118,7 +118,7 @@ docker build -t repocausal .
 docker run --rm -p 127.0.0.1:3000:3000 repocausal
 ```
 
-[Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Integrations](docs/integrations.md) · [Provider gateway](docs/provider-gateway.md) · [Competitive landscape](docs/competitive-landscape.md) · [Roadmap](docs/roadmap.md) · [Gaps](docs/gaps.md) · [Feature plan](docs/feature-brainstorm.md) · [Performance](docs/performance.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
+[Architecture](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Demo](docs/demo-script.md) · [Integrations](docs/integrations.md) · [MCP](docs/mcp.md) · [Provider gateway](docs/provider-gateway.md) · [Competitive landscape](docs/competitive-landscape.md) · [Roadmap](docs/roadmap.md) · [Gaps](docs/gaps.md) · [Feature plan](docs/feature-brainstorm.md) · [Performance](docs/performance.md) · [Competition](docs/competition.md) · [Submission draft](docs/submission.md) · [Progress](docs/progress.md)
 
 Built with Next.js, React, Tailwind, React Flow, Radix, Lucide, Commander, Zod, Vitest and Playwright. The scale case uses a modified copy of [Zod](https://github.com/colinhacks/zod) under its [MIT license](docs/ZOD-LICENSE). The seeded defect belongs to this experiment.
 

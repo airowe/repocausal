@@ -454,3 +454,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an Ownership tab with code owners, blame owners, commit lineage, rollback candidates and a notification draft.
 - Precomputed ownership snapshots so replay startup is not slowed by repeated Git blame.
 - Added copy support and browser coverage.
+
+## MCP CLI surface
+
+- Exposed `repocausal mcp serve` in the bundled CLI.
+- Documented generic stdio MCP client configuration, available tools and the authorized-root boundary.
+- Added the MCP setup link to the README.
