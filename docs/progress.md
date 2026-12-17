@@ -545,3 +545,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `REPOCAUSAL_CMK_FILE` as an alternative to inline key material.
 - Supports mounted Secrets, sidecar files and comma-separated rotation keys.
 - Added a mounted-key encryption/decryption test.
+
+## Inbox pagination and sorting
+
+- Added page sizes 10/25/50 with previous/next navigation and visible range text.
+- Added sorting by newest, oldest, severity and occurrence count.
+- Page resets on search, source, sort or page-size changes.
+- Extracted pure pagination/sort helpers with unit coverage.

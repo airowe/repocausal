@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Search, ShieldCheck, Smartphone, TerminalSquare } from "lucide-react";
 import type { StoredIncident } from "@/lib/intake/types";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
+import { paginateInbox, sortIncidents, type InboxSort } from "@/lib/inbox/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,9 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [items, setItems] = useState(incidents);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
+  const [sort, setSort] = useState<InboxSort>("newest");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedId, setSelectedId] = useState(initialId ?? incidents[0]?.id ?? "");
   const [copied, setCopied] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
@@ -33,7 +37,9 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     const haystack = `${incident.title} ${incident.description} ${incident.service ?? ""} ${incident.repositoryHint ?? ""} ${incident.stackTrace ?? ""}`.toLowerCase();
     return matchesSource && haystack.includes(query.toLowerCase());
   });
-  const selected = items.find((incident) => incident.id === selectedId) ?? filtered[0] ?? items[0] ?? null;
+  const sorted = sortIncidents(filtered, sort);
+  const visible = paginateInbox(sorted, page, pageSize);
+  const selected = items.find((incident) => incident.id === selectedId) ?? visible.items[0] ?? items[0] ?? null;
   const selectedStack = selected?.stackTrace ?? "";
   const selectedPlatform = (selected?.platform ?? "unknown") as CrashPlatform;
   const symbolication = selectedStack ? symbolicateCrash({ stack: selectedStack, repositoryFiles: [], platform: selectedPlatform }) : null;
@@ -187,16 +193,20 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
             <div className="space-y-2 border-b border-line p-3">
               <label className="flex h-8 items-center gap-2 rounded border border-line bg-[#090c10] px-2">
                 <Search className="size-3.5 text-faint" />
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, stack, service" className="min-w-0 flex-1 bg-transparent text-[11px] text-ink placeholder:text-faint focus:outline-none" />
+                <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search title, stack, service" className="min-w-0 flex-1 bg-transparent text-[11px] text-ink placeholder:text-faint focus:outline-none" />
               </label>
+              <div className="flex gap-1">
+                <select aria-label="Sort incidents" value={sort} onChange={(event) => { setSort(event.target.value as InboxSort); setPage(1); }} className="h-7 flex-1 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-muted"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="severity">Severity</option><option value="occurrences">Occurrences</option></select>
+                <select aria-label="Incident page size" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 w-16 rounded border border-line bg-[#080b0f] px-1 text-[9px] text-muted"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select>
+              </div>
               <div className="flex gap-1 overflow-x-auto">
                 {["all", ...sources].map((item) => (
-                  <button key={item} onClick={() => setSource(item)} className={cn("shrink-0 rounded border px-1.5 py-1 text-[9px] capitalize", source === item ? "border-amber/30 bg-amber/10 text-amber" : "border-line text-faint hover:text-muted")}>{item}</button>
+                  <button key={item} onClick={() => { setSource(item); setPage(1); }} className={cn("shrink-0 rounded border px-1.5 py-1 text-[9px] capitalize", source === item ? "border-amber/30 bg-amber/10 text-amber" : "border-line text-faint hover:text-muted")}>{item}</button>
                 ))}
               </div>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              {filtered.map((incident) => (
+              {visible.items.map((incident) => (
                 <button key={incident.id} onClick={() => setSelectedId(incident.id)} className={cn("w-full border-b border-line px-3 py-2.5 text-left hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
                   <div className="flex items-center gap-1.5">
                     <Badge variant={severityVariant(incident.severity)}>{incident.severity}</Badge>
@@ -208,6 +218,14 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   <div className="mono mt-1 truncate text-[8px] text-faint">{incident.service ?? incident.repositoryHint ?? "unmapped service"}</div>
                 </button>
               ))}
+            </div>
+            <div className="flex items-center justify-between border-t border-line px-2 py-1.5 text-[8px] text-faint">
+              <span className="mono">{visible.start}-{visible.end} of {visible.total}</span>
+              <div className="flex items-center gap-1">
+                <button disabled={visible.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Prev</button>
+                <span className="mono">{visible.page}/{visible.pageCount}</span>
+                <button disabled={visible.page >= visible.pageCount} onClick={() => setPage((value) => Math.min(visible.pageCount, value + 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Next</button>
+              </div>
             </div>
           </aside>
 
@@ -269,7 +287,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button variant="secondary" size="sm" disabled={!canRespond || grouping || selectedEventIds.length === 0} onClick={splitSelected}>{grouping ? <Loader2 className="animate-spin" /> : null} Split selected ({selectedEventIds.length})</Button>
-                    <select value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)} disabled={!canRespond || grouping} className="h-7 rounded border border-line bg-[#080b0f] px-2 text-[9px] text-muted">
+                    <select aria-label="Merge target" value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)} disabled={!canRespond || grouping} className="h-7 rounded border border-line bg-[#080b0f] px-2 text-[9px] text-muted">
                       <option value="">Merge this incident into…</option>
                       {items.filter((incident) => incident.id !== selected.id).map((incident) => <option key={incident.id} value={incident.id}>{incident.id} · {incident.title.slice(0, 48)}</option>)}
                     </select>

@@ -202,13 +202,15 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.getByRole("button", { name: "Unlock inbox" }).click();
     await expect(page.getByText("Incident inbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
+    await expect(page.getByText(/1-1 of 1/)).toBeVisible();
+    await expect(page.getByLabel("Sort incidents")).toBeVisible();
     await expect(page.getByText(/inbox-admin · admin/)).toBeVisible();
     await page.getByRole("button", { name: "triaged", exact: true }).click();
     await expect(page.getByRole("button", { name: "triaged", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("checkbox").first().check();
     await page.getByRole("button", { name: /Split selected/ }).click();
     await expect(page.getByText("2 signals")).toBeVisible();
-    await page.locator("select").selectOption(ingestedBody.incidentId);
+    await page.getByLabel("Merge target").selectOption(ingestedBody.incidentId);
     await page.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByText("1 signals")).toBeVisible();
     await page.goto("/admin");
