@@ -7,7 +7,7 @@
 | 0. Gateway and local checkout | Mostly done | Types, registry, capability matching, local adapter, `env` commands | One shared contract suite that every adapter must pass |
 | 1. Docker and Podman | Mostly done | Dropped capabilities, no new privileges, no network, CPU, memory, process and time limits. Verified on Docker | Forced non-root user, read-only root filesystem. Never run on Podman |
 | 2. CI | Partial | GitHub Actions and CircleCI adapters, tested with a fake command runner | Artifact collection, normalized CI results, live runs |
-| 3. Device clouds | Started | Expo and Revyl adapters, tested with a fake command runner | Plugin contract, live runs. Shipyard and E2E Testing Army are placeholders that always report unavailable |
+| 3. Device clouds | Started | Expo, Expo simulator, Revyl and BrowserStack Maestro adapters, tested with fake runners/HTTP | Shared device-cloud plugin contract and live runs. Shipyard and E2E Testing Army are placeholders that always report unavailable |
 | 4. Evidence Lab and cleanup | Not started | | Provider selector in the UI, reconciliation, TTL cleanup |
 
 The first part of this document describes the code in `src/lib/execution`. Everything under [Target design](#target-design) is a plan unless it says otherwise.
@@ -93,7 +93,9 @@ With `--provider`, that provider is used. Otherwise the gateway takes the first 
 | `github-actions` | Triggers a workflow with `gh`, waits, collects logs | `run-command`, `browser-e2e`, `ci` | Fake runner |
 | `circleci` | Runs a job with `circleci local execute`; needs Docker | `run-command`, `browser-e2e`, `ci` | Fake runner |
 | `expo` | Runs an EAS workflow with `eas workflow:run` | `mobile-build`, `ci` | Fake runner |
+| `expo-simulator` | Installs and launches an EAS simulator/emulator build | `mobile-build`, `ios-simulator`, `android-emulator`, `interactive-debug` | Fake runner |
 | `revyl` | Runs a Revyl test with device and OS selection | `ios-simulator`, `android-emulator`, `physical-device`, `interactive-debug` | Fake runner |
+| `browserstack-maestro` | Runs Maestro suites on real iOS and Android devices | `physical-device`, `mobile-build`, `interactive-debug` | Fake HTTP against the official App Automate API |
 | `shipyard` | Placeholder | Always unavailable | Fails closed |
 | `e2e-testing-army` | Placeholder | Always unavailable | Fails closed |
 

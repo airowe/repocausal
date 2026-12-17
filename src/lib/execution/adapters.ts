@@ -6,6 +6,7 @@ import { TestEnvironmentManager } from "@/lib/environments/test-environment";
 import { looksLikeSecretPath } from "@/lib/ingestion/redact";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { ExecutionGateway } from "./gateway";
+import { BrowserStackMaestroAdapter } from "./browserstack";
 import type { CommandResult, CommandRunner, ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
 
 const DOCKER_PROBE = ["info", "--format", "{{.ServerVersion}}"];
@@ -209,6 +210,7 @@ export function createDefaultGateway(runner?: CommandRunner): ExecutionGateway {
     new ExpoSimulatorAdapter(),
     new CircleCiAdapter(),
     new GitHubActionsAdapter(),
+    new BrowserStackMaestroAdapter(),
     new UnavailableAdapter({ id: "shipyard", label: "Shipyard", kind: "device-cloud", capabilities: ["ios-simulator", "android-emulator", "physical-device", "interactive-debug"], isolation: "managed-sandbox" }, "No Shipyard CLI or documented adapter contract is installed"),
     new UnavailableAdapter({ id: "e2e-testing-army", label: "E2E Testing Army", kind: "device-cloud", capabilities: ["ios-simulator", "android-emulator", "physical-device", "interactive-debug"], isolation: "managed-sandbox" }, "No E2E Testing Army CLI or documented adapter contract is installed")
   ];

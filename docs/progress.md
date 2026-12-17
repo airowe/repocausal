@@ -414,3 +414,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an admin-only, tenant-checked archive download route.
 - Listed archived bundles in the tenant data controls with document counts and timestamps.
 - Extended isolation tests to prove another tenant cannot retrieve the archive.
+
+## BrowserStack Maestro adapter
+- Added real-device iOS/Android Maestro build execution through the official App Automate REST API.
+- Added Basic-auth transport, build polling, session collection and video/device-log artifacts.
+- Added fake-HTTP coverage for credentials, build lifecycle, session evidence and parameter validation.
+- No live BrowserStack request was made.
