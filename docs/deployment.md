@@ -109,4 +109,4 @@ A live PostgreSQL server is required to verify deployment behavior. Unit/integra
 
 ## Tenant data controls
 
-Administrators can export a tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The filesystem store archives the tenant's incidents first, removes them from the active inbox, and writes an audit record. Stores that do not implement tenant export/deletion return `501` rather than pretending the operation succeeded.
+Administrators can export a tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The filesystem store archives the tenant's incidents first, removes them from the active inbox, and writes an audit record. The PostgreSQL store implements tenant export and transactional archive-first deletion with a tenant-deletion audit record. Stores that do not implement the operations return `501` rather than pretending the operation succeeded.

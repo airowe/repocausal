@@ -48,6 +48,25 @@ describe("PostgreSQL incident store adapter", () => {
     expect(sql.calls[1].values?.[1]).toBe("acme");
   });
 
+  it("exports and archive-deletes a tenant transactionally", async () => {
+    const signal = normalizeIncident("generic", { id: "tenant-1", title: "Tenant title" });
+    const now = new Date().toISOString();
+    const document = { ...signal, id: "b".repeat(16), tenant: "acme", dedupeKey: "c".repeat(64), rawPayloadHash: "d".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
+    const sql = new FakeSql((text) => {
+      if (text.includes("SELECT document FROM repocausal_incidents WHERE tenant=$1") && !text.includes("FOR UPDATE")) return [{ document }];
+      if (text.includes("FOR UPDATE")) return [{ document }];
+      return [];
+    });
+    const store = new PostgresIncidentStore(sql);
+    expect(await store.exportTenant("acme")).toHaveLength(1);
+    const deleted = await store.deleteTenant("acme", "admin@example.com");
+    expect(deleted.deleted).toBe(1);
+    expect(deleted.archivePath).toContain("repocausal_tenant_archives");
+    expect(sql.calls.some((call) => call.text.includes("INSERT INTO repocausal_tenant_archives"))).toBe(true);
+    expect(sql.calls.some((call) => call.text.includes("INSERT INTO repocausal_audit_tenant_deletions"))).toBe(true);
+    expect(sql.calls.some((call) => call.text === "COMMIT")).toBe(true);
+  });
+
   it("audits retention deletion in SQL", async () => {
     const sql = new FakeSql((text) => text.includes("WITH deleted") ? [{ count: 2 }] : []);
     expect(await new PostgresIncidentStore(sql).prune(30)).toBe(2);

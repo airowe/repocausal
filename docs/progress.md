@@ -385,3 +385,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added admin UI controls and API routes.
 - Added isolation tests proving another tenant remains untouched.
 - PostgreSQL tenant export/deletion remains unimplemented and fails closed.
+
+## PostgreSQL tenant controls
+
+- Added tenant-scoped PostgreSQL incident export.
+- Added transactional archive-first tenant deletion with a durable archive table and tenant-deletion audit row.
+- Reused the admin export/delete routes; the earlier `501` path is no longer taken with PostgreSQL configured.
+- Added fake-SQL coverage for export, archive, delete and commit behavior.

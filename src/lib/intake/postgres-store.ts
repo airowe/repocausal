@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { buildTriage, type IncidentStore } from "./store";
@@ -26,6 +27,21 @@ CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
   last_seen_at timestamptz NOT NULL,
   deleted_at timestamptz NOT NULL,
   reason text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS repocausal_tenant_archives (
+  id text PRIMARY KEY,
+  tenant text NOT NULL,
+  archived_at timestamptz NOT NULL,
+  actor text NOT NULL,
+  document_count integer NOT NULL,
+  payload jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS repocausal_audit_tenant_deletions (
+  tenant text NOT NULL,
+  actor text NOT NULL,
+  deleted integer NOT NULL,
+  archive_id text NOT NULL,
+  deleted_at timestamptz NOT NULL
 );
 `;
 
@@ -120,6 +136,37 @@ export class PostgresIncidentStore implements IncidentStore {
   private decode(document: StoredIncident): StoredIncident {
     if (!this.cipher) return document;
     return mapSensitive(document, (path, value) => DataCipher.isEncrypted(value) ? this.cipher!.decrypt(value, `${document.tenant}:${document.id}:${path}`) : value);
+  }
+
+  async exportTenant(tenant: string): Promise<StoredIncident[]> {
+    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC", [tenant]);
+    return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+  }
+
+  async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
+    await this.db.query("BEGIN");
+    try {
+      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC FOR UPDATE", [tenant]);
+      if (selected.rows.length === 0) {
+        await this.db.query("COMMIT");
+        return { deleted: 0, archivePath: null };
+      }
+      const archiveId = randomUUID();
+      await this.db.query(
+        "INSERT INTO repocausal_tenant_archives (id,tenant,archived_at,actor,document_count,payload) VALUES ($1,$2,now(),$3,$4,$5::jsonb)",
+        [archiveId, tenant, actor, selected.rows.length, JSON.stringify(selected.rows.map((row) => row.document))]
+      );
+      await this.db.query("DELETE FROM repocausal_incidents WHERE tenant=$1", [tenant]);
+      await this.db.query(
+        "INSERT INTO repocausal_audit_tenant_deletions (tenant,actor,deleted,archive_id,deleted_at) VALUES ($1,$2,$3,$4,now())",
+        [tenant, actor, selected.rows.length, archiveId]
+      );
+      await this.db.query("COMMIT");
+      return { deleted: selected.rows.length, archivePath: `postgres:repocausal_tenant_archives/${archiveId}` };
+    } catch (error) {
+      await this.db.query("ROLLBACK");
+      throw error;
+    }
   }
 
   async prune(retentionDays: number): Promise<number> {
