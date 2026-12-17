@@ -487,3 +487,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a dedicated check-run preview to the repair workspace with name, conclusion, title and verification summary.
 - Added browser coverage for the preview.
+
+## Worker SSE
+
+- Added tenant-filtered job snapshots with status counts and bounded job summaries.
+- Added SSE event formatting, heartbeat support and abortable async streaming.
+- Added an admin-only `/api/jobs/stream` route.
+- Added formatter, tenant-filter and stream-termination tests.
