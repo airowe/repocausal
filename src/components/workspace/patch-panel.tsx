@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Check, CheckCircle2, Clipboard, Download, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
+import { Bot, Check, CheckCircle2, CircleX, Clipboard, Download, FileDiff, FlaskConical, ShieldAlert, Wrench } from "lucide-react";
 import type { IncidentAnalysis, PatchCritique } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import { DiffViewer } from "@/components/inspector/diff-viewer";
@@ -53,6 +53,21 @@ export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; c
           <div className="mt-2 flex gap-1.5">
             <Button variant="secondary" size="sm" onClick={copyBody}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy PR body"}</Button>
             <Button variant="ghost" size="sm" onClick={downloadPlan}><Download /> Plan JSON</Button>
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-[10px] uppercase tracking-[0.08em] text-faint">Check run preview</h4>
+            <Badge variant={preview.check.conclusion === "success" ? "green" : preview.check.conclusion === "failure" ? "red" : "amber"}>{preview.check.conclusion}</Badge>
+          </div>
+          <div className="mt-2 rounded border border-line bg-[#0a0d12] p-2">
+            <div className="flex items-center gap-1.5">
+              {preview.check.conclusion === "success" ? <CheckCircle2 className="size-3 text-green" /> : <CircleX className="size-3 text-red" />}
+              <span className="mono text-[9px] text-muted">{preview.check.name}</span>
+            </div>
+            <div className="mt-1 text-[10px] text-ink">{preview.check.title}</div>
+            <p className="mt-1 text-[9px] leading-3.5 text-faint">{preview.check.summary}</p>
           </div>
         </div>
 

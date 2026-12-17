@@ -482,3 +482,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Threaded tenant identity through inbox, admin, webhook and crash routes.
 - Added policy and filesystem-routing tests.
 - Increased the ownership integration timeout after a load-related 5s timeout.
+
+## Check-run preview
+
+- Added a dedicated check-run preview to the repair workspace with name, conclusion, title and verification summary.
+- Added browser coverage for the preview.

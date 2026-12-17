@@ -10,6 +10,7 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await page.getByRole("tab", { name: /Patch/ }).click();
   await expect(page.getByText("Repair proposal")).toBeVisible();
   await expect(page.getByText("Publication readiness")).toBeVisible();
+  await expect(page.getByText("Check run preview")).toBeVisible();
   await expect(page.getByText("proposed.patch")).toBeVisible();
 
   await page.getByRole("tab", { name: /Verify/ }).click();
