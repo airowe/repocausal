@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
     const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
-    const stored = await (await getIncidentStore()).ingest(signal, payload, tenant);
+    const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,

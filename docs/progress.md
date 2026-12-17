@@ -474,3 +474,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Requires a matching split-debug symbols file and uses a private temporary stack file with cleanup.
 - Exposed `mobile flutter-symbolicate` in the CLI.
 - Added parsing, argv, rejection and failure tests with a fake runner.
+
+## Multi-region tenant routing
+
+- Added region policy from `REPOCAUSAL_REGIONS` and tenant mapping from `REPOCAUSAL_TENANT_REGIONS`.
+- Added per-region inbox directories and per-URL PostgreSQL pool caching.
+- Threaded tenant identity through inbox, admin, webhook and crash routes.
+- Added policy and filesystem-routing tests.
+- Increased the ownership integration timeout after a load-related 5s timeout.

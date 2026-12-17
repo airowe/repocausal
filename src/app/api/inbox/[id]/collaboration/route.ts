@@ -17,7 +17,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Provide an assignee or note." }, { status: 400 });
   const { id } = await context.params;
-  const store = await getIncidentStore();
+  const store = await getIncidentStore(session.tenant);
   if (!("assign" in store) || !("addNote" in store)) return NextResponse.json({ error: "The configured store does not support collaboration." }, { status: 501 });
   let incident = await store.get(id, session.tenant);
   if (!incident) return NextResponse.json({ error: "Incident not found." }, { status: 404 });

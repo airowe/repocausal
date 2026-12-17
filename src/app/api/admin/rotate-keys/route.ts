@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-  const store = await getIncidentStore();
+  const store = await getIncidentStore(session.tenant);
   if (!("rotateEncryption" in store) || typeof store.rotateEncryption !== "function") return NextResponse.json({ error: "The configured store does not support key rotation." }, { status: 501 });
   const rotated = await (store as { rotateEncryption: () => Promise<number> }).rotateEncryption();
   return NextResponse.json({ rotated });

@@ -45,7 +45,7 @@ describe("ownership intelligence", () => {
     expect(report.notification.to).toContain("second@example.com");
     expect(report.notification.subject).toContain("src/cache.ts");
     expect(report.notification.body).toContain("does not send notifications");
-  });
+  }, 15_000);
 
   it("rejects a path outside the repository", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-own-"));

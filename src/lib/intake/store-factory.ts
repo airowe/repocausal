@@ -1,23 +1,28 @@
 import { IncidentInbox, type IncidentStore } from "./store";
 import { PostgresIncidentStore, type SqlClient } from "./postgres-store";
 import type { Pool } from "pg";
+import { regionSettings } from "@/lib/runtime/regions";
 
-let pool: Pool | null = null;
-let migrated = false;
+const pools = new Map<string, Pool>();
+const migrated = new Set<string>();
 
-export async function getIncidentStore(): Promise<IncidentStore> {
-  if (!process.env.REPOCAUSAL_POSTGRES_URL) return new IncidentInbox();
+export async function getIncidentStore(tenant?: string): Promise<IncidentStore> {
+  const settings = regionSettings(tenant);
+  if (!settings.postgresUrl) return new IncidentInbox(settings.inboxDir ?? undefined);
+  let pool = pools.get(settings.postgresUrl);
   if (!pool) {
     const { Pool: PgPool } = await import("pg");
-    pool = new PgPool({ connectionString: process.env.REPOCAUSAL_POSTGRES_URL, max: Number(process.env.REPOCAUSAL_POSTGRES_POOL_SIZE ?? 10) });
+    pool = new PgPool({ connectionString: settings.postgresUrl, max: Number(process.env.REPOCAUSAL_POSTGRES_POOL_SIZE ?? 10) });
+    pools.set(settings.postgresUrl, pool);
   }
+  const activePool = pool;
   const client: SqlClient = {
-    query: (text, values) => pool!.query(text, values as unknown[]) as never
+    query: (text, values) => activePool.query(text, values as unknown[]) as never
   };
   const store = new PostgresIncidentStore(client);
-  if (!migrated) {
+  if (!migrated.has(settings.postgresUrl)) {
     await store.migrate();
-    migrated = true;
+    migrated.add(settings.postgresUrl);
   }
   return store;
 }

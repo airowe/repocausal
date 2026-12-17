@@ -16,7 +16,7 @@ export async function DELETE(request: Request) {
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success || body.data.confirm !== session.tenant) return NextResponse.json({ error: "Type the tenant name exactly to confirm deletion." }, { status: 400 });
-  const store = await getIncidentStore();
+  const store = await getIncidentStore(session.tenant);
   if (!("deleteTenant" in store) || typeof store.deleteTenant !== "function") return NextResponse.json({ error: "The configured store does not support tenant deletion." }, { status: 501 });
   const result = await (store as { deleteTenant: (tenant: string, actor: string) => Promise<{ deleted: number; archivePath: string | null }> }).deleteTenant(session.tenant, session.sub);
   return NextResponse.json(result);

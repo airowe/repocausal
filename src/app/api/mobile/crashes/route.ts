@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   try {
     const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
     const signal = normalizeIncident("crashlytics", payload);
-    const stored = await (await getIncidentStore()).ingest(signal, payload, tenant);
+    const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     const quarantine = new ArtifactQuarantine();
     const artifacts = [await quarantine.ingest({ content: JSON.stringify(signal), filename: `crash-${stored.id}-signal.json`, source: "mobile-crash", mediaType: "application/json" })];
     for (const artifact of parsed.data.artifacts ?? []) {

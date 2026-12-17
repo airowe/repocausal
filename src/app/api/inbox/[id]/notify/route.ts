@@ -16,7 +16,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "responder")) return NextResponse.json({ error: "Responder role required." }, { status: 403 });
   const { id } = await context.params;
-  const incident = await (await getIncidentStore()).get(id, session.tenant);
+  const incident = await (await getIncidentStore(session.tenant)).get(id, session.tenant);
   if (!incident) return NextResponse.json({ error: "Incident not found." }, { status: 404 });
   const sinks = sinksFromEnvironment();
   if (sinks.length === 0) return NextResponse.json({ error: "No notification sinks are configured." }, { status: 503 });

@@ -17,7 +17,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "eventIds are required." }, { status: 400 });
   const { id } = await context.params;
-  const store = await getIncidentStore();
+  const store = await getIncidentStore(session.tenant);
   if (!("split" in store) || typeof store.split !== "function") return NextResponse.json({ error: "The configured store does not support splitting." }, { status: 501 });
   const incident = await (store as { split: (id: string, eventIds: string[], actor: string, tenant: string) => ReturnType<import("@/lib/intake/store").IncidentInbox["split"]> }).split(id, body.data.eventIds, session.sub, session.tenant);
   const source = incident ? await store.get(id, session.tenant) : null;

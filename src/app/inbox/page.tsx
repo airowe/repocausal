@@ -8,7 +8,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const initialId = Array.isArray(params.incident) ? params.incident[0] : params.incident;
   const session = await requireSession("viewer");
-  const inbox = await getIncidentStore();
+  const inbox = await getIncidentStore(session.tenant);
   const retentionDays = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   if (Number.isFinite(retentionDays) && retentionDays >= 1) await inbox.prune(retentionDays);
   const incidents = await inbox.list(200, { tenant: session.tenant });

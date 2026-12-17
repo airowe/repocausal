@@ -129,3 +129,19 @@ A live PostgreSQL server is required to verify deployment behavior. Unit/integra
 ## Tenant data controls
 
 Administrators can export a tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The filesystem store archives the tenant's incidents first, removes them from the active inbox, and writes an audit record. The PostgreSQL store and filesystem store implement tenant export, archive listing/download, and transactional archive-first deletion with a tenant-deletion audit record. Stores that do not implement the operations return `501` rather than pretending the operation succeeded.
+
+## Regional tenant routing
+
+Set `REPOCAUSAL_REGIONS` to a JSON object describing regions and `REPOCAUSAL_TENANT_REGIONS` to map tenants into them.
+
+```json
+{
+  "defaultRegion": "us",
+  "regions": {
+    "us": { "inboxDir": "/app/.repocausal/us", "postgresUrlEnv": "REPOCAUSAL_POSTGRES_URL_US" },
+    "eu": { "label": "EU", "inboxDir": "/app/.repocausal/eu", "postgresUrlEnv": "REPOCAUSAL_POSTGRES_URL_EU" }
+  }
+}
+```
+
+`REPOCAUSAL_TENANT_REGIONS` accepts `{"acme":"eu"}`. Each regional PostgreSQL URL gets its own pool, and filesystem fallback uses the region's inbox directory. Unknown tenants use `defaultRegion`.

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const session = await requireSession("admin", "/admin");
-  const store = await getIncidentStore();
+  const store = await getIncidentStore(session.tenant);
   const [providers, auditEntries, incidents] = await Promise.all([
     createDefaultGateway().providers(),
     collectAuditEntries(),
