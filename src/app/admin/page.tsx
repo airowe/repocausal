@@ -80,7 +80,7 @@ export default async function AdminPage() {
           <QuickLink href="/connect" icon={<Workflow />} title="Code host" detail="GitHub App installations and repositories." />
         </div>
 
-        <TenantDataControls tenant={session.tenant} archives={archives} />
+        <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} />
 
         <section className="rounded border border-amber/20 bg-amber/[0.04] p-3 text-[10px] leading-4 text-amber">
           Webhook authentication is {webhook ? "configured" : "not configured"}. Configure a shared or vendor-specific secret before exposing the intake endpoint publicly.

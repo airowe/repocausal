@@ -253,6 +253,15 @@ export class IncidentInbox implements IncidentStore {
     return { deleted: incidents.length, archivePath };
   }
 
+  async rotateEncryption(): Promise<number> {
+    if (!this.cipher) throw new Error("Customer-managed key is not configured");
+    const incidents = await this.list(10_000, { includeMerged: true });
+    for (const incident of incidents) {
+      await writePrivateJson(path.join(this.root, "incidents", `${incident.id}.json`), incident, this.cipher);
+    }
+    return incidents.length;
+  }
+
   async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
     const dir = path.join(this.root, "tenant-archives");
     const prefix = `${tenant.replace(/[^a-zA-Z0-9._-]/g, "_")}-`;

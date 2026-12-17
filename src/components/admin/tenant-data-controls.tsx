@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function TenantDataControls({ tenant, archives }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }> }) {
+export function TenantDataControls({ tenant, archives, keyCount }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }>; keyCount: number }) {
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -29,6 +29,12 @@ export function TenantDataControls({ tenant, archives }: { tenant: string; archi
       <p className="mt-1 text-[10px] leading-4 text-faint">Export writes incidents and tenant audit entries to JSON. Delete first archives the tenant incidents, then removes them from the active inbox and records an audit entry.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary" size="sm"><a href="/api/admin/tenant/export"><Download /> Export tenant data</a></Button>
+        {keyCount > 1 && <Button variant="secondary" size="sm" onClick={async () => {
+          if (!window.confirm(`Re-encrypt inbox records with the primary key? ${keyCount} keys are configured.`)) return;
+          const response = await fetch("/api/admin/rotate-keys", { method: "POST" });
+          const body = await response.json() as { rotated?: number; error?: string };
+          setMessage(response.ok ? `Re-encrypted ${body.rotated ?? 0} incident(s) with the primary key.` : body.error ?? "Key rotation failed.");
+        }}>Re-encrypt with primary key</Button>}
       </div>
       {archives.length > 0 && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2">
         <div className="text-[9px] uppercase tracking-[0.08em] text-faint">Archived bundles</div>

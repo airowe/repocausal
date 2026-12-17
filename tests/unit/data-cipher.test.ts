@@ -40,3 +40,24 @@ describe("customer-managed key encryption", () => {
     expect((await new IncidentInbox(legacyRoot, cipher).get(stored.id))?.title).toBe("Encrypted title");
   });
 });
+
+describe("customer key rotation", () => {
+  it("decrypts with a previous key and rewrites under the primary key", async () => {
+    const oldKey = randomBytes(32);
+    const newKey = randomBytes(32);
+    const oldCipher = new DataCipher(oldKey);
+    const rotated = new DataCipher([newKey, oldKey]);
+    const encrypted = oldCipher.encrypt("rotation", "record.json");
+    expect(rotated.decrypt(encrypted, "record.json")).toBe("rotation");
+    const rewritten = rotated.encrypt("rotation", "record.json");
+    expect(new DataCipher(newKey).decrypt(rewritten, "record.json")).toBe("rotation");
+    expect(() => oldCipher.decrypt(rewritten, "record.json")).toThrow();
+
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rotate-"));
+    tempDirs.push(root);
+    const stored = await new IncidentInbox(root, oldCipher).ingest(normalizeIncident("generic", { id: "rotate-1", title: "Rotate me" }), {}, "acme");
+    expect(await new IncidentInbox(root, rotated).rotateEncryption()).toBe(1);
+    expect((await new IncidentInbox(root, new DataCipher(newKey)).get(stored.id))?.title).toBe("Rotate me");
+    await expect(new IncidentInbox(root, oldCipher).get(stored.id)).rejects.toThrow();
+  });
+});

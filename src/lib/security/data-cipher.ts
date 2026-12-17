@@ -10,40 +10,49 @@ const EnvelopeSchema = z.object({
 });
 
 export class DataCipher {
-  constructor(private readonly key: Buffer) {
-    if (key.length !== 32) throw new Error("Customer-managed key must be exactly 32 bytes");
+  private readonly keys: Buffer[];
+  constructor(key: Buffer | Buffer[]) {
+    this.keys = Array.isArray(key) ? key : [key];
+    if (this.keys.length === 0 || this.keys.some((item) => item.length !== 32)) throw new Error("Customer-managed keys must be exactly 32 bytes");
   }
 
   static fromEnvironment(): DataCipher | null {
     const value = process.env.REPOCAUSAL_CMK;
     if (!value) return null;
-    const key = /^[a-f0-9]{64}$/i.test(value) ? Buffer.from(value, "hex") : Buffer.from(value, "base64");
-    return new DataCipher(key);
+    return new DataCipher(value.split(",").map(parseKey).filter((item) => item.length > 0));
   }
+
+  get keyCount(): number { return this.keys.length; }
 
   encrypt(plaintext: string, aad: string): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.key, iv);
+    const cipher = createCipheriv("aes-256-gcm", this.keys[0], iv);
     cipher.setAAD(Buffer.from(aad));
     const data = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-    return JSON.stringify({
-      __repocausal_encrypted: 1,
-      alg: "AES-256-GCM",
-      iv: iv.toString("base64"),
-      tag: cipher.getAuthTag().toString("base64"),
-      data: data.toString("base64")
-    });
+    return JSON.stringify({ __repocausal_encrypted: 1, alg: "AES-256-GCM", iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") });
   }
 
   decrypt(serialized: string, aad: string): string {
     const envelope = EnvelopeSchema.parse(JSON.parse(serialized));
-    const decipher = createDecipheriv("aes-256-gcm", this.key, Buffer.from(envelope.iv, "base64"));
-    decipher.setAAD(Buffer.from(aad));
-    decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
-    return Buffer.concat([decipher.update(Buffer.from(envelope.data, "base64")), decipher.final()]).toString("utf8");
+    let lastError: unknown = null;
+    for (const key of this.keys) {
+      try {
+        const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64"));
+        decipher.setAAD(Buffer.from(aad));
+        decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
+        return Buffer.concat([decipher.update(Buffer.from(envelope.data, "base64")), decipher.final()]).toString("utf8");
+      } catch (error) { lastError = error; }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Unable to decrypt with configured customer keys");
   }
 
   static isEncrypted(serialized: string): boolean {
     try { return EnvelopeSchema.safeParse(JSON.parse(serialized)).success; } catch { return false; }
   }
+}
+
+function parseKey(value: string): Buffer {
+  const trimmed = value.trim();
+  if (!trimmed) return Buffer.alloc(0);
+  return /^[a-f0-9]{64}$/i.test(trimmed) ? Buffer.from(trimmed, "hex") : Buffer.from(trimmed, "base64");
 }

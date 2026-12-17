@@ -427,3 +427,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant-scoped collaboration API and inbox UI controls.
 - Preserved assignment and notes during repeated-signal upserts.
 - Added store coverage for assignment and note history.
+
+## Customer key rotation
+
+- DataCipher now accepts a primary key plus previous decrypt-only keys.
+- Added inbox-wide re-encryption under the primary key.
+- Added an admin-only rotation route and console action shown when multiple keys are configured.
+- Added rotation tests for previous-key decryption, primary-key rewrite and old-key rejection.
