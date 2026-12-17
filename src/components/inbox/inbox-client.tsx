@@ -23,6 +23,9 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
   const [mergeTargetId, setMergeTargetId] = useState("");
   const [grouping, setGrouping] = useState(false);
+  const [assigneeDraft, setAssigneeDraft] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [collaboration, setCollaboration] = useState(false);
   const canRespond = role === "responder" || role === "admin";
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
   const filtered = items.filter((incident) => {
@@ -111,6 +114,24 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       setActionError(error instanceof Error ? error.message : String(error));
     } finally {
       setGrouping(false);
+    }
+  }
+
+  async function collaborate(input: { assignee?: string | null; note?: string }) {
+    if (!selected || !canRespond) return;
+    setCollaboration(true);
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}/collaboration`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+      const payload = await response.json() as { incident?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Collaboration failed with ${response.status}`);
+      setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+      if (input.note) setNoteDraft("");
+      if (input.assignee !== undefined) setAssigneeDraft(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCollaboration(false);
     }
   }
 
@@ -218,6 +239,21 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
 
                 {actionError && <div className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
                 {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
+
+                <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+                  <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Collaboration</h2><Badge variant="outline">{selected.assignee ?? "unassigned"}</Badge></div>
+                  <div className="mt-2 flex gap-2">
+                    <input aria-label="Incident assignee" value={assigneeDraft ?? selected.assignee ?? ""} onChange={(event) => setAssigneeDraft(event.target.value)} disabled={!canRespond || collaboration} placeholder="owner@example.com or @team" className="h-8 min-w-0 flex-1 rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" />
+                    <Button variant="secondary" size="sm" disabled={!canRespond || collaboration} onClick={() => collaborate({ assignee: (assigneeDraft ?? selected.assignee ?? "").trim() || null })}>Assign</Button>
+                  </div>
+                  <div className="mt-3 max-h-32 space-y-1 overflow-auto">
+                    {selected.notes.length > 0 ? selected.notes.slice().reverse().map((note) => <div key={note.id} className="rounded border border-line bg-[#0a0d12] px-2 py-1.5"><div className="flex justify-between text-[8px] text-faint"><span>{note.by}</span><span>{new Date(note.at).toLocaleString()}</span></div><p className="mt-1 whitespace-pre-wrap text-[9px] leading-4 text-muted">{note.body}</p></div>) : <p className="text-[9px] text-faint">No notes yet.</p>}
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <textarea aria-label="Incident note" value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} disabled={!canRespond || collaboration} rows={2} placeholder="Add investigation notes…" className="min-w-0 flex-1 resize-none rounded border border-line bg-[#080b0f] px-2 py-1.5 text-[10px] text-ink focus:border-line-strong focus:outline-none" />
+                    <Button variant="secondary" size="sm" disabled={!canRespond || collaboration || !noteDraft.trim()} onClick={() => collaborate({ note: noteDraft.trim() })}>Add note</Button>
+                  </div>
+                </section>
 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Grouping</h2><span className="mono text-[8px] text-faint">{selected.events.length} recorded events</span></div>

@@ -68,6 +68,10 @@ describe("webhook intake", () => {
     const updated = await new IncidentInbox().updateStatus(firstBody.incidentId, "triaged", "responder@example.com");
     expect(updated?.status).toBe("triaged");
     expect(updated?.statusHistory.at(-1)).toMatchObject({ status: "triaged", by: "responder@example.com" });
+    const assigned = await new IncidentInbox().assign(firstBody.incidentId, "owner@example.com", "responder@example.com");
+    expect(assigned?.assignee).toBe("owner@example.com");
+    const noted = await new IncidentInbox().addNote(firstBody.incidentId, "Checked cache invalidation path.", "responder@example.com");
+    expect(noted?.notes.at(-1)?.body).toContain("cache invalidation");
 
     const related = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
       method: "POST",

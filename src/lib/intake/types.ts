@@ -54,6 +54,8 @@ export const StoredIncidentSchema = IncidentSignalSchema.extend({
   events: z.array(z.object({ id: z.string(), at: z.string(), rawPayloadHash: z.string(), externalId: z.string() })).default([]),
   status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
   mergedInto: z.string().nullable().default(null),
+  assignee: z.string().nullable().default(null),
+  notes: z.array(z.object({ id: z.string(), at: z.string(), by: z.string(), body: z.string() })).default([]),
   statusHistory: z.array(z.object({
     status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
     at: z.string(),

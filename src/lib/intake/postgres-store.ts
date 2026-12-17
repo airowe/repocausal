@@ -63,7 +63,7 @@ export class PostgresIncidentStore implements IncidentStore {
       rawPayloadHash,
       events: [{ id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId }],
       receivedAt: now, firstSeenAt: now, lastSeenAt: now,
-      occurrences: 1, status: "new", mergedInto: null,
+      occurrences: 1, status: "new", mergedInto: null, assignee: null, notes: [],
       statusHistory: [{ status: "new", at: now, by: "webhook" }],
       triage: buildTriage(signal)
     };
@@ -77,6 +77,8 @@ export class PostgresIncidentStore implements IncidentStore {
           'occurrences', (repocausal_incidents.document->>'occurrences')::int + 1,
           'firstSeenAt', repocausal_incidents.document->>'firstSeenAt',
           'statusHistory', repocausal_incidents.document->'statusHistory',
+          'assignee', repocausal_incidents.document->'assignee',
+          'notes', repocausal_incidents.document->'notes',
           'tags', (repocausal_incidents.document->'tags') || (EXCLUDED.document->'tags')
         )
       RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(this.encode(document))]);

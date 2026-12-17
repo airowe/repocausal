@@ -70,7 +70,9 @@ export class IncidentInbox implements IncidentStore {
             rawPayloadHash,
             triage,
             statusHistory: existing.statusHistory,
-            mergedInto: existing.mergedInto
+            mergedInto: existing.mergedInto,
+            assignee: existing.assignee,
+            notes: existing.notes
           }
         : {
             ...signal,
@@ -85,6 +87,8 @@ export class IncidentInbox implements IncidentStore {
             events: [event],
             status: "new",
             mergedInto: null,
+            assignee: null,
+            notes: [],
             statusHistory: [{ status: "new", at: now, by: "webhook" }],
             triage
           };
@@ -200,6 +204,32 @@ export class IncidentInbox implements IncidentStore {
       await writePrivateJson(file, StoredIncidentSchema.parse(nextSource), this.cipher);
       await writePrivateJson(targetFile, StoredIncidentSchema.parse(detached), this.cipher);
       return detached;
+    } finally {
+      await release();
+    }
+  }
+
+  async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
+    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: assignee?.trim() || null, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${assignee ?? "unassigned"}` }] }));
+  }
+
+  async addNote(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    const text = body.trim();
+    if (!text || text.length > 8_000) throw new Error("Note must be between 1 and 8000 characters");
+    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, notes: [...incident.notes, { id: sha256(`${incident.id}:${Date.now()}:${text}`).slice(0, 16), at: new Date().toISOString(), by: actor, body: text }].slice(-200) }));
+  }
+
+  private async mutateIncident(id: string, tenant: string | undefined, change: (incident: StoredIncident) => StoredIncident): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id)) return null;
+    const file = path.join(this.root, "incidents", `${id}.json`);
+    const release = await acquireLock(`${file}.lock`);
+    try {
+      const incident = await readIncident(file, this.cipher);
+      if (!incident || (tenant && incident.tenant !== tenant)) return null;
+      const next = change(incident);
+      await writePrivateJson(file, StoredIncidentSchema.parse(next), this.cipher);
+      return next;
     } finally {
       await release();
     }

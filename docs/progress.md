@@ -420,3 +420,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added Basic-auth transport, build polling, session collection and video/device-log artifacts.
 - Added fake-HTTP coverage for credentials, build lifecycle, session evidence and parameter validation.
 - No live BrowserStack request was made.
+
+## Inbox collaboration
+
+- Added assignee and append-only notes to the stored incident model.
+- Added tenant-scoped collaboration API and inbox UI controls.
+- Preserved assignment and notes during repeated-signal upserts.
+- Added store coverage for assignment and note history.
