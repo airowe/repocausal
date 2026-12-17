@@ -573,3 +573,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added GitLab base/start/head SHA options for positioned comments.
 - Added `codehost check` for GitHub check runs and GitLab commit statuses.
 - Verified CLI help and bundle generation. No external code-host action was executed.
+
+## Deployment readiness endpoint
+
+- Expanded `/api/health` with non-secret deployment posture: version, metadata backend, region, air-gap mode, customer-key presence, SSO modes and webhook configuration.
+- Added a test proving configured credentials are never returned.
