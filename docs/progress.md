@@ -494,3 +494,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added SSE event formatting, heartbeat support and abortable async streaming.
 - Added an admin-only `/api/jobs/stream` route.
 - Added formatter, tenant-filter and stream-termination tests.
+
+## Cross-repository graph explorer
+
+- Added an interactive dependency-manifest explorer.
+- Shows tenant-scoped graph nodes and edges, cycles, dependency paths and reverse blast radius.
+- Added a top-level Dependencies navigation entry and browser coverage.

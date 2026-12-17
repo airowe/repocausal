@@ -245,3 +245,11 @@ test("ownership replay exposes blame, code owners and rollback", async ({ page }
   await expect(page.getByRole("heading", { name: "Blame lineage" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Notification draft" })).toBeVisible();
 });
+
+test("dependency explorer traces paths and blast radius from a manifest", async ({ page }) => {
+  await page.goto("/dependencies");
+  await expect(page.getByText("Cross-repository causal graph")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dependency path" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reverse blast radius" })).toBeVisible();
+  await expect(page.getByText("payments", { exact: true }).first()).toBeVisible();
+});
