@@ -460,3 +460,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Exposed `repocausal mcp serve` in the bundled CLI.
 - Documented generic stdio MCP client configuration, available tools and the authorized-root boundary.
 - Added the MCP setup link to the README.
+
+## Offline incident-commander handlers
+
+- Added deterministic handlers for the durable commander stages.
+- Loads and validates an incident, runs the autonomous local review, builds the publication preview and requires passing red/green verification.
+- Stops at an explicit human approval gate instead of publishing externally.
+- Added an integration test that drives the queue through the real stages.

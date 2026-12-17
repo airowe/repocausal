@@ -1,0 +1,23 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { FileJobQueue } from "@/lib/jobs/durable-queue";
+import { IncidentCommander } from "@/lib/commander/incident-commander";
+import { createOfflineCommanderHandlers } from "@/lib/commander/offline-handlers";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+describe("offline incident commander", () => {
+  it("runs real local stages and stops at human approval", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-agent-"));
+    tempDirs.push(root);
+    const commander = new IncidentCommander(new FileJobQueue(root), createOfflineCommanderHandlers({ analysisPath: "data/demo/RC-02.json" }));
+    await commander.start({ tenant: "acme", incidentId: "incident-1" });
+    let outcome = "";
+    for (let step = 0; step < 8 && outcome !== "approval"; step += 1) outcome = (await commander.runOnce({ workerId: "agent" })).outcome;
+    expect(outcome).toBe("approval");
+    expect((await commander.runOnce({ workerId: "agent" })).outcome).toBe("waiting");
+  }, 15_000);
+});
