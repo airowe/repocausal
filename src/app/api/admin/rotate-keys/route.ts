@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { isSameOrigin } from "@/lib/http/same-origin";
+import { recordAdminChange } from "@/lib/audit/admin-audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,5 +16,6 @@ export async function POST(request: Request) {
   const store = await getIncidentStore(session.tenant);
   if (!("rotateEncryption" in store) || typeof store.rotateEncryption !== "function") return NextResponse.json({ error: "The configured store does not support key rotation." }, { status: 501 });
   const rotated = await (store as { rotateEncryption: () => Promise<number> }).rotateEncryption();
-  return NextResponse.json({ rotated });
+  const audit = await recordAdminChange({ kind: "customer-key-rotation", actor: session.sub, tenant: session.tenant, subject: "inbox-encryption", payload: { rotated } });
+  return NextResponse.json({ rotated, audit });
 }

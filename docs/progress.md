@@ -559,3 +559,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an admin-gated setup callback that returns to the repository picker with the installation focused.
 - Added an install action to the picker.
 - Added slug-validation tests.
+
+## Control-plane audit
+
+- Added evidence-ledger records for team-map updates, tenant-policy changes, customer-key rotation and tenant deletion.
+- Records include actor, tenant, subject and payload hash.
+- Audit write failure is returned rather than silently ignored.
+- Added ledger verification coverage for admin changes.

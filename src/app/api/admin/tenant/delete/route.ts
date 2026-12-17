@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { isSameOrigin } from "@/lib/http/same-origin";
+import { recordAdminChange } from "@/lib/audit/admin-audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,5 +20,6 @@ export async function DELETE(request: Request) {
   const store = await getIncidentStore(session.tenant);
   if (!("deleteTenant" in store) || typeof store.deleteTenant !== "function") return NextResponse.json({ error: "The configured store does not support tenant deletion." }, { status: 501 });
   const result = await (store as { deleteTenant: (tenant: string, actor: string) => Promise<{ deleted: number; archivePath: string | null }> }).deleteTenant(session.tenant, session.sub);
-  return NextResponse.json(result);
+  const audit = await recordAdminChange({ kind: "tenant-deletion", actor: session.sub, tenant: session.tenant, subject: "tenant-data", payload: result });
+  return NextResponse.json({ ...result, audit });
 }
