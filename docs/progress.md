@@ -467,3 +467,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Loads and validates an incident, runs the autonomous local review, builds the publication preview and requires passing red/green verification.
 - Stops at an explicit human approval gate instead of publishing externally.
 - Added an integration test that drives the queue through the real stages.
+
+## Flutter symbolication
+
+- Added `flutter symbolize` execution through the validated argv runner.
+- Requires a matching split-debug symbols file and uses a private temporary stack file with cleanup.
+- Exposed `mobile flutter-symbolicate` in the CLI.
+- Added parsing, argv, rejection and failure tests with a fake runner.

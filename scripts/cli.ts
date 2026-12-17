@@ -17,6 +17,7 @@ import { EvidenceLedger } from "../src/lib/audit/evidence-ledger";
 import { TestEnvironmentManager } from "../src/lib/environments/test-environment";
 import { serveMcp } from "../src/lib/mcp/server";
 import { symbolicateAppleAddresses } from "../src/lib/mobile/apple-symbolication";
+import { symbolicateFlutterStack } from "../src/lib/mobile/flutter-symbolication";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
 
@@ -134,6 +135,17 @@ mobile
     const symbols = await symbolicateAppleAddresses({ binaryPath: binary, architecture: options.arch, loadAddress: options.loadAddress, addresses });
     if (options.json) console.log(JSON.stringify(symbols, null, 2));
     else for (const item of symbols) console.log(`${item.address}  ${item.symbol}${item.file ? `  ${item.file}:${item.line}` : ""}`);
+  });
+
+mobile
+  .command("flutter-symbolicate")
+  .argument("<stack>", "Flutter stack file")
+  .requiredOption("--symbols <file>", "matching split-debug symbols file")
+  .option("--json", "print machine-readable output")
+  .action(async (stackPath: string, options: { symbols: string; json?: boolean }) => {
+    const result = await symbolicateFlutterStack({ stack: await fs.readFile(stackPath, "utf8"), symbolsPath: options.symbols });
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else process.stdout.write(result.output + "\n");
   });
 
 const rollback = program.command("rollback").description("Simulate a commit rollback in isolation");
