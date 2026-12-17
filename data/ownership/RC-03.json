@@ -1,0 +1,48 @@
+{
+  "repositoryRoot": "/Users/adamrowe/Projects/repocausal",
+  "filePath": "benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts",
+  "startLine": 1,
+  "endLine": 4,
+  "commits": [
+    {
+      "sha": "0ee048c656f54b1495f2609100ed65dc8dcc8df7",
+      "author": "Adam Rowe",
+      "email": "adaminsley@gmail.com",
+      "authoredAt": "2026-12-13T20:14:08-05:00",
+      "summary": "Establish analysis contracts, safe context packing and reviewed fixture verification",
+      "lines": 4,
+      "filesChanged": 89,
+      "mergeCommit": false
+    }
+  ],
+  "owners": [
+    {
+      "name": "Adam Rowe",
+      "email": "adaminsley@gmail.com",
+      "lines": 4,
+      "commits": 1
+    }
+  ],
+  "codeOwners": [],
+  "codeOwnerRules": [],
+  "rollback": [
+    {
+      "sha": "0ee048c656f54b1495f2609100ed65dc8dcc8df7",
+      "summary": "Establish analysis contracts, safe context packing and reviewed fixture verification",
+      "authoredAt": "2026-12-13T20:14:08-05:00",
+      "filesChanged": 89,
+      "risk": "high",
+      "reasons": [
+        "89 files changed"
+      ],
+      "command": "git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7"
+    }
+  ],
+  "notification": {
+    "to": [
+      "adaminsley@gmail.com"
+    ],
+    "subject": "[RepoCausal] Ownership review for benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts",
+    "body": "Incident: Date-only values shift across a DST boundary\nFile: benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts\nCode owners: no CODEOWNERS match\nBlame owners: Adam Rowe <adaminsley@gmail.com> (4 lines)\n\nRollback candidates:\n- 0ee048c656f5 Establish analysis contracts, safe context packing and reviewed fixture verification [high] git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7\n\nThis is a draft. RepoCausal does not send notifications without explicit authorization."
+  }
+}

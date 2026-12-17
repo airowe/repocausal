@@ -11,7 +11,8 @@ import {
   GitFork,
   Inbox,
   Layers3,
-  ListTree
+  ListTree,
+  Users
 } from "lucide-react";
 import type { CausalNode, IncidentAnalysis } from "@/lib/contracts";
 import type { DemoDataset, DemoInvestigation, ReplayLinkState } from "@/lib/demo/types";
@@ -44,6 +45,9 @@ const BenchmarkComparison = dynamic(() => import("./benchmark-comparison").then(
 });
 const AutonomousReviewPanel = dynamic(() => import("./autonomous-review-panel").then((mod) => mod.AutonomousReviewPanel), {
   loading: () => <PanelLoading label="autonomous review" />
+});
+const OwnershipPanel = dynamic(() => import("./ownership-panel").then((mod) => mod.OwnershipPanel), {
+  loading: () => <PanelLoading label="ownership" />
 });
 const LiveAnalysisDialog = dynamic(() => import("@/components/live/live-analysis-dialog").then((mod) => mod.LiveAnalysisDialog));
 
@@ -184,7 +188,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
       }
       if (event.key === "[") selectCase(Math.max(0, selectedIndex - 1));
       if (event.key === "]") selectCase(Math.min(investigations.length - 1, selectedIndex + 1));
-      const tabKeys: Record<string, WorkspaceTab> = { g: "graph", s: "source", p: "patch", v: "verification", c: "context", b: "compare", e: "evidence", r: "review" };
+      const tabKeys: Record<string, WorkspaceTab> = { g: "graph", s: "source", p: "patch", v: "verification", c: "context", b: "compare", e: "evidence", r: "review", o: "ownership" };
       const tab = tabKeys[event.key.toLowerCase()];
       if (tab) setActiveTab(tab);
       if ((event.key === "j" || event.key === "k") && analysis) {
@@ -253,6 +257,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
                 <TabsTrigger value="context"><Layers3 className="size-3" /> Context</TabsTrigger>
                 <TabsTrigger value="compare"><BarChart3 className="size-3" /> Compare</TabsTrigger>
                 <TabsTrigger value="review"><Bot className="size-3" /> Review</TabsTrigger>
+                <TabsTrigger value="ownership"><Users className="size-3" /> Ownership</TabsTrigger>
                 <TabsTrigger value="evidence" className="xl:hidden"><ListTree className="size-3" /> Evidence</TabsTrigger>
               </div>
               <div className="mono hidden items-center gap-2 pr-2 text-[9px] text-faint xl:flex">
@@ -301,6 +306,10 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
                 incidents={[base.analysis, ...base.alternatives ?? []]}
                 onOpenIncident={openVariant}
               />
+            </TabsContent>
+
+            <TabsContent value="ownership" className="min-h-0 flex-1">
+              <OwnershipPanel ownership={current.ownership} />
             </TabsContent>
 
             <TabsContent value="review" className="min-h-0 flex-1">

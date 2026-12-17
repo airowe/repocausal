@@ -10,6 +10,7 @@ import {
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
 import type { DemoDataset, DemoInvestigation } from "./types";
+import type { OwnershipReport } from "@/lib/ownership/ownership";
 
 let productionDataset: Promise<DemoDataset> | null = null;
 
@@ -55,6 +56,7 @@ async function loadDemoDatasetUncached(): Promise<DemoDataset> {
       : null;
     const sources: Record<string, string> = {};
     let retrievalPaths: string[] = [];
+    let ownership: OwnershipReport | null = null;
     if (caseDirectory) {
       const scan = await scanRepository(path.join(caseDirectory, "repo"));
       const byPath = new Map(scan.files.map(file=>[file.path,file]));
@@ -68,10 +70,12 @@ async function loadDemoDatasetUncached(): Promise<DemoDataset> {
         retrievalFileLimit: 2,
         bugReport: analysis.bugReport
       }).receipt.filesIncluded.map((file) => file.path);
+      try { ownership = JSON.parse(await fs.readFile(path.join(root, "data", "ownership", `${analysis.caseId}.json`), "utf8")) as OwnershipReport; } catch { ownership = null; }
     }
     investigations.push({ analysis, sources, manifest, retrievalPaths,
       alternatives: alternatives.filter(other => other.caseId === analysis.caseId && other.repositoryHash === analysis.repositoryHash),
-      critic: critics.find((critic) => critic.caseId === analysis.caseId) ?? null });
+      critic: critics.find((critic) => critic.caseId === analysis.caseId) ?? null,
+      ownership });
   }
 
   investigations.sort((a,b) => Number(b.analysis.caseId === "RC-02") - Number(a.analysis.caseId === "RC-02"));

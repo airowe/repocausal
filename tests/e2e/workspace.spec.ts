@@ -236,3 +236,11 @@ test("benchmark arena renders measured case champions", async ({ page }) => {
   await expect(page.getByText("Case champions")).toBeVisible();
   await expect(page.getByText("composite score").first()).toBeVisible();
 });
+
+test("ownership replay exposes blame, code owners and rollback", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=ownership");
+  await expect(page.getByText("Ownership and rollback")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rollback candidates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Blame lineage" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Notification draft" })).toBeVisible();
+});

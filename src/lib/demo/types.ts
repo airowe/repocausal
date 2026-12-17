@@ -1,4 +1,5 @@
 import type { BenchmarkCaseManifest, BenchmarkReport, IncidentAnalysis, PatchCritique } from "@/lib/contracts";
+import type { OwnershipReport } from "@/lib/ownership/ownership";
 
 export interface DemoInvestigation {
   analysis: IncidentAnalysis;
@@ -7,6 +8,7 @@ export interface DemoInvestigation {
   alternatives?: IncidentAnalysis[];
   retrievalPaths: string[];
   critic?: PatchCritique | null;
+  ownership?: OwnershipReport | null;
 }
 
 export interface DemoDataset {

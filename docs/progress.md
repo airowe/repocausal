@@ -448,3 +448,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Symbolication requirements are marked present when a matching dSYM, ProGuard, Hermes or Flutter artifact exists.
 - The response reports available artifact kinds without exposing artifact content.
 - Extended the crash route test to prove dSYM discovery and requirement satisfaction.
+
+## Ownership and rollback workspace
+
+- Added an Ownership tab with code owners, blame owners, commit lineage, rollback candidates and a notification draft.
+- Precomputed ownership snapshots so replay startup is not slowed by repeated Git blame.
+- Added copy support and browser coverage.
