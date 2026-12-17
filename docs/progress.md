@@ -539,3 +539,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant filtering to filesystem and PostgreSQL pruning.
 - Added an operator script that applies each tenant's policy retention or the environment fallback.
 - Added a test proving pruning one tenant leaves another tenant's incident intact.
+
+## File-backed customer keys
+
+- Added `REPOCAUSAL_CMK_FILE` as an alternative to inline key material.
+- Supports mounted Secrets, sidecar files and comma-separated rotation keys.
+- Added a mounted-key encryption/decryption test.

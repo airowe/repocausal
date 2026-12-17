@@ -20,6 +20,25 @@ describe("customer-managed key encryption", () => {
     expect(() => new DataCipher(randomBytes(32)).decrypt(encrypted, "incident.json")).toThrow();
   });
 
+  it("loads a customer key from a mounted file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-key-file-"));
+    tempDirs.push(root);
+    const file = path.join(root, "cmk");
+    const key = randomBytes(32).toString("base64");
+    await fs.writeFile(file, key, { mode: 0o600 });
+    const previous = { cmk: process.env.REPOCAUSAL_CMK, file: process.env.REPOCAUSAL_CMK_FILE };
+    delete process.env.REPOCAUSAL_CMK;
+    process.env.REPOCAUSAL_CMK_FILE = file;
+    try {
+      const cipher = DataCipher.fromEnvironment();
+      expect(cipher?.keyCount).toBe(1);
+      expect(cipher?.decrypt(cipher.encrypt("mounted", "aad"), "aad")).toBe("mounted");
+    } finally {
+      if (previous.cmk === undefined) delete process.env.REPOCAUSAL_CMK; else process.env.REPOCAUSAL_CMK = previous.cmk;
+      if (previous.file === undefined) delete process.env.REPOCAUSAL_CMK_FILE; else process.env.REPOCAUSAL_CMK_FILE = previous.file;
+    }
+  });
+
   it("encrypts inbox metadata at rest and reads legacy plaintext", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cmk-"));
     tempDirs.push(root);

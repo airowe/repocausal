@@ -118,7 +118,7 @@ The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role map
 
 ## Customer-managed key
 
-Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal characters. Inbox incident documents are encrypted with AES-256-GCM and authenticated against their filename. PostgreSQL stores queryable tenant/status columns in plaintext while encrypting sensitive incident content inside the JSONB document with the same customer key. Keep the key outside the repository and back it up separately from the inbox volume. Losing it makes encrypted incidents unrecoverable. During rotation, provide the new primary key first and the previous key second in a comma-separated `REPOCAUSAL_CMK`. The admin console can then re-encrypt inbox records under the primary key.
+Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal characters, or mount the key and set `REPOCAUSAL_CMK_FILE`. Inbox incident documents are encrypted with AES-256-GCM and authenticated against their filename. PostgreSQL stores queryable tenant/status columns in plaintext while encrypting sensitive incident content inside the JSONB document with the same customer key. Keep the key outside the repository and back it up separately from the inbox volume. Losing it makes encrypted incidents unrecoverable. During rotation, provide the new primary key first and the previous key second in a comma-separated `REPOCAUSAL_CMK`. The admin console can then re-encrypt inbox records under the primary key.
 
 ## PostgreSQL metadata store
 

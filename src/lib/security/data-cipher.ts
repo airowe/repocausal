@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 
@@ -17,7 +18,8 @@ export class DataCipher {
   }
 
   static fromEnvironment(): DataCipher | null {
-    const value = process.env.REPOCAUSAL_CMK;
+    const value = process.env.REPOCAUSAL_CMK
+      ?? (process.env.REPOCAUSAL_CMK_FILE ? readFileSync(process.env.REPOCAUSAL_CMK_FILE, "utf8") : null);
     if (!value) return null;
     return new DataCipher(value.split(",").map(parseKey).filter((item) => item.length > 0));
   }
