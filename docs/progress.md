@@ -514,3 +514,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added advisory checks for mutable base images, frozen installs and health checks.
 - Added optional Trivy and Cosign availability reporting with a strict `--require-scanner` mode.
 - Documented image scanning and signing operations.
+
+## DPA template
+
+- Added a customer-facing data-processing template covering roles, processing, security, subprocessors, residency, retention, audit, breach, customer responsibilities and termination.
+- Clearly marked it for owner and legal review rather than as an executed agreement.
