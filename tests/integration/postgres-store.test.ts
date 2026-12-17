@@ -71,6 +71,6 @@ describe("PostgreSQL incident store adapter", () => {
     const sql = new FakeSql((text) => text.includes("WITH deleted") ? [{ count: 2 }] : []);
     expect(await new PostgresIncidentStore(sql).prune(30)).toBe(2);
     expect(sql.calls[0].text).toContain("repocausal_audit_deletions");
-    expect(sql.calls[0].values).toEqual([30, "retention:30d"]);
+    expect(sql.calls[0].values).toEqual([30, "retention:30d", null]);
   });
 });

@@ -533,3 +533,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Applied region overrides before environment region mapping and retention overrides before inbox pruning.
 - Added admin API and console editor with validation.
 - Added persistence, permission and region-precedence tests.
+
+## Tenant-scoped retention
+
+- Added tenant filtering to filesystem and PostgreSQL pruning.
+- Added an operator script that applies each tenant's policy retention or the environment fallback.
+- Added a test proving pruning one tenant leaves another tenant's incident intact.

@@ -17,7 +17,7 @@ export interface IncidentStore {
   get(id: string, tenant?: string): Promise<StoredIncident | null>;
   updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
-  prune(retentionDays: number): Promise<number>;
+  prune(retentionDays: number, tenant?: string): Promise<number>;
 }
 
 export class IncidentInbox implements IncidentStore {
@@ -287,7 +287,7 @@ export class IncidentInbox implements IncidentStore {
     }
   }
 
-  async prune(retentionDays: number): Promise<number> {
+  async prune(retentionDays: number, tenant?: string): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const incidentsDir = path.join(this.root, "incidents");
     const auditFile = path.join(this.root, "audit", "deletions.jsonl");
@@ -297,7 +297,7 @@ export class IncidentInbox implements IncidentStore {
       if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
       const file = path.join(incidentsDir, name);
       const incident = await readIncident(file, this.cipher);
-      if (!incident || Date.parse(incident.lastSeenAt) >= cutoff) continue;
+      if (!incident || (tenant && incident.tenant !== tenant) || Date.parse(incident.lastSeenAt) >= cutoff) continue;
       await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
       await fs.appendFile(auditFile, `${JSON.stringify({ id: incident.id, source: incident.source, lastSeenAt: incident.lastSeenAt, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
 `, { mode: 0o600 });

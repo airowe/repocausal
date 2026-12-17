@@ -26,7 +26,8 @@
     "perf:bundle": "tsx scripts/bundle-budget.ts",
     "mcp": "tsx scripts/mcp.ts",
     "sbom": "tsx scripts/sbom.ts",
-    "security:container": "tsx scripts/container-security.ts"
+    "security:container": "tsx scripts/container-security.ts",
+    "inbox:prune": "tsx scripts/prune-inbox.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

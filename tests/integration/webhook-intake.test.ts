@@ -91,8 +91,9 @@ describe("webhook intake", () => {
     const record = JSON.parse(await fs.readFile(file, "utf8"));
     record.lastSeenAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
     await fs.writeFile(file, JSON.stringify(record));
-    expect(await new IncidentInbox().prune(1)).toBe(1);
-    expect(await new IncidentInbox().list()).toHaveLength(0);
+    const other = await new IncidentInbox().ingest(normalizeIncident("generic", { id: "other-tenant", title: "Keep me" }), {}, "other");
+    expect(await new IncidentInbox().prune(1, "default")).toBe(1);
+    expect((await new IncidentInbox().list()).map((item) => item.id)).toEqual([other.id]);
     expect(await fs.readFile(path.join(root, "audit", "deletions.jsonl"), "utf8")).toContain("retention:1d");
   });
 
