@@ -392,3 +392,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added transactional archive-first tenant deletion with a durable archive table and tenant-deletion audit row.
 - Reused the admin export/delete routes; the earlier `501` path is no longer taken with PostgreSQL configured.
 - Added fake-SQL coverage for export, archive, delete and commit behavior.
+
+## Streamed analysis progress
+
+- Added typed progress stages to the analysis service.
+- Added an authenticated NDJSON analysis stream route.
+- Updated the live-analysis dialog to parse stream events and render real stages.
+- Added shared stream-event schemas and progress-order coverage.

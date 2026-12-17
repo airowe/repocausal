@@ -213,6 +213,13 @@ export const ModelRootCauseSchema = z.object({
   endLine: z.number().int().positive()
 });
 
+export const AnalysisProgressStageSchema = z.enum([
+  "scan", "pack", "cache-check", "cache-hit", "savant-request", "validate", "evidence", "patch-verification", "cache-write", "complete"
+]);
+export type AnalysisProgressStage = z.infer<typeof AnalysisProgressStageSchema>;
+export const AnalysisProgressSchema = z.object({ stage: AnalysisProgressStageSchema, message: z.string(), at: z.string() });
+export type AnalysisProgress = z.infer<typeof AnalysisProgressSchema>;
+
 export const IncidentAnalysisSchema = z.object({
   id: z.string(),
   caseId: z.string().nullable(),
@@ -417,3 +424,10 @@ export const PatchCritiqueSchema = ModelPatchCritiqueSchema.extend({
   provenance: z.enum(["live", "cached"])
 });
 export type PatchCritique = z.infer<typeof PatchCritiqueSchema>;
+
+export const AnalysisStreamEventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("progress"), stage: AnalysisProgressStageSchema, message: z.string(), at: z.string() }),
+  z.object({ type: z.literal("result"), incident: IncidentAnalysisSchema, sources: z.record(z.string(), z.string()), cacheHit: z.boolean() }),
+  z.object({ type: z.literal("error"), error: z.string() })
+]);
+export type AnalysisStreamEvent = z.infer<typeof AnalysisStreamEventSchema>;

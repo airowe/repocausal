@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, CheckCircle2, Loader2, LockKeyhole, X } from "lucide-react";
-import { AnalysisModeSchema, IncidentAnalysisSchema, type AnalysisMode, type IncidentAnalysis } from "@/lib/contracts";
+import { AnalysisModeSchema, AnalysisStreamEventSchema, IncidentAnalysisSchema, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -28,6 +28,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
   const [controller, setController] = useState<AbortController | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [progress, setProgress] = useState<AnalysisProgress[]>([]);
 
   useEffect(() => {
     if (!loading || !startedAt) return;
@@ -41,10 +42,11 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
     setController(nextController);
     setStartedAt(Date.now());
     setElapsed(0);
+    setProgress([]);
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/analyze", {
+      const response = await fetch("/api/analyze/stream", {
         signal: nextController.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -58,10 +60,33 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
           verifyPatch
         })
       });
-      const payload = await response.json() as { incident?: unknown; sources?: Record<string,string>; error?: string };
-      if (!response.ok) throw new Error(payload.error ?? `Analysis failed with ${response.status}`);
-      const analysis = IncidentAnalysisSchema.parse(payload.incident);
-      onComplete(analysis, payload.sources ?? {});
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error ?? `Analysis failed with ${response.status}`);
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let final: { incident: unknown; sources: Record<string,string> } | null = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf("\n");
+          if (!line) continue;
+          const event = AnalysisStreamEventSchema.parse(JSON.parse(line));
+          if (event.type === "progress") setProgress((current) => [...current, { stage: event.stage, message: event.message, at: event.at }]);
+          else if (event.type === "error") throw new Error(event.error);
+          else final = { incident: event.incident, sources: event.sources };
+        }
+      }
+      if (!final) throw new Error("Analysis stream ended without a result");
+      const analysis = IncidentAnalysisSchema.parse(final.incident);
+      onComplete(analysis, final.sources);
       onOpenChange(false);
     } catch (caught) {
       setError(caught instanceof Error && caught.name === "AbortError" ? "Analysis canceled before completion." : caught instanceof Error ? caught.message : String(caught));
@@ -129,7 +154,15 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
                   <span className="mono text-faint">{(elapsed / 1000).toFixed(1)}s</span>
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded bg-white/[0.05]"><div className="h-full w-1/3 animate-pulse rounded bg-amber" /></div>
-                <p className="mt-2 text-[8px] leading-3 text-faint">The server scans, packs, checks the cache, and waits on Savant when needed. Sub-stages are not streamed to the browser.</p>
+                <div className="mt-2 space-y-1">
+                  {progress.length > 0 ? progress.slice(-6).map((event, index, visible) => (
+                    <div key={`${event.stage}-${event.at}`} className="flex items-center gap-1.5 text-[8px] text-muted">
+                      {index === visible.length - 1 ? <Loader2 className="size-2.5 animate-spin text-amber" /> : <CheckCircle2 className="size-2.5 text-green" />}
+                      <span className="mono w-28 shrink-0 text-faint">{event.stage}</span>
+                      <span className="truncate">{event.message}</span>
+                    </div>
+                  )) : <p className="text-[8px] leading-3 text-faint">Connecting to the analysis stream…</p>}
+                </div>
               </div>
             )}
             {error && <div className="flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}

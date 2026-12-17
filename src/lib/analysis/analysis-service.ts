@@ -1,5 +1,5 @@
 import { redactSecrets } from "@/lib/ingestion/redact";
-import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
+import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
@@ -23,6 +23,7 @@ export interface AnalyzeRepositoryOptions {
   cache?: FileAnalysisCache;
   savant?: (input: Parameters<typeof analyzeWithSavant>[0]) => Promise<SavantResult>;
   verifyPatchResult?: boolean;
+  onProgress?: (event: AnalysisProgress) => void;
 }
 
 export interface AnalyzeRepositoryResult {
@@ -33,13 +34,16 @@ export interface AnalyzeRepositoryResult {
 }
 
 export async function analyzeRepository(options: AnalyzeRepositoryOptions): Promise<AnalyzeRepositoryResult> {
+  const progress = (stage: AnalysisProgress["stage"], message: string) => options.onProgress?.({ stage, message, at: new Date().toISOString() });
   const bugReport = redactSecrets(options.bugReport).content;
   const mode = options.mode ?? "full-context";
   const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+  progress("scan", "Scanning and filtering the repository");
   const scan = await scanRepository(options.repositoryPath);
   if (mode === "counterfactual" && !options.omitPaths?.some(name => scan.files.some(file=>file.path===name))) {
     throw Error("Counterfactual analysis requires an included repository-relative path to omit.");
   }
+  progress("pack", "Packing deterministic context and receipt");
   const packed = packRepositoryContext(scan, {
     mode,
     bugReport,
@@ -59,6 +63,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     schemaVersion: SCHEMA_VERSION
   }));
   const cache = options.cache ?? new FileAnalysisCache();
+  progress("cache-check", "Checking the analysis cache");
   const cached = await cache.get(cacheKey);
   if (cached?.incident) {
     const replay = IncidentAnalysisSchema.parse(cached.incident);
@@ -77,6 +82,8 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     if (options.verifyPatchResult && replay.patch.diff) {
       replay.verification = await verifyPatch({ repositoryPath: scan.root, diff: replay.patch.diff, testCommand: options.testCommand });
     }
+    progress("cache-hit", "Replaying a cached analysis");
+    progress("complete", "Cached analysis ready");
     return {
       sources,
       cacheHit: true,
@@ -99,15 +106,19 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
   }
 
   const savant = options.savant ?? analyzeWithSavant;
+  progress("savant-request", "Waiting for the Savant analysis");
   const result = await savant({
     context: packed.context,
     bugReport,
     mode
   });
+  progress("validate", "Validating the structured response");
   const verified = verifyModelAnalysis(result.analysis, packed.includedFiles);
+  progress("evidence", "Resolving evidence paths and line ranges");
   const responseHash = sha256(result.responseHashInput);
   let verification: VerificationResult | null = null;
   if (options.verifyPatchResult && verified.patch.diff) {
+    progress("patch-verification", "Applying the repair in an isolated checkout");
     verification = await verifyPatch({
       repositoryPath: scan.root,
       diff: verified.patch.diff,
@@ -147,6 +158,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     unknowns: verified.unknowns
   };
 
+  progress("cache-write", "Persisting the validated analysis");
   await cache.set({
     cacheKey,
     createdAt: new Date().toISOString(),
@@ -160,5 +172,6 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     incident
   });
 
+  progress("complete", "Analysis ready");
   return { sources, incident, cacheHit: false, cacheKey };
 }

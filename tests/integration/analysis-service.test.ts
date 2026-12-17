@@ -33,7 +33,9 @@ describe("analysis service", () => {
       regressionTests: [{ name: "adds positive numbers", filePath: "src/math.test.ts", rationale: "Locks the contract." }],
       unknowns: []
     };
+    const progress: string[] = [];
     const result = await analyzeRepository({
+      onProgress: (event) => progress.push(event.stage),
       repositoryPath: repo,
       bugReport: "add(2, 3) returns -1 instead of 5",
       authorizeRemoteAnalysis: true,
@@ -47,6 +49,7 @@ describe("analysis service", () => {
       })
     });
     expect(result.cacheHit).toBe(false);
+    expect(progress).toEqual(expect.arrayContaining(["scan", "pack", "cache-check", "savant-request", "validate", "evidence", "cache-write", "complete"]));
     expect(result.incident.rootCause.verified).toBe(true);
     expect(result.incident.evidence[0].excerpt).toContain("return a - b");
     expect(result.incident.provenance.mode).toBe("live");
