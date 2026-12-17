@@ -500,3 +500,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an interactive dependency-manifest explorer.
 - Shows tenant-scoped graph nodes and edges, cycles, dependency paths and reverse blast radius.
 - Added a top-level Dependencies navigation entry and browser coverage.
+
+## VS Code extension
+
+- Added a minimal VS Code extension manifest and activation commands.
+- Launches `repocausal mcp serve` with `shell: false` and an authorized workspace root.
+- Adds commands for investigation, inbox, administration and dependency graph pages.
+- Validated the manifest as JSON and the extension entry point with `node --check`.

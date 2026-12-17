@@ -1,0 +1,37 @@
+{
+  "name": "repocausal-vscode",
+  "displayName": "RepoCausal",
+  "description": "Launch RepoCausal MCP tools and open the local investigation surfaces.",
+  "version": "0.1.0",
+  "publisher": "repocausal",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other", "Testing"],
+  "activationEvents": [
+    "onCommand:repocausal.startMcp",
+    "onCommand:repocausal.stopMcp",
+    "onCommand:repocausal.openInvestigation",
+    "onCommand:repocausal.openInbox",
+    "onCommand:repocausal.openAdmin",
+    "onCommand:repocausal.openDependencies"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "repocausal.startMcp", "title": "RepoCausal: Start MCP Server" },
+      { "command": "repocausal.stopMcp", "title": "RepoCausal: Stop MCP Server" },
+      { "command": "repocausal.openInvestigation", "title": "RepoCausal: Open Investigation" },
+      { "command": "repocausal.openInbox", "title": "RepoCausal: Open Incident Inbox" },
+      { "command": "repocausal.openAdmin", "title": "RepoCausal: Open Administration" },
+      { "command": "repocausal.openDependencies", "title": "RepoCausal: Open Dependency Graph" }
+    ],
+    "configuration": {
+      "title": "RepoCausal",
+      "properties": {
+        "repocausal.cliPath": { "type": "string", "default": "dist/cli.js", "description": "Path to the bundled RepoCausal CLI." },
+        "repocausal.serverUrl": { "type": "string", "default": "http://localhost:3000", "description": "Local RepoCausal web server URL." },
+        "repocausal.root": { "type": "string", "default": "", "description": "Authorized repository root. Leave empty to use the workspace folder." }
+      }
+    }
+  }
+}

@@ -39,6 +39,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Mobile crash parsing, ProGuard symbolication, debug-artifact requirements, quarantined provider evidence, and Revyl/Expo execution adapters.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
 - A local MCP stdio server exposing repository scan, incident review, ownership, provider listing, audit export and tenant-scoped causal memory search.
+- A minimal VS Code extension that launches the MCP server and opens the local investigation surfaces.
 - An isolated rollback simulator that generates a revert diff and verifies it red-to-green before proposing anything.
 - Authenticated incident intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, with a signed-cookie inbox, role-based status lifecycle, retention audit and investigation handoff.
 - GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
