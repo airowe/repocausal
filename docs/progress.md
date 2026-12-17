@@ -399,3 +399,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an authenticated NDJSON analysis stream route.
 - Updated the live-analysis dialog to parse stream events and render real stages.
 - Added shared stream-event schemas and progress-order coverage.
+
+## High-availability Helm defaults
+
+- Raised the default replica count to two.
+- Added a PodDisruptionBudget and zone-aware topology spreading.
+- Added optional HorizontalPodAutoscaler configuration.
+- Documented multi-region data-residency limits.
+- Helm and kubectl are not installed, so templates were YAML-validated but not linted or deployed.

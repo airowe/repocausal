@@ -58,6 +58,25 @@ helm upgrade --install repocausal deploy/helm/repocausal \
 
 Local checkout and local container providers remain available. A container image must already exist on the machine. No Slack, Teams, PagerDuty, device-cloud or CI provider should be selected.
 
+### High availability
+
+The chart defaults to two replicas, a PodDisruptionBudget with one minimum available pod, and zone-aware topology spreading. Horizontal autoscaling is available but off by default.
+
+```yaml
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+topologySpread:
+  enabled: true
+  topologyKey: topology.kubernetes.io/zone
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+```
+
+For multi-region operation, run independent clusters with a shared PostgreSQL service or region-specific databases and route tenants according to data-residency policy. The chart provides in-cluster resilience; it does not create a global traffic manager.
+
 ### Persistence
 
 The chart creates a ReadWriteOnce PVC by default at `/app/.repocausal`. To use an existing claim:
