@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createVerify, generateKeyPairSync } from "node:crypto";
-import { createGitHubAppJwt, GitHubAppClient } from "@/lib/codehost/github-app";
+import { createGitHubAppJwt, githubAppInstallUrl, GitHubAppClient } from "@/lib/codehost/github-app";
 import { GitHubApiCodeHost } from "@/lib/codehost/github-api";
 
 const keys = generateKeyPairSync("rsa", {
@@ -10,6 +10,12 @@ const keys = generateKeyPairSync("rsa", {
 });
 
 describe("GitHub App authentication", () => {
+  it("builds an install URL only from a safe App slug", () => {
+    expect(githubAppInstallUrl("repo-causal")).toBe("https://github.com/apps/repo-causal/installations/new");
+    expect(githubAppInstallUrl("bad/slug")).toBeNull();
+    expect(githubAppInstallUrl(undefined)).toBeNull();
+  });
+
   it("creates a signed short-lived RS256 JWT", () => {
     const jwt = createGitHubAppJwt({ appId: "12345", privateKey: keys.privateKey, now: Date.parse("2026-12-15T12:00:00Z") });
     const [header, payload, signature] = jwt.split(".");

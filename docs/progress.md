@@ -552,3 +552,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added sorting by newest, oldest, severity and occurrence count.
 - Page resets on search, source, sort or page-size changes.
 - Extracted pure pagination/sort helpers with unit coverage.
+
+## GitHub App installation flow
+
+- Added a validated App install URL from `GITHUB_APP_SLUG`.
+- Added an admin-gated setup callback that returns to the repository picker with the installation focused.
+- Added an install action to the picker.
+- Added slug-validation tests.

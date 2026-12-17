@@ -27,6 +27,11 @@ export interface GitHubAppConfig {
   now?: () => number;
 }
 
+export function githubAppInstallUrl(slug = process.env.GITHUB_APP_SLUG): string | null {
+  if (!slug || !/^[a-zA-Z0-9-]+$/.test(slug)) return null;
+  return `https://github.com/apps/${slug}/installations/new`;
+}
+
 export class GitHubAppClient {
   private readonly fetchImpl: typeof fetch;
   private readonly baseUrl: string;

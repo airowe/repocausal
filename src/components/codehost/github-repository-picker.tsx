@@ -24,7 +24,7 @@ interface Installation {
 
 type PickerData = { configured: true; installations: Installation[] } | { error: string; configured?: boolean };
 
-export function GitHubRepositoryPicker() {
+export function GitHubRepositoryPicker({ installUrl, focusInstallationId }: { installUrl?: string | null; focusInstallationId?: string }) {
   const [data, setData] = useState<PickerData | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -69,13 +69,13 @@ export function GitHubRepositoryPicker() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="panel overflow-hidden rounded-lg">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <div className="flex items-center gap-2"><Github className="size-4 text-ink" /><span className="text-[12px] font-medium text-ink">Authorized repositories</span><Badge variant="outline">{total}</Badge></div>
+          <div className="flex items-center gap-2"><Github className="size-4 text-ink" /><span className="text-[12px] font-medium text-ink">Authorized repositories</span><Badge variant="outline">{total}</Badge>{installUrl && <a href={installUrl} className="text-[9px] text-cyan hover:underline">Install GitHub App</a>}</div>
           <label className="flex h-8 min-w-56 items-center gap-2 rounded border border-line bg-[#090c10] px-2"><Search className="size-3.5 text-faint" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter repositories" className="min-w-0 flex-1 bg-transparent text-[11px] text-ink placeholder:text-faint focus:outline-none" /></label>
         </div>
         <div className="divide-y divide-line">
           {installations.map((installation) => (
             <div key={installation.installationId}>
-              <div className="flex items-center justify-between bg-white/[0.02] px-3 py-2"><span className="text-[10px] font-medium text-muted">{installation.account} · {installation.accountType}</span><span className="mono text-[8px] text-faint">installation {installation.installationId} · {installation.repositorySelection}</span></div>
+              <div className={`flex items-center justify-between bg-white/[0.02] px-3 py-2 ${focusInstallationId === String(installation.installationId) ? "border-l-2 border-cyan" : ""}`}><span className="text-[10px] font-medium text-muted">{installation.account} · {installation.accountType}</span><span className="mono text-[8px] text-faint">installation {installation.installationId} · {installation.repositorySelection}</span></div>
               {installation.repositories.map((repository) => (
                 <button key={repository.id} onClick={() => setSelected({ repository, installationId: installation.installationId })} className={cn("flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/[0.025]", selected?.repository.id === repository.id && "bg-cyan/[0.04]")}>
                   <Github className="size-3.5 text-faint" />
