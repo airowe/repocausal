@@ -214,6 +214,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.goto("/admin");
     await expect(page.getByText("Tenant administration")).toBeVisible();
     await expect(page.getByText("Execution providers")).toBeVisible();
+    await expect(page.getByText("Team map", { exact: true })).toBeVisible();
   } finally {
     await fsp.rm(inboxDir, { recursive: true, force: true });
   }

@@ -9,6 +9,8 @@ import { createDefaultGateway } from "@/lib/execution/adapters";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { Badge } from "@/components/ui/badge";
 import { TenantDataControls } from "@/components/admin/tenant-data-controls";
+import { TeamMapEditor } from "@/components/admin/team-map-editor";
+import { loadTeamMap } from "@/lib/auth/team-map";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,7 @@ export default async function AdminPage() {
   const archives = "listTenantArchives" in store && typeof store.listTenantArchives === "function"
     ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
     : [];
+  const teamMap = await loadTeamMap();
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
@@ -81,6 +84,8 @@ export default async function AdminPage() {
         </div>
 
         <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} />
+
+        <TeamMapEditor initial={teamMap} />
 
         <section className="rounded border border-amber/20 bg-amber/[0.04] p-3 text-[10px] leading-4 text-amber">
           Webhook authentication is {webhook ? "configured" : "not configured"}. Configure a shared or vendor-specific secret before exposing the intake endpoint publicly.

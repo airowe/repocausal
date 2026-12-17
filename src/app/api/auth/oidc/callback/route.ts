@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { completeOidcLogin, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
+import { applyTeamMap, loadTeamMap } from "@/lib/auth/team-map";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!code || !state || !expectedState || state !== expectedState || !verifier) return NextResponse.json({ error: "Invalid OIDC state or missing code." }, { status: 400 });
   try {
     const discovery = await discoverOidc(config);
-    const identity = await completeOidcLogin({ code, verifier, discovery, config });
+    const rawIdentity = await completeOidcLogin({ code, verifier, discovery, config });
+    const identity = applyTeamMap(rawIdentity, await loadTeamMap());
     const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const response = NextResponse.redirect(new URL(destination, request.url));
