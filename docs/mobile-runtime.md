@@ -53,3 +53,7 @@ All external providers require explicit consent and valid credentials. Tests use
 `POST /api/mobile/crashes` accepts an authenticated JSON crash, normalizes it into the incident inbox, quarantines the redacted signal and optional artifacts, and returns parsed frames plus required debug-symbol artifacts.
 
 Authentication uses the shared webhook secret or a configured vendor signature. The raw vendor payload is not stored in the inbox; its hash remains on the incident. Quarantined artifacts are private and non-executable.
+
+## Debug artifact registry
+
+Authenticated clients can upload source maps, Hermes maps, ProGuard mappings, dSYM bundles and Flutter symbols to `POST /api/mobile/debug-artifacts`. Artifacts are quarantined with tenant, platform, release, build and kind labels. `GET` returns metadata only, filtered by those labels; artifact content is never returned by the registry.

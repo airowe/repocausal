@@ -21,6 +21,9 @@ describe("mobile artifact quarantine", () => {
     expect(await quarantine.list()).toHaveLength(1);
     expect(await quarantine.readText(first.id)).toContain('"crash":true');
     expect((await fs.stat(path.join(root, first.id, "crash.json"))).mode & 0o777).toBe(0o600);
+    const labeled = await quarantine.ingest({ content: "source map", filename: "index.map", source: "metro", labels: { platform: "react-native", release: "1.2.0", kind: "hermes-map" } });
+    expect((await quarantine.list({ labels: { platform: "react-native", release: "1.2.0" } })).map((item) => item.id)).toEqual([labeled.id]);
+    expect(await quarantine.list({ labels: { platform: "ios" } })).toHaveLength(0);
   });
 
   it("rejects oversized artifacts", async () => {

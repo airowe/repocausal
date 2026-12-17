@@ -12,6 +12,7 @@ export interface QuarantinedArtifact {
   quarantinedAt: string;
   executable: false;
   digest: string;
+  labels: Record<string, string>;
 }
 
 export class ArtifactQuarantine {
@@ -20,7 +21,7 @@ export class ArtifactQuarantine {
     private readonly maxBytes = Number(process.env.REPOCAUSAL_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024)
   ) {}
 
-  async ingest(input: { content: Buffer | string; filename: string; source: string; mediaType?: string }): Promise<QuarantinedArtifact> {
+  async ingest(input: { content: Buffer | string; filename: string; source: string; mediaType?: string; labels?: Record<string, string> }): Promise<QuarantinedArtifact> {
     const buffer = Buffer.isBuffer(input.content) ? input.content : Buffer.from(input.content);
     if (buffer.length > this.maxBytes) throw new Error(`Artifact exceeds ${this.maxBytes} bytes`);
     const filename = safeFilename(input.filename);
@@ -42,7 +43,8 @@ export class ArtifactQuarantine {
       source: input.source.slice(0, 500),
       quarantinedAt: new Date().toISOString(),
       executable: false,
-      digest
+      digest,
+      labels: sanitizeLabels(input.labels)
     };
     await fs.mkdir(directory, { recursive: true, mode: 0o700 });
     await fs.writeFile(path.join(directory, filename), buffer, { mode: 0o600 });
@@ -50,12 +52,12 @@ export class ArtifactQuarantine {
     return artifact;
   }
 
-  async list(): Promise<QuarantinedArtifact[]> {
+  async list(filter: { labels?: Record<string, string> } = {}): Promise<QuarantinedArtifact[]> {
     const names = await fs.readdir(this.root).catch(() => [] as string[]);
     const artifacts: QuarantinedArtifact[] = [];
     for (const name of names.filter((item) => /^[a-f0-9]{64}$/.test(item))) {
       const artifact = await this.get(name);
-      if (artifact) artifacts.push(artifact);
+      if (artifact && matchesLabels(artifact.labels ?? {}, filter.labels ?? {})) artifacts.push(artifact);
     }
     return artifacts.sort((left, right) => right.quarantinedAt.localeCompare(left.quarantinedAt));
   }
@@ -108,4 +110,12 @@ function mediaTypeFor(kind: QuarantinedArtifact["kind"]): string {
     gzip: "application/gzip", sqlite: "application/vnd.sqlite3", plist: "application/x-plist",
     png: "image/png", jpeg: "image/jpeg", pdf: "application/pdf", unknown: "application/octet-stream"
   }[kind];
+}
+
+function sanitizeLabels(labels?: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(labels ?? {}).slice(0, 20).map(([key, value]) => [key.replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 64), String(value).replace(/[\r\n]/g, " ").slice(0, 200)]).filter(([, value]) => Boolean(value)));
+}
+
+function matchesLabels(actual: Record<string, string>, expected: Record<string, string>): boolean {
+  return Object.entries(expected).every(([key, value]) => actual[key] === value);
 }
