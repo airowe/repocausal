@@ -747,3 +747,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Commander stages carry forward risk-derived priority.
 - Retries preserve the original priority.
 - Added priority-ordering and SQL coverage.
+
+## Quarantine retention
+
+- Added age-based pruning for quarantined mobile artifacts.
+- Exposed `mobile quarantine-prune` with an environment-backed default.
+- Added coverage proving expired artifacts are removed and recent artifacts are retained.

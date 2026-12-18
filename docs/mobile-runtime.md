@@ -59,3 +59,7 @@ Authentication uses the shared webhook secret or a configured vendor signature. 
 Authenticated clients can upload source maps, Hermes maps, ProGuard mappings, dSYM bundles and Flutter symbols to `POST /api/mobile/debug-artifacts`. Artifacts are quarantined with tenant, platform, release, build and kind labels. `GET` returns metadata only, filtered by those labels; artifact content is never returned by the registry.
 
 Crash ingestion now retrieves matching stored text artifacts by tenant, platform and release. ProGuard mappings are applied to Android frames and Hermes/source maps to React Native frames before repository matching. Binary dSYM and Flutter artifacts are reported as available but are not executed by the route.
+
+## Quarantine retention
+
+Quarantined artifacts can be pruned by age through `repocausal mobile quarantine-prune --days <count>`. The default comes from `REPOCAUSAL_QUARANTINE_RETENTION_DAYS` or 30 days. Pruning removes the artifact directory and metadata atomically enough for local operation; it never touches the inbox or tenant archives.

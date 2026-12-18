@@ -23,6 +23,7 @@ import { TestEnvironmentManager } from "../src/lib/environments/test-environment
 import { serveMcp } from "../src/lib/mcp/server";
 import { symbolicateAppleAddresses } from "../src/lib/mobile/apple-symbolication";
 import { symbolicateFlutterStack } from "../src/lib/mobile/flutter-symbolication";
+import { ArtifactQuarantine } from "../src/lib/mobile/artifact-quarantine";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
 
@@ -165,6 +166,14 @@ mobile
     const symbols = await symbolicateAppleAddresses({ binaryPath: binary, architecture: options.arch, loadAddress: options.loadAddress, addresses });
     if (options.json) console.log(JSON.stringify(symbols, null, 2));
     else for (const item of symbols) console.log(`${item.address}  ${item.symbol}${item.file ? `  ${item.file}:${item.line}` : ""}`);
+  });
+
+mobile
+  .command("quarantine-prune")
+  .option("--days <count>", "retention in days", process.env.REPOCAUSAL_QUARANTINE_RETENTION_DAYS ?? "30")
+  .action(async (options: { days: string }) => {
+    const removed = await new ArtifactQuarantine().prune(Number(options.days));
+    console.log(`Removed ${removed} expired quarantined artifact(s).`);
   });
 
 mobile

@@ -26,6 +26,20 @@ describe("mobile artifact quarantine", () => {
     expect(await quarantine.list({ labels: { platform: "ios" } })).toHaveLength(0);
   });
 
+  it("prunes expired artifacts without touching recent ones", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    tempDirs.push(root);
+    const quarantine = new ArtifactQuarantine(root);
+    const old = await quarantine.ingest({ content: "old", filename: "old.log", source: "test" });
+    await quarantine.ingest({ content: "new", filename: "new.log", source: "test" });
+    const file = path.join(root, old.id, "metadata.json");
+    const metadata = JSON.parse(await fs.readFile(file, "utf8"));
+    metadata.quarantinedAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    await fs.writeFile(file, JSON.stringify(metadata));
+    expect(await quarantine.prune(1)).toBe(1);
+    expect(await quarantine.list()).toHaveLength(1);
+  });
+
   it("rejects oversized artifacts", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
     tempDirs.push(root);

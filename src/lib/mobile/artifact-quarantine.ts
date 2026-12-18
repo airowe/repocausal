@@ -72,6 +72,18 @@ export class ArtifactQuarantine {
     }
   }
 
+  async prune(retentionDays: number): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const cutoff = Date.now() - retentionDays * 86_400_000;
+    let removed = 0;
+    for (const artifact of await this.list()) {
+      if (Date.parse(artifact.quarantinedAt) >= cutoff) continue;
+      await fs.rm(path.join(this.root, artifact.id), { recursive: true, force: true });
+      removed += 1;
+    }
+    return removed;
+  }
+
   async readText(id: string, maxBytes = 64_000): Promise<string | null> {
     const artifact = await this.get(id);
     if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
