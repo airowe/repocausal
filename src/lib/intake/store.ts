@@ -209,6 +209,10 @@ export class IncidentInbox implements IncidentStore {
     }
   }
 
+  async updateSeverity(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, severity, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} set severity ${severity}` }] }));
+  }
+
   async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
     return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: assignee?.trim() || null, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${assignee ?? "unassigned"}` }] }));

@@ -780,3 +780,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Combined status changes, notes, received signal events and merge records in one chronological inbox record.
 - Added kind-specific labels and actor attribution.
 - Added browser coverage through the incident lifecycle flow.
+
+## Responder severity correction
+
+- Added tenant-scoped severity updates with status-history audit entries.
+- Extended the inbox PATCH route to accept severity alongside status.
+- Added an editable severity control for responders and admins.
+- Added store coverage for severity changes.

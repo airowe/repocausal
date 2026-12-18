@@ -86,6 +86,19 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     }
   }
 
+  async function updateSeverity(severity: StoredIncident["severity"]) {
+    if (!selected || !canRespond) return;
+    setStatusUpdating(`severity:${severity}`);
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ severity }) });
+      const payload = await response.json() as { incident?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Update failed with ${response.status}`);
+      setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+    } catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
+    finally { setStatusUpdating(null); }
+  }
+
   async function notifySinks() {
     if (!selected) return;
     setNotifyState("sending…");
@@ -269,7 +282,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={severityVariant(selected.severity)}>{selected.severity}</Badge>
+                      {canRespond ? <select aria-label="Incident severity" value={selected.severity} disabled={statusUpdating?.startsWith("severity:")} onChange={(event) => updateSeverity(event.target.value as StoredIncident["severity"])} className="h-6 rounded border border-line bg-[#080b0f] px-1 text-[9px] text-muted">{["critical", "high", "medium", "low", "info"].map((severity) => <option key={severity} value={severity}>{severity}</option>)}</select> : <Badge variant={severityVariant(selected.severity)}>{selected.severity}</Badge>}
                       <Badge variant="outline">{selected.source}</Badge>
                       <Badge variant="outline">{selected.platform}</Badge>
                       <span className="mono text-[9px] text-faint">{selected.occurrences} occurrences · {selected.status}</span>
