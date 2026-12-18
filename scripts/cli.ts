@@ -12,6 +12,7 @@ import { collectOwnership } from "../src/lib/ownership/ownership";
 import { publishRepair } from "../src/lib/codehost/publish-repair";
 import { simulateRollback } from "../src/lib/rollback/simulate-rollback";
 import { IncidentCommander } from "../src/lib/commander/incident-commander";
+import { CausalMemory } from "../src/lib/memory/causal-memory";
 import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-handlers";
 import { getJobQueue } from "../src/lib/jobs/queue-factory";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
@@ -125,6 +126,31 @@ mcp
   .command("serve")
   .description("Serve RepoCausal MCP tools over stdio")
   .action(() => serveMcp());
+
+const memory = program.command("memory").description("Remember and search causal incidents");
+
+memory
+  .command("remember")
+  .argument("<analysis>", "incident analysis JSON")
+  .option("--tenant <tenant>", "tenant", "default")
+  .option("--json", "print machine-readable output")
+  .action(async (analysisPath: string, options: { tenant: string; json?: boolean }) => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
+    const entry = await new CausalMemory().remember(analysis, options.tenant);
+    console.log(options.json ? JSON.stringify(entry, null, 2) : `Remembered ${entry.caseId ?? entry.id} for tenant ${entry.tenant}`);
+  });
+
+memory
+  .command("search")
+  .argument("<query>", "natural-language symptom or file hint")
+  .option("--tenant <tenant>", "tenant", "default")
+  .option("--limit <count>", "maximum matches", "8")
+  .option("--json", "print machine-readable output")
+  .action(async (query: string, options: { tenant: string; limit: string; json?: boolean }) => {
+    const matches = await new CausalMemory().search({ tenant: options.tenant, query, limit: Number(options.limit) });
+    if (options.json) console.log(JSON.stringify(matches, null, 2));
+    else for (const match of matches) console.log(`${(match.score * 100).toFixed(1)}%  ${match.caseId ?? match.id}  ${match.title}  ${match.rootCausePath}`);
+  });
 
 const mobile = program.command("mobile").description("Mobile crash analysis utilities");
 

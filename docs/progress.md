@@ -697,3 +697,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Uses the same Basic-auth credential only server-side.
 - Quarantines artifacts with hashes and labels; failures degrade to URL-only evidence.
 - Added fake-HTTP artifact coverage.
+
+## Causal memory CLI
+
+- Added tenant-scoped `memory remember` for incident analysis files.
+- Added `memory search` with ranking, limits and JSON output.
+- Verified remember and search against the RC-02 replay.
