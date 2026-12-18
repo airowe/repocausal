@@ -1,0 +1,42 @@
+import { getIncidentStore } from "@/lib/intake/store-factory";
+import { getJobQueue } from "@/lib/jobs/queue-factory";
+import { getQueueControl } from "@/lib/jobs/control";
+import { isAirGapped } from "@/lib/runtime/policy";
+import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const token = process.env.REPOCAUSAL_METRICS_TOKEN;
+  if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
+  if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
+  const [store, queue, control] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl()]);
+  const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
+  const samples: MetricSample[] = [
+    { name: "repocausal_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
+    { name: "repocausal_air_gapped", help: "Whether air-gapped mode is enabled.", type: "gauge", value: isAirGapped() ? 1 : 0 },
+    { name: "repocausal_huse_queue_paused", help: "Whether the Huse queue is paused globally.", type: "gauge", value: control.paused ? 1 : 0 },
+    ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.status])).map(([key, value]) => {
+      const [tenant, status] = key.split("\0");
+      return { name: "repocausal_incidents", help: "Stored incidents.", type: "gauge" as const, labels: { tenant, status }, value };
+    }),
+    ...Object.entries(countBy(jobs, (job) => [job.tenant, job.status])).map(([key, value]) => {
+      const [tenant, status] = key.split("\0");
+      return { name: "repocausal_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
+    })
+  ];
+  return new Response(formatPrometheus(samples), {
+    headers: { "Content-Type": "text/plain; version=0.0.4; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
+function countBy<T>(items: T[], key: (item: T) => [string, string]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const [first, second] = key(item);
+    const composite = `${first}\0${second}`;
+    counts[composite] = (counts[composite] ?? 0) + 1;
+  }
+  return counts;
+}

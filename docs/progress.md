@@ -930,3 +930,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added opt-in `--scan` and `--verify-image` execution with inherited output and shell-free spawning.
 - Missing tools fail only when `--require-scanner` is requested.
 - Added command-plan tests.
+
+## Prometheus metrics
+
+- Added a bounded text exposition formatter with label and help escaping.
+- Added a bearer-protected `/api/metrics` route for incidents and Huse jobs by tenant/status, air-gap state and queue pause state.
+- Added formatter coverage. Scraping remains disabled until an operator sets `REPOCAUSAL_METRICS_TOKEN`.
