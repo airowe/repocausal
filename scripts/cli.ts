@@ -176,6 +176,19 @@ commander
     }
   });
 
+commander
+  .command("approve")
+  .argument("<incidentId>", "incident identifier")
+  .option("--tenant <tenant>", "tenant", "default")
+  .option("--actor <actor>", "approver identity", "operator")
+  .option("--json", "print machine-readable output")
+  .action(async (incidentId: string, options: { tenant: string; actor: string; json?: boolean }) => {
+    const approved = await new IncidentCommander(new FileJobQueue(), {}).approve(incidentId, options.actor, options.tenant);
+    if (options.json) console.log(JSON.stringify(approved, null, 2));
+    else console.log(approved ? `Approved ${incidentId}; publishing job ${approved.id}` : `No awaiting-approval job found for ${incidentId}`);
+    if (!approved) process.exitCode = 1;
+  });
+
 const rollback = program.command("rollback").description("Simulate a commit rollback in isolation");
 
 rollback

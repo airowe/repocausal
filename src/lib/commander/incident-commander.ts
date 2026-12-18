@@ -65,6 +65,28 @@ export class IncidentCommander {
     });
   }
 
+  async approve(incidentId: string, actor: string, tenant: string): Promise<JobRecord | null> {
+    const jobs = await this.queue.list();
+    const existing = jobs.find((job) => {
+      try { const payload = PayloadSchema.parse(job.payload); return payload.incidentId === incidentId && payload.tenant === tenant && payload.stage === "publishing" && ["queued", "running"].includes(job.status); }
+      catch { return false; }
+    });
+    if (existing) return existing;
+    const approval = jobs
+      .filter((job) => {
+        try { const payload = PayloadSchema.parse(job.payload); return payload.incidentId === incidentId && payload.tenant === tenant && payload.stage === "awaiting-approval"; }
+        catch { return false; }
+      })
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+    if (!approval) return null;
+    const payload = PayloadSchema.parse(approval.payload);
+    return this.queue.enqueue({
+      type: "incident-commander",
+      tenant,
+      payload: { ...payload, stage: "publishing", data: { ...payload.data, approvedBy: actor, approvedAt: new Date().toISOString() } }
+    });
+  }
+
   async runOnce(options: WorkerOptions = {}): Promise<CommanderRunResult> {
     const run = await this.queue.runOnce(async (job) => {
       const payload = PayloadSchema.parse(job.payload);

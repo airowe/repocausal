@@ -598,3 +598,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Clears the local signed session before redirecting to the identity provider.
 - Falls back to local logout if discovery fails or the provider lacks an end-session endpoint.
 - Added logout URL and discovery tests.
+
+## Commander approval
+
+- Added idempotent approval of an awaiting-approval commander job.
+- Enqueues the publishing stage exactly once with approver identity and timestamp.
+- Exposed `commander approve` in the CLI.
+- Verified the approval-to-completion path in the offline commander integration test.

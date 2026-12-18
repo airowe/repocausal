@@ -19,5 +19,9 @@ describe("offline incident commander", () => {
     for (let step = 0; step < 8 && outcome !== "approval"; step += 1) outcome = (await commander.runOnce({ workerId: "agent" })).outcome;
     expect(outcome).toBe("approval");
     expect((await commander.runOnce({ workerId: "agent" })).outcome).toBe("waiting");
+    const approved = await commander.approve("incident-1", "admin@example.com", "acme");
+    expect(approved).toBeTruthy();
+    expect(await commander.approve("incident-1", "admin@example.com", "acme")).toEqual(approved);
+    expect((await commander.runOnce({ workerId: "agent" })).outcome).toBe("completed");
   }, 15_000);
 });
