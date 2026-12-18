@@ -908,3 +908,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a per-tenant webhook request budget to tenant policy.
 - Layered it over the global per-IP limiter for incident, crash and Slack intake.
 - Added admin policy editing and persistence coverage.
+
+## Crash route native symbolizers
+
+- Integrated `atos` symbolication for iOS crash frames when binary, architecture and load address are supplied.
+- Integrated Flutter symbolization when a split-debug symbols file is supplied.
+- Constrained both artifact paths to `REPOCAUSAL_ROOT` with realpath traversal checks.
+- Added authorized-path tests.
+- No live crash artifact or device session was available for an end-to-end native run.

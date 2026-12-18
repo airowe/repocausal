@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { authorizedDebugPath } from "@/lib/mobile/debug-paths";
+import { symbolicateAppleAddresses } from "@/lib/mobile/apple-symbolication";
+import { symbolicateFlutterStack } from "@/lib/mobile/flutter-symbolication";
 import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
 import { z } from "zod";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
@@ -23,7 +26,11 @@ const CrashSchema = z.object({
   release: z.string().optional(),
   device: z.unknown().optional(),
   tags: z.record(z.string(), z.string()).optional(),
-  artifacts: z.array(z.object({ filename: z.string(), contentBase64: z.string() })).max(10).optional()
+  artifacts: z.array(z.object({ filename: z.string(), contentBase64: z.string() })).max(10).optional(),
+  symbol_binary: z.string().optional(),
+  load_address: z.string().optional(),
+  architecture: z.string().optional(),
+  flutter_symbols: z.string().optional()
 }).passthrough();
 
 export async function POST(request: Request) {
@@ -63,6 +70,16 @@ export async function POST(request: Request) {
     const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform, proguardMapping: proguardMapping ?? undefined, sourceMap: sourceMap ?? undefined });
     const artifactKinds = [...new Set(debugArtifacts.map((artifact) => artifact.labels.kind).filter(Boolean))];
     const requirements = symbolication.requirements.map((requirement) => ({ ...requirement, present: requirement.present || artifactKinds.includes(artifactKind(requirement.name, platform)) }));
+    let appleSymbols = null;
+    let flutterSymbols = null;
+    if (platform === "ios" && (parsed.data.symbol_binary || parsed.data.load_address || parsed.data.architecture)) {
+      if (!parsed.data.symbol_binary || !parsed.data.load_address || !parsed.data.architecture) throw new Error("iOS native symbolication requires symbol_binary, load_address and architecture together");
+      const addresses = symbolication.frames.flatMap((frame) => frame.address ? [frame.address] : []);
+      if (addresses.length > 0) appleSymbols = await symbolicateAppleAddresses({ binaryPath: await authorizedDebugPath(parsed.data.symbol_binary), architecture: parsed.data.architecture, loadAddress: parsed.data.load_address, addresses });
+    }
+    if (platform === "flutter" && parsed.data.flutter_symbols) {
+      flutterSymbols = await symbolicateFlutterStack({ stack: signal.stackTrace ?? "", symbolsPath: await authorizedDebugPath(parsed.data.flutter_symbols) });
+    }
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,
@@ -70,6 +87,8 @@ export async function POST(request: Request) {
       severity: stored.severity,
       quarantineIds: artifacts.map((artifact) => artifact.id),
       availableDebugArtifacts: artifactKinds,
+      appleSymbols,
+      flutterSymbols,
       symbolication: { platform: symbolication.platform, frames: symbolication.frames, requirements, resolvedCount: symbolication.resolvedCount }
     }, { status: 202 });
   } catch (error) {
