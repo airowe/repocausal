@@ -71,6 +71,10 @@ describe("webhook intake", () => {
     const severity = await new IncidentInbox().updateSeverity(firstBody.incidentId, "critical", "responder@example.com");
     expect(severity?.severity).toBe("critical");
     expect(severity?.statusHistory.at(-1)?.by).toContain("set severity critical");
+    const tagged = await new IncidentInbox().updateTags(firstBody.incidentId, { team: "platform" }, [], "responder@example.com");
+    expect(tagged?.tags.team).toBe("platform");
+    const untagged = await new IncidentInbox().updateTags(firstBody.incidentId, {}, ["team"], "responder@example.com");
+    expect(untagged?.tags.team).toBeUndefined();
     const assigned = await new IncidentInbox().assign(firstBody.incidentId, "owner@example.com", "responder@example.com");
     expect(assigned?.assignee).toBe("owner@example.com");
     const noted = await new IncidentInbox().addNote(firstBody.incidentId, "Checked cache invalidation path.", "responder@example.com");

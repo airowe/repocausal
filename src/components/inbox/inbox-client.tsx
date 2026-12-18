@@ -33,6 +33,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [assigneeDraft, setAssigneeDraft] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [collaboration, setCollaboration] = useState(false);
+  const [tagKey, setTagKey] = useState("");
+  const [tagValue, setTagValue] = useState("");
   const canRespond = role === "responder" || role === "admin";
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
   const assignees = useMemo(() => [...new Set(items.map((incident) => incident.assignee).filter((value): value is string => Boolean(value)))].sort(), [items]);
@@ -159,7 +161,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     }
   }
 
-  async function collaborate(input: { assignee?: string | null; note?: string }) {
+  async function collaborate(input: { assignee?: string | null; note?: string; tags?: Record<string, string>; removeTags?: string[] }) {
     if (!selected || !canRespond) return;
     setCollaboration(true);
     setActionError(null);
@@ -170,6 +172,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
       if (input.note) setNoteDraft("");
       if (input.assignee !== undefined) setAssigneeDraft(null);
+      if (input.tags) { setTagKey(""); setTagValue(""); }
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -316,6 +319,15 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   </div>
                   <div className="mt-3 max-h-32 space-y-1 overflow-auto">
                     {selected.notes.length > 0 ? selected.notes.slice().reverse().map((note) => <div key={note.id} className="rounded border border-line bg-[#0a0d12] px-2 py-1.5"><div className="flex justify-between text-[8px] text-faint"><span>{note.by}</span><span>{new Date(note.at).toLocaleString()}</span></div><p className="mt-1 whitespace-pre-wrap text-[9px] leading-4 text-muted">{note.body}</p></div>) : <p className="text-[9px] text-faint">No notes yet.</p>}
+                  </div>
+                  <div className="mt-3 border-t border-line pt-2">
+                    <div className="text-[8px] uppercase tracking-[0.08em] text-faint">Tags</div>
+                    <div className="mt-1 flex flex-wrap gap-1">{Object.entries(selected.tags).map(([key, value]) => <span key={key} className="mono flex items-center gap-1 rounded border border-line bg-white/[0.02] px-1.5 py-0.5 text-[8px] text-muted">{key}={value}{canRespond && <button aria-label={`Remove tag ${key}`} disabled={collaboration} onClick={() => collaborate({ removeTags: [key] })} className="text-red">×</button>}</span>)}</div>
+                    <div className="mt-1.5 flex gap-1">
+                      <input aria-label="Tag key" value={tagKey} onChange={(event) => setTagKey(event.target.value)} placeholder="key" className="h-7 w-24 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-ink focus:border-line-strong focus:outline-none" />
+                      <input aria-label="Tag value" value={tagValue} onChange={(event) => setTagValue(event.target.value)} placeholder="value" className="h-7 min-w-0 flex-1 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-ink focus:border-line-strong focus:outline-none" />
+                      <Button variant="secondary" size="sm" disabled={!canRespond || collaboration || !tagKey.trim()} onClick={() => collaborate({ tags: { [tagKey]: tagValue } })}>Add</Button>
+                    </div>
                   </div>
                   <div className="mt-2 flex gap-2">
                     <textarea aria-label="Incident note" value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} disabled={!canRespond || collaboration} rows={2} placeholder="Add investigation notes…" className="min-w-0 flex-1 resize-none rounded border border-line bg-[#080b0f] px-2 py-1.5 text-[10px] text-ink focus:border-line-strong focus:outline-none" />

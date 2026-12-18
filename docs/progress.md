@@ -787,3 +787,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Extended the inbox PATCH route to accept severity alongside status.
 - Added an editable severity control for responders and admins.
 - Added store coverage for severity changes.
+
+## Incident tag editing
+
+- Added tenant-scoped tag merge and removal with validation and audit history.
+- Extended the collaboration API and inbox tag controls.
+- Added store coverage for adding and removing tags.

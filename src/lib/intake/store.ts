@@ -213,6 +213,17 @@ export class IncidentInbox implements IncidentStore {
     return this.mutateIncident(id, tenant, (incident) => ({ ...incident, severity, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} set severity ${severity}` }] }));
   }
 
+  async updateTags(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    for (const [key, value] of Object.entries(tags)) {
+      if (!key.trim() || key.length > 100 || value.length > 500 || /[\r\n]/.test(key + value)) throw new Error("Invalid tag");
+    }
+    return this.mutateIncident(id, tenant, (incident) => {
+      const next = Object.fromEntries(Object.entries(incident.tags).filter(([key]) => !remove.includes(key)));
+      for (const [key, value] of Object.entries(tags)) next[key.trim()] = value.trim();
+      return { ...incident, tags: next, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} updated tags` }] };
+    });
+  }
+
   async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
     return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: assignee?.trim() || null, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${assignee ?? "unassigned"}` }] }));
