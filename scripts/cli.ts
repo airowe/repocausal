@@ -229,7 +229,8 @@ huse
   .option("--max-jobs <count>", "maximum jobs to process", "20")
   .option("--poll-ms <ms>", "idle poll interval", "1000")
   .option("--concurrency <count>", "parallel workers", "1")
-  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string }) => {
+  .option("--drain-timeout-ms <ms>", "maximum shutdown drain time", "30000")
+  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string; drainTimeoutMs: string }) => {
     const queue = await getJobQueue();
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const maxJobs = Number(options.maxJobs);
@@ -243,6 +244,7 @@ huse
       onResult: (result) => console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`),
       maxJobs,
       concurrency: Number(options.concurrency),
+      drainTimeoutMs: Number(options.drainTimeoutMs),
       pollMs,
       isStopped: () => stopped
     });

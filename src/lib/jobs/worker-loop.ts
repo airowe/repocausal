@@ -5,11 +5,12 @@ export interface WorkerLoopInput<T> {
   maxJobs: number;
   concurrency: number;
   pollMs: number;
+  drainTimeoutMs?: number;
   isStopped: () => boolean;
   sleep?: (ms: number) => Promise<void>;
 }
 
-export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ processed: number; emptyPolls: number }> {
+export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ processed: number; emptyPolls: number; drained: boolean }> {
   const concurrency = Math.max(1, Math.min(16, Math.floor(input.concurrency)));
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let processed = 0;
@@ -31,12 +32,17 @@ export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ pro
     }
     if (active.size > 0) {
       const before = processed;
-      await Promise.race(active);
+      await Promise.race([...active, sleep(Math.min(100, input.pollMs))]);
       if (processed === before && active.size === 0 && !input.isStopped()) await sleep(input.pollMs);
     } else if (!input.isStopped()) {
       await sleep(input.pollMs);
     }
   }
-  await Promise.all(active);
-  return { processed, emptyPolls };
+  const drained = active.size === 0
+    ? true
+    : await Promise.race([
+        Promise.all(active).then(() => true),
+        sleep(input.drainTimeoutMs ?? 30_000).then(() => false)
+      ]);
+  return { processed, emptyPolls, drained };
 }

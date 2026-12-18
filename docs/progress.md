@@ -820,3 +820,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a `--concurrency` CLI option with a 1-16 safety range.
 - Preserved graceful shutdown and idle polling.
 - Added concurrency-limit and stop-signal tests.
+
+## Bounded worker drain
+
+- Added a configurable drain timeout for in-flight Huse jobs during shutdown.
+- Worker loops now re-check the stop signal while jobs are active.
+- Added `--drain-timeout-ms` to the worker CLI.
+- Added prompt-drain and stuck-job timeout tests.

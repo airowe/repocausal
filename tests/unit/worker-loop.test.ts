@@ -34,4 +34,20 @@ describe("parallel worker loop", () => {
     expect(result.processed).toBe(1);
     expect(calls).toBeLessThanOrEqual(2);
   });
+
+  it("returns after the drain timeout when an in-flight job is stuck", async () => {
+    let stopped = false;
+    setTimeout(() => { stopped = true; }, 5);
+    const result = await runWorkerLoop({
+      runOnce: async () => new Promise<never>(() => undefined),
+      outcome: () => "processed",
+      maxJobs: 10,
+      concurrency: 1,
+      pollMs: 1,
+      drainTimeoutMs: 10,
+      isStopped: () => stopped
+    });
+    expect(result.drained).toBe(false);
+    expect(result.processed).toBe(0);
+  });
 });
