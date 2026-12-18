@@ -152,9 +152,9 @@ mobile
     else process.stdout.write(result.output + "\n");
   });
 
-const commander = program.command("commander").description("Run the durable incident-commander workflow");
+const huse = program.command("huse").alias("commander").description("Run Huse, the RepoCausal investigation agent");
 
-commander
+huse
   .command("run")
   .argument("<incidentId>", "incident identifier")
   .requiredOption("--analysis <file>", "incident analysis JSON")
@@ -169,14 +169,14 @@ commander
     const start = await agent.start({ tenant: options.tenant, incidentId });
     if (!options.json) console.log(`started ${start.id}`);
     for (let index = 0; index < maxSteps; index += 1) {
-      const result = await agent.runOnce({ workerId: `commander-${process.pid}` });
+      const result = await agent.runOnce({ workerId: `huse-${process.pid}` });
       if (options.json) console.log(JSON.stringify({ stage: result.stage, outcome: result.outcome, nextJobId: result.nextJobId, reason: result.reason }));
       else console.log(`${result.outcome.padEnd(10)} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
       if (["approval", "waiting", "completed", "failed", "empty"].includes(result.outcome)) break;
     }
   });
 
-commander
+huse
   .command("approve")
   .argument("<incidentId>", "incident identifier")
   .option("--tenant <tenant>", "tenant", "default")

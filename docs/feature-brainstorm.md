@@ -4,7 +4,7 @@ Generated from the current product gaps. Effort is relative: S = days, M = 1–2
 
 ## P1: make the causal loop autonomous
 
-### 1. Incident commander agent
+### 1. Huse incident-commander agent
 **Value.** Takes a signal from triage through diagnosis, ownership, repair, verification and PR creation.
 
 **Plan.**

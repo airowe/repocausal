@@ -6,6 +6,10 @@
 
 RepoCausal is a repository-scale root-cause analysis engine built for Subquadratic's Contextmaxxing Competition. It gives Savant the whole filtered repository in one request, asks for a causal chain, verifies every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
+## Huse
+
+Huse is RepoCausal's durable investigation agent. It advances an incident through grouping, analysis, local criticism, patch preparation, verification and an explicit human approval gate. The CLI exposes it as `huse`, with `commander` kept as a compatibility alias.
+
 ## Run the offline demo
 
 Use Node 22.13+ or 24, pnpm and Git. No key is needed for replay.

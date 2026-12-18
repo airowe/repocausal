@@ -657,3 +657,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Normalized artifact names, download URLs and digests into execution evidence.
 - Kept malformed metadata visible in the recorded command step rather than hiding it.
 - Added fake-runner coverage.
+
+## Huse agent rename
+
+- Renamed the user-facing investigation agent to Huse.
+- Made `huse` the primary CLI command and retained `commander` as a compatibility alias.
+- Kept persisted job types and internal workflow types unchanged.
+- Updated worker identity and product documentation.
