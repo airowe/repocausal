@@ -62,6 +62,7 @@ export class PostgresJobQueue implements DurableJobQueue {
       WITH candidate AS (
         SELECT id FROM repocausal_jobs
         WHERE status IN ('queued','running') AND available_at <= now()
+          AND ($3::text IS NULL OR tenant=$3)
           AND (status='queued' OR lease_until IS NULL OR lease_until < now())
         ORDER BY priority DESC, created_at, id
         FOR UPDATE SKIP LOCKED LIMIT 1
@@ -69,7 +70,7 @@ export class PostgresJobQueue implements DurableJobQueue {
       UPDATE repocausal_jobs AS job SET
         status='running', attempts=job.attempts+1, locked_by=$1,
         lease_until=now()+($2 * interval '1 millisecond'), updated_at=now()
-      FROM candidate WHERE job.id=candidate.id RETURNING job.*`, [workerId, leaseMs]);
+      FROM candidate WHERE job.id=candidate.id RETURNING job.*`, [workerId, leaseMs, options.tenant ?? null]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 

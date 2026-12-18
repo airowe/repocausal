@@ -65,3 +65,14 @@ describe("durable job retention", () => {
     expect(await queue.get(active.id)).not.toBeNull();
   });
 });
+
+describe("tenant-scoped worker claims", () => {
+  it("does not claim another tenant's job", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const other = await queue.enqueue({ type: "other", tenant: "other", payload: {} });
+    expect(await queue.claim({ workerId: "w", tenant: "acme" })).toBeNull();
+    expect((await queue.claim({ workerId: "w", tenant: "other" }))?.id).toBe(other.id);
+  });
+});

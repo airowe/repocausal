@@ -222,6 +222,28 @@ huse
   });
 
 huse
+  .command("worker")
+  .requiredOption("--analysis <file>", "incident analysis JSON for offline handlers")
+  .option("--tenant <tenant>", "tenant", "default")
+  .option("--max-jobs <count>", "maximum jobs to process", "20")
+  .option("--poll-ms <ms>", "idle poll interval", "1000")
+  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string }) => {
+    const queue = await getJobQueue();
+    const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
+    const maxJobs = Number(options.maxJobs);
+    const pollMs = Number(options.pollMs);
+    let stopped = false;
+    process.once("SIGINT", () => { stopped = true; });
+    process.once("SIGTERM", () => { stopped = true; });
+    for (let processed = 0; processed < maxJobs && !stopped;) {
+      const result = await agent.runOnce({ workerId: `huse-worker-${process.pid}`, tenant: options.tenant });
+      if (result.outcome === "empty") { await new Promise((resolve) => setTimeout(resolve, pollMs)); continue; }
+      processed += 1;
+      console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`);
+    }
+  });
+
+huse
   .command("approve")
   .argument("<incidentId>", "incident identifier")
   .option("--tenant <tenant>", "tenant", "default")

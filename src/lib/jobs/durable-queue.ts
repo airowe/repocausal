@@ -34,6 +34,7 @@ export interface DurableJobQueue {
 export interface WorkerOptions {
   workerId?: string;
   leaseMs?: number;
+  tenant?: string;
   now?: () => number;
 }
 
@@ -71,6 +72,7 @@ export class FileJobQueue implements DurableJobQueue {
     const leaseMs = input.leaseMs ?? 60_000;
     const now = this.now();
     for (const job of (await this.list()).sort((left, right) => right.priority - left.priority || left.createdAt.localeCompare(right.createdAt))) {
+      if (input.tenant && job.tenant !== input.tenant) continue;
       if (!["queued", "running"].includes(job.status)) continue;
       if (Date.parse(job.availableAt) > now) continue;
       if (job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) > now) continue;

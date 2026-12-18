@@ -806,3 +806,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added bulk triage, resolve and dismiss actions through the tenant-checked status route.
 - Added a selection summary and clear action.
 - Labeled event checkboxes separately after the new selection controls exposed an ambiguous test selector.
+
+## Tenant-scoped Huse worker
+
+- Added tenant filtering to durable job claims in filesystem and PostgreSQL queues.
+- Added a bounded, graceful `huse worker` loop with idle polling and SIGINT/SIGTERM shutdown.
+- Workers now process only their tenant's jobs.
+- Added tenant-isolation claim coverage.
