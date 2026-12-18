@@ -64,7 +64,8 @@ export type SlackIntent =
   | { kind: "status"; incidentId: string }
   | { kind: "help" }
   | { kind: "pause" }
-  | { kind: "resume" };
+  | { kind: "resume" }
+  | { kind: "queue" };
 
 export function parseSlackIntent(text: string): SlackIntent {
   const value = text.trim();
@@ -75,6 +76,7 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (/^help$/i.test(value)) return { kind: "help" };
   if (/^pause$/i.test(value)) return { kind: "pause" };
   if (/^resume$/i.test(value)) return { kind: "resume" };
+  if (/^queue$/i.test(value)) return { kind: "queue" };
   return { kind: "intake", text: value };
 }
 
