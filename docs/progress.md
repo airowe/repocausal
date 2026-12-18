@@ -1020,3 +1020,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca queue` for approvers to inspect pause state and tenant job counts.
 - Updated the Slack help reference with pause, resume and queue commands.
 - Added intent parsing coverage.
+
+## Slack job cancellation
+
+- Added `/rca cancel <incidentId>` for authorized Slack approvers.
+- Cancels queued or running tenant Huse jobs and reports the count.
+- Updated Slack help and intent parsing coverage.
