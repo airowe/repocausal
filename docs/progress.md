@@ -867,3 +867,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Persisted at most twenty views in browser storage with hydration-safe external-store reads.
 - Added apply, delete and same-name replacement behavior.
 - Added schema, round-trip and malformed-storage tests.
+
+## Notification rate-limit retry
+
+- Added up to three attempts for sink HTTP 429 responses.
+- Honors Retry-After with a five-second cap.
+- Preserves bounded results and failure reporting.
+- Added a fake-HTTP retry test.

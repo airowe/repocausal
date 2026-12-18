@@ -99,16 +99,24 @@ function validateWebhookUrl(value: string): string {
 }
 
 async function postJson(sink: string, url: string, body: unknown, fetchImpl: Fetch): Promise<NotificationResult> {
-  try {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000)
-    });
-    const text = (await response.text()).slice(0, 500);
-    return { sink, ok: response.ok, status: response.status, error: response.ok ? null : text || `HTTP ${response.status}` };
-  } catch (error) {
-    return { sink, ok: false, status: null, error: error instanceof Error ? error.message : "notification failed" };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetchImpl(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000)
+      });
+      const text = (await response.text()).slice(0, 500);
+      if (response.status === 429 && attempt < 2) {
+        const retryAfter = Number(response.headers.get("retry-after") ?? "0");
+        await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, Math.max(0, retryAfter * 1_000))));
+        continue;
+      }
+      return { sink, ok: response.ok, status: response.status, error: response.ok ? null : text || `HTTP ${response.status}` };
+    } catch (error) {
+      return { sink, ok: false, status: null, error: error instanceof Error ? error.message : "notification failed" };
+    }
   }
+  return { sink, ok: false, status: 429, error: "rate limit retries exhausted" };
 }

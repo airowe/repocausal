@@ -22,6 +22,14 @@ describe("notification sinks", () => {
     expect(body.payload.custom_details.repository).toBe("mobile/checkout");
   });
 
+  it("retries a rate-limited sink with Retry-After", async () => {
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => { calls += 1; return calls === 1 ? new Response("slow down", { status: 429, headers: { "Retry-After": "0" } }) : new Response("ok", { status: 200 }); }) as unknown as typeof fetch;
+    const result = await new SlackSink("https://hooks.example/slack", fetchImpl).send(incident);
+    expect(result).toMatchObject({ ok: true, status: 200 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("does not hide provider failures", async () => {
     const fetchImpl = vi.fn(async () => new Response("bad webhook", { status: 400 })) as unknown as typeof fetch;
     const result = await new TeamsSink("https://teams.example/webhook", fetchImpl).send(incident);
