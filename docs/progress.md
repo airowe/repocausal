@@ -683,3 +683,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Shows stage, status, attempts, update time and last error.
 - Sorted by most recent update and bounded to twenty rows.
 - Added browser coverage for the activity surface.
+
+## Webhook replay protection
+
+- Added an atomic, expiring delivery-ID guard for vendor webhooks.
+- Applies to GitHub delivery IDs, generic delivery headers and Sentry request IDs.
+- Repeated deliveries return `409` with the expiry timestamp.
+- Added atomic-reservation and expiry tests.
