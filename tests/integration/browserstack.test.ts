@@ -43,3 +43,33 @@ describe("BrowserStack Maestro adapter", () => {
     await expect(adapter.execute({ repositoryPath: process.cwd(), parameters: { platform: "ios", devices: ["iPhone"] } })).rejects.toThrow("app");
   });
 });
+
+describe("BrowserStack artifact evidence", () => {
+  it("downloads and quarantines session artifacts when requested", async () => {
+    const { ArtifactQuarantine } = await import("@/lib/mobile/artifact-quarantine");
+    const { promises: fs } = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-bs-artifacts-"));
+    let polls = 0;
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const value = String(url);
+      if (value.endsWith("/ios/build")) return Response.json({ build_id: "build-2" });
+      if (value.endsWith("/builds/build-2")) {
+        polls += 1;
+        return Response.json(polls === 1 ? { status: "running", devices: [] } : { status: "passed", devices: [{ sessions: [{ id: "session-2" }] }] });
+      }
+      if (value.endsWith("/sessions/session-2")) return Response.json({ testcases: { data: [{ testcases: [{ video: "https://api.example/video.mp4", device_log: "https://api.example/device.log" }] }] } });
+      if (value.includes("video.mp4")) return new Response("video-bytes", { status: 200 });
+      if (value.includes("device.log")) return new Response("log-bytes", { status: 200 });
+      return Response.json({}, { status: 404 });
+    }) as unknown as typeof fetch;
+    try {
+      const adapter = new BrowserStackMaestroAdapter(fetchImpl, "https://api.example", { username: "u", accessKey: "k" }, 0, new ArtifactQuarantine(root));
+      const evidence = await adapter.execute({ repositoryPath: process.cwd(), parameters: { platform: "ios", app: "bs://app", testSuite: "bs://suite", devices: ["iPhone"], collectArtifacts: true } });
+      expect(evidence.artifacts).toHaveLength(2);
+      expect(evidence.artifacts.every((item) => item.path && item.digest)).toBe(true);
+      expect(await new ArtifactQuarantine(root).list()).toHaveLength(2);
+    } finally { await fs.rm(root, { recursive: true, force: true }); }
+  });
+});

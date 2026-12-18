@@ -1,4 +1,5 @@
 import type { ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
+import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 
 type Descriptor = Omit<ProviderDescriptor, "available" | "unavailableReason">;
 
@@ -15,7 +16,8 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly baseUrl = "https://api-cloud.browserstack.com/app-automate/maestro/v2",
     private readonly credentials: { username?: string; accessKey?: string } = {},
-    private readonly pollIntervalMs = 2_000
+    private readonly pollIntervalMs = 2_000,
+    private readonly quarantine: ArtifactQuarantine = new ArtifactQuarantine()
   ) {}
 
   async availability() {
@@ -55,14 +57,31 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
     const finalStatus = String(status.status ?? "unknown").toLowerCase();
     steps.push({ phase: "wait", command: ["GET", `builds/${buildId}`], exitCode: finalStatus === "passed" ? 0 : 1, durationMs: 0, stdout: JSON.stringify(status).slice(0, 24_000), stderr: "" });
     const artifacts: ExecutionEvidence["artifacts"] = [];
+    const remoteArtifacts: Array<{ name: string; url: string }> = [];
     const sessions = extractSessions(status).slice(0, 10);
     for (const sessionId of sessions) {
       const detail = await this.call("GET", `/app-automate/maestro/v2/builds/${encodeURIComponent(buildId)}/sessions/${encodeURIComponent(sessionId)}`);
       steps.push({ phase: "artifact", command: ["GET", `builds/${buildId}/sessions/${sessionId}`], exitCode: 0, durationMs: 0, stdout: JSON.stringify(detail).slice(0, 24_000), stderr: "" });
       const testcases = (detail as { testcases?: { data?: Array<{ testcases?: Array<{ video?: string; device_log?: string }> }> } }).testcases?.data ?? [];
       for (const group of testcases) for (const testcase of group.testcases ?? []) {
-        if (testcase.video) artifacts.push({ name: "video", path: null, url: testcase.video, digest: null });
-        if (testcase.device_log) artifacts.push({ name: "device-log", path: null, url: testcase.device_log, digest: null });
+        if (testcase.video) remoteArtifacts.push({ name: "video", url: testcase.video });
+        if (testcase.device_log) remoteArtifacts.push({ name: "device-log", url: testcase.device_log });
+      }
+    }
+    for (const remote of remoteArtifacts.slice(0, 10)) {
+      if (request.parameters?.collectArtifacts !== true) {
+        artifacts.push({ name: remote.name, path: null, url: remote.url, digest: null });
+        continue;
+      }
+      try {
+        const downloaded = await this.fetchImpl(remote.url, { headers: { Authorization: this.authorization() }, signal: AbortSignal.timeout(30_000) });
+        if (!downloaded.ok) throw new Error(`HTTP ${downloaded.status}`);
+        const content = Buffer.from(await downloaded.arrayBuffer());
+        const extension = remote.name === "video" ? ".mp4" : ".log";
+        const artifact = await this.quarantine.ingest({ content, filename: `browserstack-${buildId}-${remote.name}${extension}`, source: "browserstack", labels: { platform, buildId, kind: remote.name } });
+        artifacts.push({ name: remote.name, path: artifact.id, url: remote.url, digest: artifact.digest });
+      } catch {
+        artifacts.push({ name: remote.name, path: null, url: remote.url, digest: null });
       }
     }
     return {
@@ -78,12 +97,16 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
     };
   }
 
-  private async call(method: string, pathname: string, body?: unknown): Promise<unknown> {
+  private authorization(): string {
     const username = this.credentials.username ?? process.env.BROWSERSTACK_USERNAME ?? "";
     const accessKey = this.credentials.accessKey ?? process.env.BROWSERSTACK_ACCESS_KEY ?? "";
+    return `Basic ${Buffer.from(`${username}:${accessKey}`).toString("base64")}`;
+  }
+
+  private async call(method: string, pathname: string, body?: unknown): Promise<unknown> {
     const response = await this.fetchImpl(`${this.baseUrl}${pathname}`, {
       method,
-      headers: { Authorization: `Basic ${Buffer.from(`${username}:${accessKey}`).toString("base64")}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      headers: { Authorization: this.authorization(), ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000)
     });

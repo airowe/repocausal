@@ -690,3 +690,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Applies to GitHub delivery IDs, generic delivery headers and Sentry request IDs.
 - Repeated deliveries return `409` with the expiry timestamp.
 - Added atomic-reservation and expiry tests.
+
+## BrowserStack artifact quarantine
+
+- Added opt-in download of BrowserStack session video and device logs.
+- Uses the same Basic-auth credential only server-side.
+- Quarantines artifacts with hashes and labels; failures degrade to URL-only evidence.
+- Added fake-HTTP artifact coverage.
