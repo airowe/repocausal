@@ -16,6 +16,7 @@ import { CausalMemory } from "../src/lib/memory/causal-memory";
 import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-handlers";
 import { getJobQueue } from "../src/lib/jobs/queue-factory";
 import { runWorkerLoop } from "../src/lib/jobs/worker-loop";
+import { getQueueControl } from "../src/lib/jobs/control";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { GitLabCodeHost } from "../src/lib/codehost/gitlab";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
@@ -235,6 +236,8 @@ huse
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const maxJobs = Number(options.maxJobs);
     const pollMs = Number(options.pollMs);
+    const control = await getQueueControl();
+    if (control.paused) console.log(`Huse queue is paused: ${control.reason ?? "no reason recorded"}`);
     let stopped = false;
     process.once("SIGINT", () => { stopped = true; });
     process.once("SIGTERM", () => { stopped = true; });
@@ -246,7 +249,8 @@ huse
       concurrency: Number(options.concurrency),
       drainTimeoutMs: Number(options.drainTimeoutMs),
       pollMs,
-      isStopped: () => stopped
+      isStopped: () => stopped,
+      isPaused: () => control.paused
     });
     console.log(`Huse worker processed ${run.processed} job(s).`);
   });

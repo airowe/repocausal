@@ -7,6 +7,7 @@ export interface WorkerLoopInput<T> {
   pollMs: number;
   drainTimeoutMs?: number;
   isStopped: () => boolean;
+  isPaused?: () => boolean;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -18,7 +19,7 @@ export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ pro
   const active = new Set<Promise<void>>();
 
   while (processed < input.maxJobs && !input.isStopped()) {
-    while (active.size < concurrency && processed + active.size < input.maxJobs && !input.isStopped()) {
+    while (!input.isPaused?.() && active.size < concurrency && processed + active.size < input.maxJobs && !input.isStopped()) {
       const task = (async () => {
         const result = await input.runOnce();
         if (input.outcome(result) === "empty") emptyPolls += 1;

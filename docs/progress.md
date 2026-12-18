@@ -833,3 +833,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant-scoped queue counts for queued, running, succeeded and dead jobs.
 - Displayed scheduling priority per recent Huse job.
 - Kept the recent-job table bounded while showing full tenant status totals.
+
+## Huse pause control
+
+- Added a private persisted queue-control record with actor, reason and timestamp.
+- Workers stop claiming new jobs while paused and continue draining active work.
+- Added admin API and console pause/resume controls.
+- Added control-store and paused-worker coverage.
