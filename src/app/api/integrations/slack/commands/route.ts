@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
+    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`" });
     if (intent.kind === "approve") {
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });

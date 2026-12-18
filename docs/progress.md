@@ -996,3 +996,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Slack intake now accepts a `severity:` hint alongside repository and service hints.
 - Hint tokens are removed from the incident description.
 - The normalized inbox severity follows the hint, defaulting to medium.
+
+## Slack help command
+
+- Added an explicit `help` intent so `/rca help` no longer becomes a bogus incident.
+- Returned an ephemeral command reference for intake hints, approval and status.
+- Added intent parsing coverage.
