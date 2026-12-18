@@ -854,3 +854,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - The notify route prefers the tenant policy and falls back to the global environment policy.
 - Added a validated JSON editor in tenant administration.
 - Added persistence coverage for the override.
+
+## Evidence ledger CLI verification
+
+- Added `audit verify` with human-readable and JSON output.
+- Invalid chains exit non-zero.
+- Reuses the same hash-chain verifier as the admin console and signed attestation path.

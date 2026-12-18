@@ -386,6 +386,17 @@ codehost
 const audit = program.command("audit").description("Export incident and retention audit records");
 
 audit
+  .command("verify")
+  .option("--json", "print machine-readable output")
+  .action(async (options: { json?: boolean }) => {
+    const result = await new EvidenceLedger().verify();
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else if (result.valid) console.log(`Evidence ledger valid: ${result.entries} entries`);
+    else console.log(`Evidence ledger invalid:\n${result.errors.join("\n")}`);
+    if (!result.valid) process.exitCode = 1;
+  });
+
+audit
   .command("attest")
   .option("--signer <name>", "signer label", "operator")
   .option("--out <file>", "write the signed attestation")
