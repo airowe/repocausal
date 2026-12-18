@@ -7,6 +7,7 @@ import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Sear
 import type { StoredIncident } from "@/lib/intake/types";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
 import { paginateInbox, sortIncidents, type InboxSort } from "@/lib/inbox/pagination";
+import { scoreIncidentPriority } from "@/lib/intake/priority";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -222,7 +223,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search title, stack, service" className="min-w-0 flex-1 bg-transparent text-[11px] text-ink placeholder:text-faint focus:outline-none" />
               </label>
               <div className="flex gap-1">
-                <select aria-label="Sort incidents" value={sort} onChange={(event) => { setSort(event.target.value as InboxSort); setPage(1); }} className="h-7 flex-1 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-muted"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="severity">Severity</option><option value="occurrences">Occurrences</option></select>
+                <select aria-label="Sort incidents" value={sort} onChange={(event) => { setSort(event.target.value as InboxSort); setPage(1); }} className="h-7 flex-1 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-muted"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="severity">Severity</option><option value="occurrences">Occurrences</option><option value="priority">Priority</option></select>
                 <select aria-label="Incident page size" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 w-16 rounded border border-line bg-[#080b0f] px-1 text-[9px] text-muted"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select>
               </div>
               <div className="flex gap-1 overflow-x-auto">
@@ -243,7 +244,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                     <Badge variant={severityVariant(incident.severity)}>{incident.severity}</Badge>
                     <span className="mono text-[8px] uppercase text-faint">{incident.source}</span>
                     {incident.triage.likelyMobile && <Smartphone className="size-2.5 text-cyan" />}
-                    <span className="ml-auto mono text-[8px] text-faint">{incident.occurrences}×</span>
+                    <span className={`ml-auto mono text-[8px] ${priorityClass(scoreIncidentPriority(incident).band)}`}>{scoreIncidentPriority(incident).band}</span>
+                    <span className="mono text-[8px] text-faint">{incident.occurrences}×</span>
                   </div>
                   <div className="mt-1.5 line-clamp-2 text-[10px] font-medium leading-4 text-ink">{incident.title}</div>
                   <div className="mono mt-1 truncate text-[8px] text-faint">{incident.service ?? incident.repositoryHint ?? "unmapped service"}</div>
@@ -270,6 +272,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                       <Badge variant="outline">{selected.source}</Badge>
                       <Badge variant="outline">{selected.platform}</Badge>
                       <span className="mono text-[9px] text-faint">{selected.occurrences} occurrences · {selected.status}</span>
+                      <span className={`mono text-[9px] ${priorityClass(scoreIncidentPriority(selected).band)}`}>{scoreIncidentPriority(selected).band} · {scoreIncidentPriority(selected).score}</span>
                     </div>
                     <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">{selected.title}</h1>
                     <div className="mono mt-1 text-[9px] text-faint">{selected.service ?? "unknown service"} · {selected.repositoryHint ?? "no repository hint"} · last seen {new Date(selected.lastSeenAt).toLocaleString()}</div>
@@ -416,6 +419,10 @@ function Triage({ label, value }: { label: string; value: string }) {
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return <div className="flex items-start gap-2"><dt className="w-20 shrink-0 text-faint">{label}</dt><dd className={cn("min-w-0 break-all text-muted", mono && "mono text-[9px]")}>{value}</dd></div>;
+}
+
+function priorityClass(band: string): string {
+  return band === "P0" ? "text-red" : band === "P1" ? "text-amber" : band === "P2" ? "text-cyan" : "text-faint";
 }
 
 function severityVariant(severity: StoredIncident["severity"]) {

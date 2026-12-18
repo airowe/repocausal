@@ -1,6 +1,7 @@
 import type { StoredIncident } from "@/lib/intake/types";
+import { scoreIncidentPriority } from "@/lib/intake/priority";
 
-export type InboxSort = "newest" | "oldest" | "severity" | "occurrences";
+export type InboxSort = "newest" | "oldest" | "severity" | "occurrences" | "priority";
 export interface InboxPage<T> { items: T[]; page: number; pageCount: number; pageSize: number; total: number; start: number; end: number }
 
 const severityRank = { critical: 4, high: 3, medium: 2, low: 1, info: 0 } as const;
@@ -10,6 +11,7 @@ export function sortIncidents(items: StoredIncident[], sort: InboxSort): StoredI
     if (sort === "oldest") return left.lastSeenAt.localeCompare(right.lastSeenAt) || left.id.localeCompare(right.id);
     if (sort === "severity") return severityRank[right.severity] - severityRank[left.severity] || right.lastSeenAt.localeCompare(left.lastSeenAt);
     if (sort === "occurrences") return right.occurrences - left.occurrences || right.lastSeenAt.localeCompare(left.lastSeenAt);
+    if (sort === "priority") return scoreIncidentPriority(right).score - scoreIncidentPriority(left).score || right.lastSeenAt.localeCompare(left.lastSeenAt);
     return right.lastSeenAt.localeCompare(left.lastSeenAt) || left.id.localeCompare(right.id);
   });
 }

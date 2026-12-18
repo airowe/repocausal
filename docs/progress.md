@@ -732,3 +732,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Filesystem and PostgreSQL queues now mark cancelled work dead with an actor reason.
 - Added an admin API and Cancel action in the expanded activity row.
 - Added queue and tenant-isolation tests.
+
+## Incident priority scoring
+
+- Added a deterministic P0-P3 priority score combining severity, occurrence volume, stack evidence, mobile risk, human-review need and recency.
+- Added Priority sorting in the inbox.
+- Shows the priority band in the incident list and score details in the header.
+- Merged incidents are demoted; unit tests cover high-priority and low-signal cases.
