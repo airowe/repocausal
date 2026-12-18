@@ -29,6 +29,7 @@ describe("PostgreSQL job queue", () => {
     const claimed = await queue.claim({ workerId: "worker", leaseMs: 1000 });
     expect(claimed?.id).toBe(row.id);
     expect(sql.calls[0].text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(sql.calls[0].text).toContain("ORDER BY priority DESC");
     const run = await queue.runOnce(async () => ({ ok: true }), { workerId: "worker" });
     expect(run.outcome).toBe("succeeded");
     expect(run.result).toEqual({ ok: true });

@@ -8,6 +8,7 @@ export const JobSchema = z.object({
   type: z.string(),
   tenant: z.string(),
   payload: z.unknown(),
+  priority: z.number().int().min(0).max(100).default(0),
   status: z.enum(["queued", "running", "succeeded", "failed", "dead"]),
   attempts: z.number().int().nonnegative(),
   maxAttempts: z.number().int().positive(),
@@ -22,7 +23,7 @@ export const JobSchema = z.object({
 export type JobRecord = z.infer<typeof JobSchema>;
 
 export interface DurableJobQueue {
-  enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord>;
+  enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord>;
   list(): Promise<JobRecord[]>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
@@ -41,13 +42,14 @@ export class FileJobQueue implements DurableJobQueue {
     private readonly now: () => number = Date.now
   ) {}
 
-  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord> {
+  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {
     const now = new Date(this.now()).toISOString();
     const job: JobRecord = {
       id: randomUUID(),
       type: input.type,
       tenant: input.tenant,
       payload: input.payload,
+      priority: input.priority ?? 0,
       status: "queued",
       attempts: 0,
       maxAttempts: input.maxAttempts ?? 3,
@@ -67,7 +69,7 @@ export class FileJobQueue implements DurableJobQueue {
     const workerId = input.workerId ?? `worker-${process.pid}`;
     const leaseMs = input.leaseMs ?? 60_000;
     const now = this.now();
-    for (const job of await this.list()) {
+    for (const job of (await this.list()).sort((left, right) => right.priority - left.priority || left.createdAt.localeCompare(right.createdAt))) {
       if (!["queued", "running"].includes(job.status)) continue;
       if (Date.parse(job.availableAt) > now) continue;
       if (job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) > now) continue;

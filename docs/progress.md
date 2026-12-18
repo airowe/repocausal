@@ -739,3 +739,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added Priority sorting in the inbox.
 - Shows the priority band in the incident list and score details in the header.
 - Merged incidents are demoted; unit tests cover high-priority and low-signal cases.
+
+## Priority-aware Huse scheduling
+
+- Added a bounded 0-100 priority to durable jobs.
+- Filesystem and PostgreSQL workers claim the highest-priority eligible job first, with creation order as the tie-breaker.
+- Commander stages carry forward risk-derived priority.
+- Retries preserve the original priority.
+- Added priority-ordering and SQL coverage.

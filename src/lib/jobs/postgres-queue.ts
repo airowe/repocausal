@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS repocausal_jobs (
   type text NOT NULL,
   tenant text NOT NULL,
   payload jsonb NOT NULL,
+  priority integer NOT NULL DEFAULT 0,
   status text NOT NULL,
   attempts integer NOT NULL DEFAULT 0,
   max_attempts integer NOT NULL DEFAULT 3,
@@ -24,7 +25,7 @@ CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant ON repocausal_jobs (tenant, cr
 `;
 
 interface JobRow {
-  id: string; type: string; tenant: string; payload: unknown; status: JobRecord["status"];
+  id: string; type: string; tenant: string; payload: unknown; priority: number; status: JobRecord["status"];
   attempts: number; max_attempts: number; available_at: string; lease_until: string | null;
   locked_by: string | null; last_error: string | null; result: unknown; created_at: string; updated_at: string;
 }
@@ -34,12 +35,12 @@ export class PostgresJobQueue implements DurableJobQueue {
 
   async migrate(): Promise<void> { await this.db.query(POSTGRES_JOB_SCHEMA); }
 
-  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord> {
+  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {
     const now = new Date().toISOString();
     const result = await this.db.query<JobRow>(`
-      INSERT INTO repocausal_jobs (id,type,tenant,payload,status,attempts,max_attempts,available_at,lease_until,locked_by,last_error,result,created_at,updated_at)
-      VALUES ($1,$2,$3,$4::jsonb,'queued',0,$5,$6,NULL,NULL,NULL,NULL,$7,$7) RETURNING *`,
-      [randomUUID(), input.type, input.tenant, JSON.stringify(input.payload), input.maxAttempts ?? 3, input.availableAt ?? now, now]);
+      INSERT INTO repocausal_jobs (id,type,tenant,payload,priority,status,attempts,max_attempts,available_at,lease_until,locked_by,last_error,result,created_at,updated_at)
+      VALUES ($1,$2,$3,$4::jsonb,$5,'queued',0,$6,$7,NULL,NULL,NULL,NULL,$8,$8) RETURNING *`,
+      [randomUUID(), input.type, input.tenant, JSON.stringify(input.payload), input.priority ?? 0, input.maxAttempts ?? 3, input.availableAt ?? now, now]);
     return rowToJob(result.rows[0]);
   }
 
@@ -62,7 +63,7 @@ export class PostgresJobQueue implements DurableJobQueue {
         SELECT id FROM repocausal_jobs
         WHERE status IN ('queued','running') AND available_at <= now()
           AND (status='queued' OR lease_until IS NULL OR lease_until < now())
-        ORDER BY created_at, id
+        ORDER BY priority DESC, created_at, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE repocausal_jobs AS job SET
@@ -114,7 +115,7 @@ export class PostgresJobQueue implements DurableJobQueue {
 
 function rowToJob(row: JobRow): JobRecord {
   return JobSchema.parse({
-    id: row.id, type: row.type, tenant: row.tenant, payload: row.payload, status: row.status,
+    id: row.id, type: row.type, tenant: row.tenant, payload: row.payload, priority: row.priority, status: row.status,
     attempts: row.attempts, maxAttempts: row.max_attempts, availableAt: row.available_at,
     leaseUntil: row.lease_until, lockedBy: row.locked_by, lastError: row.last_error,
     result: row.result, createdAt: row.created_at, updatedAt: row.updated_at

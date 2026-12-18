@@ -36,4 +36,14 @@ describe("durable investigation queue", () => {
     expect((await queue.get(job.id))?.status).toBe("succeeded");
     expect((await queue.get(job.id))?.result).toBe(6);
   });
+
+  it("claims the highest-priority eligible job first", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const low = await queue.enqueue({ type: "low", tenant: "acme", payload: {}, priority: 10 });
+    const high = await queue.enqueue({ type: "high", tenant: "acme", payload: {}, priority: 90 });
+    expect((await queue.claim({ workerId: "w" }))?.id).toBe(high.id);
+    expect((await queue.claim({ workerId: "w" }))?.id).toBe(low.id);
+  });
 });

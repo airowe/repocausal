@@ -110,10 +110,13 @@ export class IncidentCommander {
   }
 
   private async enqueueStage(current: CommanderPayload, stage: CommanderStage, data: Record<string, unknown> = {}): Promise<JobRecord> {
+    const mergedData = { ...current.data, ...data };
+    const priority = typeof mergedData.riskScore === "number" ? Math.max(0, Math.min(100, Math.round(mergedData.riskScore))) : 0;
     return this.queue.enqueue({
       type: "incident-commander",
       tenant: current.tenant,
-      payload: { tenant: current.tenant, incidentId: current.incidentId, stage, data: { ...current.data, ...data } }
+      priority,
+      payload: { tenant: current.tenant, incidentId: current.incidentId, stage, data: mergedData }
     });
   }
 }

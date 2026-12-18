@@ -8,6 +8,7 @@ export async function retryJob(queue: DurableJobQueue, id: string, actor: string
     type: job.type,
     tenant: job.tenant,
     maxAttempts: job.maxAttempts,
+    priority: job.priority,
     payload: { ...payload, retriedFrom: job.id, retriedBy: actor, retriedAt: new Date().toISOString() }
   });
 }

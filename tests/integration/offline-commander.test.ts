@@ -13,7 +13,8 @@ describe("offline incident commander", () => {
   it("runs real local stages and stops at human approval", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-agent-"));
     tempDirs.push(root);
-    const commander = new IncidentCommander(new FileJobQueue(root), createOfflineCommanderHandlers({ analysisPath: "data/demo/RC-02.json" }));
+    const queue = new FileJobQueue(root);
+    const commander = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: "data/demo/RC-02.json" }));
     await commander.start({ tenant: "acme", incidentId: "incident-1" });
     let outcome = "";
     for (let step = 0; step < 8 && outcome !== "approval"; step += 1) outcome = (await commander.runOnce({ workerId: "agent" })).outcome;
