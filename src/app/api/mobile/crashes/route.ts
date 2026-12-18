@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
 import { z } from "zod";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
@@ -40,6 +40,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid crash payload.", issues: parsed.error.issues }, { status: 400 });
   try {
     const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
+    const tenantLimited = await enforceTenantRateLimit(tenant, "mobile-crashes");
+    if (tenantLimited) return tenantLimited;
     const signal = normalizeIncident("crashlytics", payload);
     const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     const quarantine = new ArtifactQuarantine();

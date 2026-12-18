@@ -902,3 +902,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a per-tenant maximum concurrent Huse job policy.
 - Worker concurrency is clamped by the tenant limit before execution.
 - Added admin policy editing and a pure limit helper with tests.
+
+## Tenant webhook rate limits
+
+- Added a per-tenant webhook request budget to tenant policy.
+- Layered it over the global per-IP limiter for incident, crash and Slack intake.
+- Added admin policy editing and persistence coverage.

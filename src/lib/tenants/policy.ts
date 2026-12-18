@@ -9,6 +9,7 @@ export const TenantPolicySchema = z.object({
   notificationPolicy: NotificationPolicySchema.optional(),
   allowedProviders: z.array(z.string().min(1).max(120)).optional(),
   maxConcurrentJobs: z.number().int().min(1).max(64).optional(),
+  webhookRateLimitPerMinute: z.number().int().min(1).max(100_000).optional(),
   updatedAt: z.string().optional(),
   updatedBy: z.string().optional()
 });

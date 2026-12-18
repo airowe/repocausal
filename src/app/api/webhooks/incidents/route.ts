@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
@@ -42,6 +42,8 @@ export async function POST(request: Request) {
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
     const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
+    const tenantLimited = await enforceTenantRateLimit(tenant, "incidents");
+    if (tenantLimited) return tenantLimited;
     const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     return NextResponse.json({
       accepted: true,

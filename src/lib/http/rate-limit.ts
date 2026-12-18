@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
+import { getTenantPolicy } from "@/lib/tenants/policy";
 
 export interface RateLimitResult { allowed: boolean; remaining: number; resetAt: number; limit: number }
 
@@ -48,4 +49,14 @@ export async function enforceRateLimit(request: Request, scope: string): Promise
   const result = await new FileRateLimiter().check(`${scope}:${ip}`, limit, 60_000);
   if (result.allowed) return null;
   return Response.json({ error: "Rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
+}
+
+export async function enforceTenantRateLimit(tenant: string, scope: string): Promise<Response | null> {
+  const policy = await getTenantPolicy(tenant);
+  const fallback = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
+  const limit = policy.webhookRateLimitPerMinute ?? fallback;
+  if (!Number.isFinite(limit) || limit <= 0) return null;
+  const result = await new FileRateLimiter().check(`${scope}:tenant:${tenant}`, limit, 60_000);
+  if (result.allowed) return null;
+  return Response.json({ error: "Tenant rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
 }
