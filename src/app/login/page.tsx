@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/server";
 import { LoginForm } from "@/components/auth/login-form";
 import { oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { samlConfigFromEnv } from "@/lib/auth/saml";
+import { samlLoginEnabled } from "@/lib/auth/saml-session";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">Incident inbox access</h1>
           <p className="mt-2 text-[11px] leading-5 text-muted">Enter the access token configured by the operator. The session is stored in an HTTP-only signed cookie.</p>
         </div>
-        <LoginForm next={next} oidcEnabled={Boolean(oidcConfigFromEnv())} />
+        <LoginForm next={next} oidcEnabled={Boolean(oidcConfigFromEnv())} samlEnabled={samlLoginEnabled(samlConfigFromEnv())} />
       </div>
     </main>
   );

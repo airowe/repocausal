@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function LoginForm({ next, oidcEnabled }: { next: string; oidcEnabled: boolean }) {
+export function LoginForm({ next, oidcEnabled, samlEnabled }: { next: string; oidcEnabled: boolean; samlEnabled: boolean }) {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,7 +45,8 @@ export function LoginForm({ next, oidcEnabled }: { next: string; oidcEnabled: bo
       <Button type="submit" variant="amber" className="mt-4 w-full" disabled={loading || !token}>
         {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} Unlock inbox
       </Button>
-      {oidcEnabled && <Button asChild variant="secondary" className="mt-2 w-full"><a href={`/api/auth/oidc/start?next=${encodeURIComponent(next)}`}>Continue with SSO</a></Button>}
+      {oidcEnabled && <Button asChild variant="secondary" className="mt-2 w-full"><a href={`/api/auth/oidc/start?next=${encodeURIComponent(next)}`}>Continue with OIDC</a></Button>}
+      {samlEnabled && <Button asChild variant="secondary" className="mt-2 w-full"><a href={`/api/auth/saml/login?next=${encodeURIComponent(next)}`}>Continue with SAML</a></Button>}
     </form>
   );
 }

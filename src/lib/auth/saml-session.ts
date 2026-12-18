@@ -1,0 +1,99 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { SAML, ValidateInResponseTo, type CacheItem, type CacheProvider, type Profile } from "@node-saml/node-saml";
+import { sha256 } from "@/lib/hash";
+import { ROLES, type Role } from "./session";
+import { samlConfigFromEnv, type SamlSpConfig } from "./saml";
+import { applyTeamMap, type TeamMap } from "./team-map";
+
+export interface SamlIdentity { sub: string; email: string | null; name: string | null; role: Role; tenant: string; groups: string[] }
+
+export class FileSamlCache implements CacheProvider {
+  constructor(private readonly root = process.env.REPOCAUSAL_SAML_CACHE_DIR ?? path.join(process.cwd(), ".repocausal", "saml-cache")) {}
+  async saveAsync(key: string, value: string): Promise<CacheItem | null> {
+    const file = this.file(key);
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    try {
+      const handle = await fs.open(file, "wx", 0o600);
+      const item = { value, createdAt: Date.now() };
+      await handle.writeFile(JSON.stringify(item));
+      await handle.close();
+      return item;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === "EEXIST") return null; throw error; }
+  }
+  async getAsync(key: string): Promise<string | null> { const item = await this.read(key); return item?.value ?? null; }
+  async removeAsync(key: string | null): Promise<string | null> { if (!key) return null; await fs.unlink(this.file(key)).catch(() => undefined); return key; }
+  async consumeAsync(key: string): Promise<string | null> {
+    const file = this.file(key);
+    const moved = `${file}.${process.pid}.${Date.now()}.consume`;
+    try { await fs.rename(file, moved); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+    try { const item = JSON.parse(await fs.readFile(moved, "utf8")) as { value: string; expiresAt?: number }; return item.expiresAt && item.expiresAt <= Date.now() ? null : item.value; }
+    finally { await fs.unlink(moved).catch(() => undefined); }
+  }
+  async saveIfAbsentAsync(key: string, value: string, expiresAtMs: number): Promise<boolean> {
+    const file = this.file(key);
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    try {
+      const handle = await fs.open(file, "wx", 0o600);
+      await handle.writeFile(JSON.stringify({ value, createdAt: Date.now(), expiresAt: expiresAtMs }));
+      await handle.close();
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const item = await this.read(key);
+      if (item) return false;
+      await fs.unlink(file).catch(() => undefined);
+      return this.saveIfAbsentAsync(key, value, expiresAtMs);
+    }
+  }
+  private async read(key: string): Promise<{ value: string; expiresAt?: number } | null> {
+    try {
+      const item = JSON.parse(await fs.readFile(this.file(key), "utf8")) as { value: string; expiresAt?: number };
+      if (item.expiresAt && item.expiresAt <= Date.now()) { await fs.unlink(this.file(key)).catch(() => undefined); return null; }
+      return item;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+  }
+  private file(key: string): string { return path.join(this.root, `${sha256(key)}.json`); }
+}
+
+export function samlLoginEnabled(config = samlConfigFromEnv()): config is SamlSpConfig & { idpSsoUrl: string; idpCertificate: string } {
+  return Boolean(config?.idpSsoUrl && config.idpCertificate);
+}
+
+export function samlClientFromEnv(): SAML | null {
+  const config = samlConfigFromEnv();
+  if (!config || !samlLoginEnabled(config)) return null;
+  return new SAML({
+    callbackUrl: config.acsUrl,
+    entryPoint: config.idpSsoUrl,
+    issuer: config.entityId,
+    idpCert: config.idpCertificate,
+    audience: config.entityId,
+    identifierFormat: config.nameIdFormat,
+    wantAssertionsSigned: true,
+    wantAuthnResponseSigned: true,
+    acceptedClockSkewMs: 5_000,
+    maxAssertionAgeMs: 5 * 60_000,
+    validateInResponseTo: ValidateInResponseTo.always,
+    requestIdExpirationPeriodMs: 10 * 60_000,
+    disableRequestedAuthnContext: true,
+    cacheProvider: new FileSamlCache()
+  });
+}
+
+export function samlIdentity(profile: Profile, teamMap: TeamMap = {}): SamlIdentity {
+  const groupsValue = profile[process.env.REPOCAUSAL_SAML_GROUP_CLAIM ?? "groups"] ?? profile.memberOf;
+  const groups = Array.isArray(groupsValue) ? groupsValue.map(String) : typeof groupsValue === "string" ? groupsValue.split(/[ ,]+/).filter(Boolean) : [];
+  const tenantValue = profile[process.env.REPOCAUSAL_SAML_TENANT_CLAIM ?? "tenant"];
+  const base = {
+    sub: profile.nameID,
+    email: profile.email ?? profile.mail ?? (profile.nameID.includes("@") ? profile.nameID : null),
+    name: typeof profile.displayName === "string" ? profile.displayName : profile.nameID,
+    role: "viewer" as Role,
+    tenant: typeof tenantValue === "string" && tenantValue ? tenantValue : process.env.REPOCAUSAL_TENANT_ID ?? "default",
+    groups
+  };
+  return applyTeamMap(base, teamMap);
+}
+
+export function roleRank(role: Role): number { return ROLES.indexOf(role); }

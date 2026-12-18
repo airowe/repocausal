@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
+import { samlClientFromEnv, samlIdentity } from "@/lib/auth/saml-session";
+import { loadTeamMap } from "@/lib/auth/team-map";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest): Promise<Response> {
+  const saml = samlClientFromEnv();
+  if (!saml) return NextResponse.json({ error: "SAML login is not configured." }, { status: 503 });
+  const form = await request.formData().catch(() => null);
+  const response = form?.get("SAMLResponse");
+  if (typeof response !== "string") return NextResponse.json({ error: "Missing SAMLResponse." }, { status: 400 });
+  try {
+    const validated = await saml.validatePostResponseAsync({ SAMLResponse: response });
+    if (!validated.profile) return NextResponse.json({ error: "SAML profile was not returned." }, { status: 401 });
+    const identity = samlIdentity(validated.profile, await loadTeamMap());
+    const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
+    const next = request.cookies.get("repocausal_saml_next")?.value ?? "/inbox";
+    const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
+    const redirect = NextResponse.redirect(new URL(destination, request.url));
+    redirect.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
+    redirect.cookies.set("repocausal_saml_next", "", { path: "/", maxAge: 0 });
+    return redirect;
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "SAML assertion validation failed." }, { status: 401 });
+  }
+}

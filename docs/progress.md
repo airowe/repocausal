@@ -618,3 +618,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Linked the SAML service-provider metadata download when configured.
 - Kept SAML assertion login explicitly disabled pending full signed-assertion validation.
 - Added browser coverage for the panel.
+
+## SAML assertion login
+
+- Added `@node-saml/node-saml` based login and ACS routes.
+- Enforced signed assertions and responses, audience, recipient, time window and request-ID validation.
+- Added a file-backed replay cache with atomic consume and save-if-absent operations.
+- Mapped SAML groups through the team map and tenant claims into signed sessions.
+- Added SAML login buttons when fully configured.
+- Added cache and identity-mapping tests. A live IdP round trip remains untested.
