@@ -874,3 +874,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Honors Retry-After with a five-second cap.
 - Preserves bounded results and failure reporting.
 - Added a fake-HTTP retry test.
+
+## Notification server-error retry
+
+- Extended sink retries to HTTP 5xx responses.
+- Uses Retry-After when supplied and bounded exponential delay otherwise.
+- Added an injectable retry base for deterministic tests.
+- Added a 503-then-success test.

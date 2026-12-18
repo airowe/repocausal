@@ -30,6 +30,16 @@ describe("notification sinks", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("retries a transient server failure", async () => {
+    process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS = "0";
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => { calls += 1; return calls === 1 ? new Response("temporary", { status: 503 }) : new Response("ok", { status: 200 }); }) as unknown as typeof fetch;
+    try {
+      expect((await new TeamsSink("https://teams.example/webhook", fetchImpl).send(incident)).ok).toBe(true);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally { delete process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS; }
+  });
+
   it("does not hide provider failures", async () => {
     const fetchImpl = vi.fn(async () => new Response("bad webhook", { status: 400 })) as unknown as typeof fetch;
     const result = await new TeamsSink("https://teams.example/webhook", fetchImpl).send(incident);

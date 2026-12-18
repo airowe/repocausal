@@ -108,9 +108,11 @@ async function postJson(sink: string, url: string, body: unknown, fetchImpl: Fet
         signal: AbortSignal.timeout(10_000)
       });
       const text = (await response.text()).slice(0, 500);
-      if (response.status === 429 && attempt < 2) {
-        const retryAfter = Number(response.headers.get("retry-after") ?? "0");
-        await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, Math.max(0, retryAfter * 1_000))));
+      if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+        const retryAfter = response.headers.get("retry-after");
+        const base = Number(process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS ?? 250);
+        const delay = retryAfter !== null ? Number(retryAfter) * 1_000 : base * 2 ** attempt;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, Math.max(0, delay))));
         continue;
       }
       return { sink, ok: response.ok, status: response.status, error: response.ok ? null : text || `HTTP ${response.status}` };
