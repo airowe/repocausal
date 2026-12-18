@@ -23,4 +23,4 @@ Use `--require-scanner` when a release must fail if the scanner tooling is absen
 pnpm security:container -- --require-scanner --image ghcr.io/example/repocausal:tag
 ```
 
-The script never pulls or executes an image. Image signing and registry publication remain release-pipeline operations.
+`--scan` invokes Trivy when available. `--verify-image --image <ref>` invokes Cosign verification when available. If `--require-scanner` is set, missing tools fail the gate. The script never pulls or executes an image by itself. Image signing and registry publication remain release-pipeline operations.

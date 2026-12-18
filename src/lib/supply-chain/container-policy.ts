@@ -26,3 +26,21 @@ export function assessDockerfile(content: string): ContainerAssessment {
   if (!lines.some((line) => /^HEALTHCHECK\s+/i.test(line))) findings.push({ rule: "healthcheck", severity: "warn", message: "Add a container HEALTHCHECK where the runtime does not provide one." });
   return { passed: !findings.some((finding) => finding.severity === "error"), findings };
 }
+
+export interface ScannerCommand { executable: string; args: string[] }
+export interface ScannerPlan { commands: ScannerCommand[]; missing: string[] }
+
+export function planContainerSecurity(input: { trivy: boolean; cosign: boolean; image?: string | null; scan: boolean; verifyImage: boolean }): ScannerPlan {
+  const commands: ScannerCommand[] = [];
+  const missing: string[] = [];
+  if (input.scan) {
+    if (input.trivy) commands.push({ executable: "trivy", args: input.image ? ["image", "--exit-code", "1", "--severity", "HIGH,CRITICAL", input.image] : ["fs", "--exit-code", "1", "--severity", "HIGH,CRITICAL", "."] });
+    else missing.push("trivy");
+  }
+  if (input.verifyImage) {
+    if (!input.image) missing.push("image");
+    if (!input.cosign) missing.push("cosign");
+    if (input.image && input.cosign) commands.push({ executable: "cosign", args: ["verify", input.image] });
+  }
+  return { commands, missing };
+}

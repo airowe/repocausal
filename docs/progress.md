@@ -923,3 +923,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Preserved path and query with a permanent redirect.
 - Restricted redirects to safe methods and excluded health/assets.
 - Added loop-safe and disabled-mode tests.
+
+## Container scanner execution
+
+- Added a pure scanner plan for Trivy and Cosign commands.
+- Added opt-in `--scan` and `--verify-image` execution with inherited output and shell-free spawning.
+- Missing tools fail only when `--require-scanner` is requested.
+- Added command-plan tests.

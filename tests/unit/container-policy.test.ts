@@ -14,3 +14,14 @@ describe("container policy", () => {
     expect(assessment.findings.map((finding) => finding.rule)).toEqual(expect.arrayContaining(["non-root", "remote-shell", "secret-build-arg", "mutable-base"]));
   });
 });
+
+describe("container scanner plan", () => {
+  it("plans shell-free Trivy and Cosign commands", async () => {
+    const { planContainerSecurity } = await import("@/lib/supply-chain/container-policy");
+    expect(planContainerSecurity({ trivy: true, cosign: true, image: "registry/app:tag", scan: true, verifyImage: true })).toEqual({ commands: [
+      { executable: "trivy", args: ["image", "--exit-code", "1", "--severity", "HIGH,CRITICAL", "registry/app:tag"] },
+      { executable: "cosign", args: ["verify", "registry/app:tag"] }
+    ], missing: [] });
+    expect(planContainerSecurity({ trivy: false, cosign: false, image: null, scan: true, verifyImage: true })).toMatchObject({ commands: [], missing: ["trivy", "image", "cosign"] });
+  });
+});
