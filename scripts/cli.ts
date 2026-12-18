@@ -11,6 +11,9 @@ import { buildAutonomousReview } from "../src/lib/analysis/autonomous-review";
 import { collectOwnership } from "../src/lib/ownership/ownership";
 import { publishRepair } from "../src/lib/codehost/publish-repair";
 import { simulateRollback } from "../src/lib/rollback/simulate-rollback";
+import { IncidentCommander } from "../src/lib/commander/incident-commander";
+import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-handlers";
+import { FileJobQueue } from "../src/lib/jobs/durable-queue";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { GitLabCodeHost } from "../src/lib/codehost/gitlab";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
@@ -147,6 +150,30 @@ mobile
     const result = await symbolicateFlutterStack({ stack: await fs.readFile(stackPath, "utf8"), symbolsPath: options.symbols });
     if (options.json) console.log(JSON.stringify(result, null, 2));
     else process.stdout.write(result.output + "\n");
+  });
+
+const commander = program.command("commander").description("Run the durable incident-commander workflow");
+
+commander
+  .command("run")
+  .argument("<incidentId>", "incident identifier")
+  .requiredOption("--analysis <file>", "incident analysis JSON")
+  .option("--tenant <tenant>", "tenant", "default")
+  .option("--steps <count>", "maximum stages to run", "8")
+  .option("--json", "print one JSON object per stage")
+  .action(async (incidentId: string, options: { analysis: string; tenant: string; steps: string; json?: boolean }) => {
+    const maxSteps = Number(options.steps);
+    if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > 32) throw Error("--steps must be 1-32");
+    const queue = new FileJobQueue();
+    const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
+    const start = await agent.start({ tenant: options.tenant, incidentId });
+    if (!options.json) console.log(`started ${start.id}`);
+    for (let index = 0; index < maxSteps; index += 1) {
+      const result = await agent.runOnce({ workerId: `commander-${process.pid}` });
+      if (options.json) console.log(JSON.stringify({ stage: result.stage, outcome: result.outcome, nextJobId: result.nextJobId, reason: result.reason }));
+      else console.log(`${result.outcome.padEnd(10)} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
+      if (["approval", "waiting", "completed", "failed", "empty"].includes(result.outcome)) break;
+    }
   });
 
 const rollback = program.command("rollback").description("Simulate a commit rollback in isolation");

@@ -578,3 +578,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Expanded `/api/health` with non-secret deployment posture: version, metadata backend, region, air-gap mode, customer-key presence, SSO modes and webhook configuration.
 - Added a test proving configured credentials are never returned.
+
+## Commander CLI
+
+- Added `commander run` to start and advance the durable incident-commander workflow.
+- Supports tenant, bounded stage count and JSON output.
+- Stops at approval, waiting, completion, failure or an empty queue.
+- Verified against the RC-02 replay through the approval gate without external publication.
