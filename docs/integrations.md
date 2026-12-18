@@ -197,3 +197,21 @@ Exact service names are matched case-insensitively. The longest matching `servic
 Incidents deduplicate by source, external ID, fingerprint, service and title. Responders can merge a duplicate into a target incident through `POST /api/inbox/merge`; merged sources remain auditable but leave the active list. Splitting is not implemented because the inbox stores occurrence counts rather than an event-level timeline.
 
 `src/lib/notifications/sinks.ts` provides Slack, Teams and PagerDuty Events API v2 sinks plus a parallel dispatcher. Sink URLs and routing keys come from server-only environment variables. Tests use fake HTTP and send nothing externally.
+
+## Slack `/rca`
+
+Create a Slack slash command named `/rca` pointing to:
+
+```text
+POST /api/integrations/slack/commands
+```
+
+Set `SLACK_SIGNING_SECRET` from the Slack app. Optionally map Slack workspaces to tenants with `REPOCAUSAL_SLACK_TEAM_TENANTS`, for example `{"T0123":"acme"}`. Without a mapping the configured default tenant is used.
+
+Example command:
+
+```text
+/rca Checkout crashes when rotating the device repo:mobile/checkout service:checkout
+```
+
+RepoCausal verifies the timestamped Slack signature, creates a normalized inbox incident, and returns an ephemeral acknowledgement with a link to the investigation. It does not call Savant or send repository content externally from the Slack command itself.

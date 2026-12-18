@@ -703,3 +703,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant-scoped `memory remember` for incident analysis files.
 - Added `memory search` with ranking, limits and JSON output.
 - Verified remember and search against the RC-02 replay.
+
+## Slack RCA trigger
+
+- Added a signed, timestamp-checked Slack `/rca` slash command endpoint.
+- Parses repository and service hints into a normalized inbox incident.
+- Maps Slack workspaces to tenants with a configurable fallback.
+- Returns an ephemeral acknowledgement with an investigation link.
+- Does not start Savant analysis automatically.
+- Added signature, tenant-mapping, ingestion and rejection tests.

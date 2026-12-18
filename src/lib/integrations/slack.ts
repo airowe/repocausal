@@ -1,0 +1,58 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { normalizeIncident } from "@/lib/intake/normalize";
+import type { IncidentSignal } from "@/lib/intake/types";
+
+export interface SlackCommand { command: string; text: string; userId: string; userName: string; teamId: string; channelId: string; channelName: string; responseUrl: string }
+export type SlackVerification = { ok: true } | { ok: false; status: number; error: string };
+
+export function verifySlackSignature(headers: Headers, rawBody: string, now = Date.now()): SlackVerification {
+  const secret = process.env.SLACK_SIGNING_SECRET;
+  if (!secret) return { ok: false, status: 503, error: "Slack signing secret is not configured." };
+  const timestamp = headers.get("x-slack-request-timestamp");
+  const provided = headers.get("x-slack-signature");
+  if (!timestamp || !provided) return { ok: false, status: 401, error: "Missing Slack signature headers." };
+  if (!/^\d+$/.test(timestamp) || Math.abs(now / 1000 - Number(timestamp)) > 300) return { ok: false, status: 401, error: "Slack request timestamp is stale." };
+  const expected = `v0=${createHmac("sha256", secret).update(`v0:${timestamp}:${rawBody}`).digest("hex")}`;
+  const left = Buffer.from(expected);
+  const right = Buffer.from(provided);
+  return left.length === right.length && timingSafeEqual(left, right) ? { ok: true } : { ok: false, status: 401, error: "Invalid Slack signature." };
+}
+
+export function parseSlackCommand(rawBody: string): SlackCommand {
+  const form = new URLSearchParams(rawBody);
+  return { command: form.get("command") ?? "", text: form.get("text") ?? "", userId: form.get("user_id") ?? "", userName: form.get("user_name") ?? "", teamId: form.get("team_id") ?? "", channelId: form.get("channel_id") ?? "", channelName: form.get("channel_name") ?? "", responseUrl: form.get("response_url") ?? "" };
+}
+
+export function tenantForSlackTeam(teamId: string): string {
+  const map = JSON.parse(process.env.REPOCAUSAL_SLACK_TEAM_TENANTS ?? "{}") as Record<string, unknown>;
+  return typeof map[teamId] === "string" ? map[teamId] as string : process.env.REPOCAUSAL_TENANT_ID ?? "default";
+}
+
+export function incidentFromSlack(command: SlackCommand): IncidentSignal {
+  const text = command.text.trim();
+  if (!text) throw new Error("Usage: /rca <bug report> [repo:owner/name] [service:name]");
+  const repository = /(?:repo|repository):([^\\s]+)/i.exec(text)?.[1] ?? null;
+  const service = /service:([^\\s]+)/i.exec(text)?.[1] ?? null;
+  const cleaned = text.replace(/(?:repo|repository|service):[^\\s]+/gi, "").replace(/\s+/g, " ").trim();
+  return normalizeIncident("generic", {
+    id: `slack-${command.teamId}-${command.channelId}-${command.userId}-${Date.now()}`,
+    title: cleaned.split("\n")[0]?.slice(0, 160) || "Slack RCA request",
+    description: cleaned,
+    severity: "medium",
+    service,
+    repository,
+    tags: { slack_team: command.teamId, slack_channel: command.channelName, slack_user: command.userName }
+  });
+}
+
+export function slackAcknowledgement(input: { incidentId: string; title: string; tenant: string; url: string }) {
+  return {
+    response_type: "ephemeral",
+    text: `RCA queued: ${input.title}`,
+    blocks: [
+      { type: "section", text: { type: "mrkdwn", text: `*RCA queued*\n${input.title}` } },
+      { type: "context", elements: [{ type: "mrkdwn", text: `Tenant *${input.tenant}* · Incident \`${input.incidentId}\`` }] },
+      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "Open in RepoCausal" }, url: input.url }] }
+    ]
+  };
+}

@@ -1,0 +1,38 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createHmac } from "node:crypto";
+import { POST } from "@/app/api/integrations/slack/commands/route";
+import { IncidentInbox } from "@/lib/intake/store";
+
+let root = "";
+const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.REPOCAUSAL_INBOX_DIR, tenants: process.env.REPOCAUSAL_SLACK_TEAM_TENANTS };
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-slack-")); process.env.SLACK_SIGNING_SECRET = "slack-secret"; process.env.REPOCAUSAL_INBOX_DIR = root; process.env.REPOCAUSAL_SLACK_TEAM_TENANTS = JSON.stringify({ T1: "acme" }); });
+afterEach(async () => {
+  for (const [key, value] of Object.entries({ SLACK_SIGNING_SECRET: previous.secret, REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_SLACK_TEAM_TENANTS: previous.tenants })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+function commandBody(text: string): string { return new URLSearchParams({ command: "/rca", text, user_id: "U1", user_name: "ada", team_id: "T1", channel_id: "C1", channel_name: "incidents", response_url: "https://hooks.slack.example/1" }).toString(); }
+function sign(body: string, timestamp: number): Headers { return new Headers({ "content-type": "application/x-www-form-urlencoded", "x-slack-request-timestamp": String(timestamp), "x-slack-signature": `v0=${createHmac("sha256", "slack-secret").update(`v0:${timestamp}:${body}`).digest("hex")}` }); }
+
+describe("Slack RCA command", () => {
+  it("verifies, maps the tenant and creates an inbox incident", async () => {
+    const body = commandBody("Checkout crashes on rotate repo:mobile/checkout service:checkout");
+    const timestamp = Math.floor(Date.now() / 1000);
+    const response = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(body, timestamp), body }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { text: string };
+    expect(payload.text).toContain("Checkout crashes");
+    const incidents = await new IncidentInbox(root).list(10, { tenant: "acme" });
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({ repositoryHint: "mobile/checkout", service: "checkout", tenant: "acme" });
+  });
+
+  it("rejects an invalid signature", async () => {
+    const body = commandBody("crash");
+    const response = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: new Headers({ "content-type": "application/x-www-form-urlencoded", "x-slack-request-timestamp": String(Math.floor(Date.now() / 1000)), "x-slack-signature": "v0=bad" }), body }));
+    expect(response.status).toBe(401);
+  });
+});
