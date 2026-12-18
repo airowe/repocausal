@@ -955,3 +955,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added the oldest approval-waiting age gauge.
 - Excluded dead jobs from approval metrics.
 - Added aggregation coverage.
+
+## Provider availability metrics
+
+- Added a per-provider availability gauge with isolation labels.
+- Derived metrics from gateway descriptors without exposing unavailable reasons or credentials.
+- Added formatter coverage.

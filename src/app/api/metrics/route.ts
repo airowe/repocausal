@@ -4,6 +4,8 @@ import { getQueueControl } from "@/lib/jobs/control";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
 import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
+import { providerAvailabilitySamples } from "@/lib/metrics/provider-metrics";
+import { createDefaultGateway } from "@/lib/execution/adapters";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ export async function GET(request: Request) {
   const token = process.env.REPOCAUSAL_METRICS_TOKEN;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
-  const [store, queue, control] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl()]);
+  const [store, queue, control, providers] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), createDefaultGateway().providers()]);
   const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
   const samples: MetricSample[] = [
     { name: "repocausal_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
@@ -34,6 +36,9 @@ export async function GET(request: Request) {
     })),
     ...Object.entries(approvalWaitMetrics(jobs).oldestSeconds).map(([tenant, value]) => ({
       name: "repocausal_huse_oldest_approval_age_seconds", help: "Age of the oldest job waiting for approval.", type: "gauge" as const, labels: { tenant }, value
+    })),
+    ...providerAvailabilitySamples(providers).map((sample) => ({
+      name: "repocausal_provider_available", help: "Whether an execution provider is available.", type: "gauge" as const, labels: { provider: sample.provider, isolation: sample.isolation }, value: sample.available
     }))
   ];
   return new Response(formatPrometheus(samples), {
