@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Search, ShieldCheck, Smartphone, TerminalSquare } from "lucide-react";
 import type { StoredIncident } from "@/lib/intake/types";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
 import { paginateInbox, sortIncidents, type InboxSort } from "@/lib/inbox/pagination";
+import { parseSavedViews, removeSavedView, serializeSavedViews, upsertSavedView, viewSort, type SavedView } from "@/lib/inbox/saved-views";
 import { scoreIncidentPriority } from "@/lib/intake/priority";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [viewName, setViewName] = useState("");
+  const [selectedViewId, setSelectedViewId] = useState("");
   const [sort, setSort] = useState<InboxSort>("newest");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -38,6 +41,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [tagKey, setTagKey] = useState("");
   const [tagValue, setTagValue] = useState("");
   const canRespond = role === "responder" || role === "admin";
+  const savedViews = parseSavedViews(useSyncExternalStore(subscribeSavedViews, savedViewsSnapshot, serverSavedViewsSnapshot));
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
   const assignees = useMemo(() => [...new Set(items.map((incident) => incident.assignee).filter((value): value is string => Boolean(value)))].sort(), [items]);
   const tagKeys = useMemo(() => [...new Set(items.flatMap((incident) => Object.keys(incident.tags)))].sort(), [items]);
@@ -72,6 +76,38 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       setSelectedIds([]);
     } catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
     finally { setStatusUpdating(null); }
+  }
+
+  function persistViews(views: SavedView[]) {
+    window.localStorage.setItem(SAVED_VIEWS_KEY, serializeSavedViews(views));
+    window.dispatchEvent(new Event(SAVED_VIEWS_EVENT));
+  }
+
+  function saveCurrentView() {
+    const name = viewName.trim();
+    if (!name) return;
+    const view: SavedView = { id: globalThis.crypto.randomUUID(), name, query, source, assignee: assigneeFilter, tag: tagFilter, sort, pageSize, createdAt: new Date().toISOString() };
+    persistViews(upsertSavedView(savedViews, view));
+    setViewName("");
+  }
+
+  function applySavedView(id: string) {
+    const view = savedViews.find((item) => item.id === id);
+    setSelectedViewId(id);
+    if (!view) return;
+    setQuery(view.query);
+    setSource(view.source);
+    setAssigneeFilter(view.assignee);
+    setTagFilter(view.tag);
+    setSort(viewSort(view.sort));
+    setPageSize(view.pageSize);
+    setPage(1);
+  }
+
+  function deleteSavedView() {
+    if (!selectedViewId) return;
+    persistViews(removeSavedView(savedViews, selectedViewId));
+    setSelectedViewId("");
   }
 
   function toggleSelected(id: string) {
@@ -284,6 +320,15 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   <option value="all">All tags</option>
                   {tagKeys.map((key) => <option key={key} value={key}>{key}</option>)}
                 </select>
+              </div>
+              <div className="grid grid-cols-[1fr_auto] gap-1">
+                <input aria-label="Saved view name" value={viewName} onChange={(event) => setViewName(event.target.value)} placeholder="Name this view" className="h-7 min-w-0 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-ink focus:border-line-strong focus:outline-none" />
+                <Button variant="secondary" size="sm" disabled={!viewName.trim()} onClick={saveCurrentView}>Save</Button>
+                <select aria-label="Saved views" value={selectedViewId} onChange={(event) => applySavedView(event.target.value)} className="h-7 min-w-0 rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-muted">
+                  <option value="">Saved views</option>
+                  {savedViews.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
+                </select>
+                <Button variant="ghost" size="sm" disabled={!selectedViewId} onClick={deleteSavedView}>Delete</Button>
               </div>
             </div>
             {selectedIds.length > 0 && <div className="flex items-center gap-1 border-b border-line bg-amber/[0.04] px-2 py-1.5 text-[8px] text-amber"><span className="mr-auto">{selectedIds.length} selected</span><button disabled={!canRespond} onClick={() => bulkUpdate("triaged")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Triage</button><button disabled={!canRespond} onClick={() => bulkUpdate("resolved")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Resolve</button><button disabled={!canRespond} onClick={() => bulkUpdate("ignored")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Dismiss</button><button aria-label="Clear selection" onClick={() => setSelectedIds([])} className="rounded px-1 text-faint hover:text-ink">×</button></div>}
@@ -509,3 +554,13 @@ function severityVariant(severity: StoredIncident["severity"]) {
   if (severity === "low") return "cyan" as const;
   return "outline" as const;
 }
+
+const SAVED_VIEWS_KEY = "repocausal.inbox.views.v1";
+const SAVED_VIEWS_EVENT = "repocausal-saved-views";
+function subscribeSavedViews(callback: () => void): () => void {
+  window.addEventListener("storage", callback);
+  window.addEventListener(SAVED_VIEWS_EVENT, callback);
+  return () => { window.removeEventListener("storage", callback); window.removeEventListener(SAVED_VIEWS_EVENT, callback); };
+}
+function savedViewsSnapshot(): string { return window.localStorage.getItem(SAVED_VIEWS_KEY) ?? "[]"; }
+function serverSavedViewsSnapshot(): string { return "[]"; }

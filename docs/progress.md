@@ -860,3 +860,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `audit verify` with human-readable and JSON output.
 - Invalid chains exit non-zero.
 - Reuses the same hash-chain verifier as the admin console and signed attestation path.
+
+## Saved inbox views
+
+- Added named saved views for search, source, assignee, tag, sort and page size.
+- Persisted at most twenty views in browser storage with hydration-safe external-store reads.
+- Added apply, delete and same-name replacement behavior.
+- Added schema, round-trip and malformed-storage tests.
