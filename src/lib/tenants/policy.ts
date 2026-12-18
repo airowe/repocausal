@@ -1,10 +1,12 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { NotificationPolicySchema } from "@/lib/notifications/policy";
 
 export const TenantPolicySchema = z.object({
   region: z.string().min(1).max(120).optional(),
   retentionDays: z.number().int().min(1).max(3650).optional(),
+  notificationPolicy: NotificationPolicySchema.optional(),
   updatedAt: z.string().optional(),
   updatedBy: z.string().optional()
 });

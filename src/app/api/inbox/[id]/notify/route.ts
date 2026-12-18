@@ -4,6 +4,7 @@ import { hasRole } from "@/lib/auth/session";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { dispatchNotifications, sinksFromEnvironment } from "@/lib/notifications/sinks";
 import { evaluateNotificationPolicy, loadNotificationPolicy } from "@/lib/notifications/policy";
+import { getTenantPolicy } from "@/lib/tenants/policy";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
@@ -33,7 +34,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     occurrences: incident.occurrences,
     inboxUrl: new URL(`/inbox?incident=${incident.id}`, request.url).toString()
   };
-  const decision = evaluateNotificationPolicy({ policy: loadNotificationPolicy(), incident: notification, availableSinkIds: sinks.map((sink) => sink.id), approved: body.approved });
+  const tenantPolicy = await getTenantPolicy(session.tenant);
+  const decision = evaluateNotificationPolicy({ policy: tenantPolicy.notificationPolicy ?? loadNotificationPolicy(), incident: notification, availableSinkIds: sinks.map((sink) => sink.id), approved: body.approved });
   if (decision.decision === "suppress") return NextResponse.json({ decision, results: [], delivered: 0 });
   if (body.dryRun) return NextResponse.json({ decision, dryRun: true, results: [], delivered: 0 });
   if (decision.decision === "approval-required") return NextResponse.json({ decision, error: "Notification policy requires explicit approval." }, { status: 409 });

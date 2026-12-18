@@ -847,3 +847,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Preserved legacy single-control records.
 - Workers and admin controls now read and write the active tenant's pause state.
 - Added isolation coverage for another tenant.
+
+## Tenant notification policy
+
+- Added optional per-tenant notification policy overrides to tenant policy.
+- The notify route prefers the tenant policy and falls back to the global environment policy.
+- Added a validated JSON editor in tenant administration.
+- Added persistence coverage for the override.

@@ -8,13 +8,15 @@ import { Button } from "@/components/ui/button";
 export function TenantPolicyEditor({ tenant, initial }: { tenant: string; initial: TenantPolicy }) {
   const [region, setRegion] = useState(initial.region ?? "");
   const [retentionDays, setRetentionDays] = useState(initial.retentionDays ? String(initial.retentionDays) : "");
+  const [notificationPolicy, setNotificationPolicy] = useState(initial.notificationPolicy ? JSON.stringify(initial.notificationPolicy, null, 2) : "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   async function save() {
     setSaving(true);
     setMessage(null);
     try {
-      const response = await fetch("/api/admin/tenant-policy", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ region: region.trim() || undefined, retentionDays: retentionDays ? Number(retentionDays) : undefined }) });
+      const parsedPolicy = notificationPolicy.trim() ? JSON.parse(notificationPolicy) : undefined;
+      const response = await fetch("/api/admin/tenant-policy", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ region: region.trim() || undefined, retentionDays: retentionDays ? Number(retentionDays) : undefined, notificationPolicy: parsedPolicy }) });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? `Save failed with ${response.status}`);
       setMessage("Tenant policy saved.");
@@ -29,6 +31,7 @@ export function TenantPolicyEditor({ tenant, initial }: { tenant: string; initia
         <label className="text-[9px] uppercase tracking-[0.08em] text-faint">Region<input aria-label="Tenant region" value={region} onChange={(event) => setRegion(event.target.value)} placeholder="default" className="mt-1 h-8 w-full rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" /></label>
         <label className="text-[9px] uppercase tracking-[0.08em] text-faint">Retention days<input aria-label="Tenant retention days" type="number" min={1} max={3650} value={retentionDays} onChange={(event) => setRetentionDays(event.target.value)} placeholder="environment default" className="mt-1 h-8 w-full rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" /></label>
       </div>
+      <label className="mt-3 block text-[9px] uppercase tracking-[0.08em] text-faint">Notification policy JSON override<textarea aria-label="Tenant notification policy" value={notificationPolicy} onChange={(event) => setNotificationPolicy(event.target.value)} rows={6} placeholder='Leave empty to use the global policy. Example: {"defaultAction":"suppress","rules":[]}' className="mono mt-1 w-full resize-y rounded border border-line bg-[#080b0f] p-2 text-[9px] leading-4 text-muted focus:border-line-strong focus:outline-none" /></label>
       {message && <div className={message === "Tenant policy saved." ? "mt-2 text-[9px] text-green" : "mt-2 text-[9px] text-red"}>{message}</div>}
     </section>
   );
