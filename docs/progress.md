@@ -643,3 +643,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a queue factory that selects PostgreSQL when configured and filesystem otherwise.
 - Routed the commander CLI and job event stream through the factory.
 - Added fake-SQL contract tests for schema, claim SQL, result persistence and dead-letter policy.
+
+## Crash artifact application
+
+- Applied matching stored ProGuard mappings to Android crash frames.
+- Applied matching Hermes/source maps to React Native frames.
+- Kept binary dSYM and Flutter artifacts as metadata-only in the route.
+- Added an Android ProGuard end-to-end route test.

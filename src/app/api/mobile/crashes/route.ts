@@ -47,9 +47,15 @@ export async function POST(request: Request) {
       artifacts.push(await quarantine.ingest({ content, filename: artifact.filename, source: "mobile-crash" }));
     }
     const platform = crashPlatform(signal.platform);
-    const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform });
     const debugArtifacts = (await quarantine.list({ labels: { tenant: stored.tenant, platform: stored.platform } }))
       .filter((artifact) => !stored.release || artifact.labels.release === stored.release);
+    const proguardArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "proguard");
+    const sourceMapArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "hermes-map") ?? debugArtifacts.find((artifact) => artifact.labels.kind === "source-map");
+    const [proguardMapping, sourceMap] = await Promise.all([
+      proguardArtifact ? quarantine.readText(proguardArtifact.id) : Promise.resolve(null),
+      sourceMapArtifact ? quarantine.readText(sourceMapArtifact.id) : Promise.resolve(null)
+    ]);
+    const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform, proguardMapping: proguardMapping ?? undefined, sourceMap: sourceMap ?? undefined });
     const artifactKinds = [...new Set(debugArtifacts.map((artifact) => artifact.labels.kind).filter(Boolean))];
     const requirements = symbolication.requirements.map((requirement) => ({ ...requirement, present: requirement.present || artifactKinds.includes(artifactKind(requirement.name, platform)) }));
     return NextResponse.json({

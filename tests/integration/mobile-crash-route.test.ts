@@ -53,3 +53,17 @@ describe("mobile crash route", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("mobile crash route symbol artifact application", () => {
+  it("applies a stored ProGuard mapping to Android frames", async () => {
+    await new ArtifactQuarantine().ingest({ content: "com.example.checkout.Cart -> a.b:\n    void update(int) -> a\n", filename: "mapping.txt", source: "test", labels: { tenant: "default", platform: "android", release: "2.0.0", kind: "proguard" } });
+    const response = await POST(new Request("http://localhost/api/mobile/crashes", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-secret" },
+      body: JSON.stringify({ platform: "android", release: "2.0.0", exception: { name: "IllegalStateException", message: "bad" }, stack_trace: "at a.b.a(Cart.kt:42)" })
+    }));
+    expect(response.status).toBe(202);
+    const body = await response.json() as { symbolication: { frames: Array<{ functionName: string }> } };
+    expect(body.symbolication.frames[0].functionName).toBe("com.example.checkout.Cart.update");
+  });
+});
