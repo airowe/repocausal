@@ -54,7 +54,8 @@ export function AutonomousReviewPanel({ investigations, activeIndex, activeAnaly
           <div>
             <div className="flex items-center gap-2">
               <span className="flex size-7 items-center justify-center rounded border border-cyan/25 bg-cyan/10 text-cyan"><Bot className="size-4" /></span>
-              <h2 className="text-[14px] font-medium text-ink">Autonomous local review</h2>
+              <h2 className="text-[14px] font-medium text-ink">Huse</h2>
+              <span className="text-[11px] text-muted">Autonomous local review</span>
               <Badge variant={decisionVariant(review.decision)}>{review.decision}</Badge>
               <Badge variant="outline">no API call</Badge>
             </div>
@@ -84,7 +85,7 @@ export function AutonomousReviewPanel({ investigations, activeIndex, activeAnaly
 
         <section className="panel overflow-hidden rounded-lg">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
-            <span className="text-[10px] uppercase tracking-[0.1em] text-faint">Autonomy trace</span>
+            <span className="text-[10px] uppercase tracking-[0.1em] text-faint">Huse autonomy trace</span>
             <span className="mono text-[9px] text-faint">deterministic critic · {analysisLabel(investigation)}</span>
           </div>
           <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-6">

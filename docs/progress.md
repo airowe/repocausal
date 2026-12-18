@@ -664,3 +664,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Made `huse` the primary CLI command and retained `commander` as a compatibility alias.
 - Kept persisted job types and internal workflow types unchanged.
 - Updated worker identity and product documentation.
+
+## Huse in the workspace
+
+- Surfaced Huse as the agent identity in the autonomous review panel.
+- Renamed the trace heading to the Huse autonomy trace while retaining the clear local-review description.
