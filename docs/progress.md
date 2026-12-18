@@ -966,3 +966,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added per-tenant Huse pause gauges derived from tenant policies and control records.
 - Added a deterministic formatter with unit coverage.
+
+## Intake-source metrics
+
+- Added a tenant/source incident gauge to the Prometheus endpoint.
+- Source labels distinguish Slack, crash, GitHub, Datadog and other normalized intake paths.

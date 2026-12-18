@@ -31,6 +31,10 @@ export async function GET(request: Request) {
       const [tenant, status] = key.split("\0");
       return { name: "repocausal_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
     }),
+    ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.source])).map(([key, value]) => {
+      const [tenant, source] = key.split("\0");
+      return { name: "repocausal_incidents_by_source", help: "Stored incidents by intake source.", type: "gauge" as const, labels: { tenant, source }, value };
+    }),
     ...Object.entries(oldestJobAgeSeconds(jobs)).map(([tenant, value]) => ({
       name: "repocausal_huse_oldest_job_age_seconds", help: "Age of the oldest queued or running job.", type: "gauge" as const, labels: { tenant }, value
     })),
