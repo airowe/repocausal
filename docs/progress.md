@@ -793,3 +793,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added tenant-scoped tag merge and removal with validation and audit history.
 - Extended the collaboration API and inbox tag controls.
 - Added store coverage for adding and removing tags.
+
+## Tag filtering
+
+- Added an inbox tag filter alongside assignee and source filters.
+- Included tag keys and values in incident search.
+- Reset pagination when the tag filter changes.
