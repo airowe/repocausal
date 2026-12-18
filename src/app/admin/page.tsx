@@ -15,6 +15,7 @@ import { TenantPolicyEditor } from "@/components/admin/tenant-policy-editor";
 import { loadTeamMap } from "@/lib/auth/team-map";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { HuseApprovals, type HuseApproval } from "@/components/admin/huse-approvals";
+import { HuseActivity, type HuseActivityItem } from "@/components/admin/huse-activity";
 import { getTenantPolicy } from "@/lib/tenants/policy";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
@@ -33,6 +34,14 @@ export default async function AdminPage() {
     : [];
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap(), getTenantPolicy(session.tenant)]);
   const jobs = await (await getJobQueue()).list();
+  const huseActivity: HuseActivityItem[] = jobs
+    .filter((job) => job.tenant === session.tenant)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    .slice(0, 20)
+    .map((job) => {
+      const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string } : {};
+      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError };
+    });
   const approvals: HuseApproval[] = jobs.flatMap((job) => {
     const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string; incidentId?: string; tenant?: string } : {};
     return payload.stage === "awaiting-approval" && payload.incidentId && payload.tenant === session.tenant && job.status !== "dead"
@@ -103,6 +112,8 @@ export default async function AdminPage() {
         <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
 
         <HuseApprovals initial={approvals} />
+
+        <HuseActivity items={huseActivity} />
 
         <TeamMapEditor initial={teamMap} />
 

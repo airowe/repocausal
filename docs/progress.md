@@ -676,3 +676,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a tenant-checked approval API that enqueues the publishing stage.
 - The console shows incident, job and timestamp context and removes approved items.
 - Added browser coverage for the approvals surface.
+
+## Huse activity timeline
+
+- Added a tenant-scoped recent Huse job table to the admin console.
+- Shows stage, status, attempts, update time and last error.
+- Sorted by most recent update and bounded to twenty rows.
+- Added browser coverage for the activity surface.
