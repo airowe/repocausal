@@ -669,3 +669,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Surfaced Huse as the agent identity in the autonomous review panel.
 - Renamed the trace heading to the Huse autonomy trace while retaining the clear local-review description.
+
+## Huse approval console
+
+- Added an admin Huse approvals queue for awaiting-approval commander jobs.
+- Added a tenant-checked approval API that enqueues the publishing stage.
+- The console shows incident, job and timestamp context and removes approved items.
+- Added browser coverage for the approvals surface.

@@ -13,6 +13,8 @@ import { TenantDataControls } from "@/components/admin/tenant-data-controls";
 import { TeamMapEditor } from "@/components/admin/team-map-editor";
 import { TenantPolicyEditor } from "@/components/admin/tenant-policy-editor";
 import { loadTeamMap } from "@/lib/auth/team-map";
+import { getJobQueue } from "@/lib/jobs/queue-factory";
+import { HuseApprovals, type HuseApproval } from "@/components/admin/huse-approvals";
 import { getTenantPolicy } from "@/lib/tenants/policy";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 
@@ -30,6 +32,13 @@ export default async function AdminPage() {
     ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
     : [];
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap(), getTenantPolicy(session.tenant)]);
+  const jobs = await (await getJobQueue()).list();
+  const approvals: HuseApproval[] = jobs.flatMap((job) => {
+    const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string; incidentId?: string; tenant?: string } : {};
+    return payload.stage === "awaiting-approval" && payload.incidentId && payload.tenant === session.tenant && job.status !== "dead"
+      ? [{ incidentId: payload.incidentId, tenant: payload.tenant, jobId: job.id, updatedAt: job.updatedAt }]
+      : [];
+  });
   const ledger = await new EvidenceLedger().verify().catch((error) => ({ valid: false, entries: 0, errors: [error instanceof Error ? error.message : "Ledger unavailable"] }));
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
@@ -92,6 +101,8 @@ export default async function AdminPage() {
         <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} ledger={ledger} canAttest={Boolean(process.env.REPOCAUSAL_LEDGER_SIGNING_KEY)} />
 
         <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
+
+        <HuseApprovals initial={approvals} />
 
         <TeamMapEditor initial={teamMap} />
 

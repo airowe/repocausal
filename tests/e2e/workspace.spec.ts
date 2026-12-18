@@ -217,6 +217,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await expect(page.getByText("1 signals")).toBeVisible();
     await page.goto("/admin");
     await expect(page.getByText("Tenant administration")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Huse approvals" })).toBeVisible();
     await expect(page.getByText("Execution providers")).toBeVisible();
     await expect(page.getByText("Team map", { exact: true })).toBeVisible();
     await expect(page.getByText("SSO posture")).toBeVisible();
