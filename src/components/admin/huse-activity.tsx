@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Loader2, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export interface HuseActivityItem {
@@ -20,6 +21,20 @@ export interface HuseActivityItem {
 
 export function HuseActivity({ items }: { items: HuseActivityItem[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  async function retry(item: HuseActivityItem) {
+    setRetrying(item.id);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/admin/huse/jobs/${item.id}/retry`, { method: "POST" });
+      const body = await response.json() as { job?: { id: string }; error?: string };
+      if (!response.ok) throw new Error(body.error ?? `Retry failed with ${response.status}`);
+      setMessage(`Queued retry ${body.job?.id ?? ""}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally { setRetrying(null); }
+  }
   return (
     <section className="panel rounded-lg p-4">
       <div className="flex items-center justify-between"><h2 className="text-[12px] font-medium text-ink">Huse activity</h2><Badge variant="outline">{items.length} recent jobs</Badge></div>
@@ -38,7 +53,7 @@ export function HuseActivity({ items }: { items: HuseActivityItem[] }) {
                   <td className="max-w-[220px] truncate py-1.5 text-red" title={item.lastError ?? ""}>{item.lastError ?? ""}</td>
                   <td className="py-1.5 text-faint"><ChevronDown className={expanded === item.id ? "size-3 rotate-180" : "size-3"} /></td>
                 </tr>
-                {expanded === item.id && <tr className="border-t border-line/40 bg-[#080b0f]"><td colSpan={6} className="p-2"><div className="mono grid gap-1 text-[8px] text-faint sm:grid-cols-3"><span>job {item.id}</span><span>available {item.availableAt ?? "-"}</span><span>lease {item.leaseUntil ?? "-"} {item.lockedBy ?? ""}</span></div><pre className="mono mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded border border-line bg-black/20 p-2 text-[8px] leading-4 text-muted">{JSON.stringify({ payload: item.payload, result: item.result, lastError: item.lastError }, null, 2)}</pre></td></tr>}
+                {expanded === item.id && <tr className="border-t border-line/40 bg-[#080b0f]"><td colSpan={6} className="p-2"><div className="mono grid gap-1 text-[8px] text-faint sm:grid-cols-3"><span>job {item.id}</span><span>available {item.availableAt ?? "-"}</span><span>lease {item.leaseUntil ?? "-"} {item.lockedBy ?? ""}</span></div>{["dead", "failed"].includes(item.status) && <Button variant="secondary" size="sm" className="mt-2" disabled={retrying !== null} onClick={() => retry(item)}>{retrying === item.id ? <Loader2 className="animate-spin" /> : <RotateCcw />} Retry job</Button>}{message && <span className="mono ml-2 text-[8px] text-muted">{message}</span>}<pre className="mono mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded border border-line bg-black/20 p-2 text-[8px] leading-4 text-muted">{JSON.stringify({ payload: item.payload, result: item.result, lastError: item.lastError }, null, 2)}</pre></td></tr>}
               </Fragment>
             ))}</tbody>
           </table>

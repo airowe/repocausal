@@ -718,3 +718,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added expandable Huse activity rows.
 - Shows persisted payload, result, last error, availability, lease expiry and worker identity.
 - Kept the table tenant-scoped and bounded.
+
+## Huse job retry
+
+- Added tenant-checked retry for dead or failed Huse jobs.
+- Retry enqueues a fresh job with the preserved payload plus source job, actor and timestamp.
+- Added an admin API and Retry action in the expanded activity row.
+- Added queue-level retry and tenant-mismatch tests.
