@@ -15,6 +15,7 @@ import { IncidentCommander } from "../src/lib/commander/incident-commander";
 import { CausalMemory } from "../src/lib/memory/causal-memory";
 import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-handlers";
 import { getJobQueue } from "../src/lib/jobs/queue-factory";
+import { runWorkerLoop } from "../src/lib/jobs/worker-loop";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { GitLabCodeHost } from "../src/lib/codehost/gitlab";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
@@ -227,7 +228,8 @@ huse
   .option("--tenant <tenant>", "tenant", "default")
   .option("--max-jobs <count>", "maximum jobs to process", "20")
   .option("--poll-ms <ms>", "idle poll interval", "1000")
-  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string }) => {
+  .option("--concurrency <count>", "parallel workers", "1")
+  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string }) => {
     const queue = await getJobQueue();
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const maxJobs = Number(options.maxJobs);
@@ -235,12 +237,16 @@ huse
     let stopped = false;
     process.once("SIGINT", () => { stopped = true; });
     process.once("SIGTERM", () => { stopped = true; });
-    for (let processed = 0; processed < maxJobs && !stopped;) {
-      const result = await agent.runOnce({ workerId: `huse-worker-${process.pid}`, tenant: options.tenant });
-      if (result.outcome === "empty") { await new Promise((resolve) => setTimeout(resolve, pollMs)); continue; }
-      processed += 1;
-      console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`);
-    }
+    const run = await runWorkerLoop({
+      runOnce: () => agent.runOnce({ workerId: `huse-worker-${process.pid}`, tenant: options.tenant }),
+      outcome: (result) => result.outcome === "empty" ? "empty" : "processed",
+      onResult: (result) => console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`),
+      maxJobs,
+      concurrency: Number(options.concurrency),
+      pollMs,
+      isStopped: () => stopped
+    });
+    console.log(`Huse worker processed ${run.processed} job(s).`);
   });
 
 huse

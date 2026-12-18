@@ -813,3 +813,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a bounded, graceful `huse worker` loop with idle polling and SIGINT/SIGTERM shutdown.
 - Workers now process only their tenant's jobs.
 - Added tenant-isolation claim coverage.
+
+## Parallel Huse workers
+
+- Added bounded parallel execution to the Huse worker loop.
+- Added a `--concurrency` CLI option with a 1-16 safety range.
+- Preserved graceful shutdown and idle polling.
+- Added concurrency-limit and stop-signal tests.
