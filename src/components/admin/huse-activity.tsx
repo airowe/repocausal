@@ -17,9 +17,10 @@ export interface HuseActivityItem {
   availableAt?: string;
   leaseUntil?: string | null;
   lockedBy?: string | null;
+  priority: number;
 }
 
-export function HuseActivity({ items }: { items: HuseActivityItem[] }) {
+export function HuseActivity({ items, counts }: { items: HuseActivityItem[]; counts: Record<string, number> }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -52,17 +53,18 @@ export function HuseActivity({ items }: { items: HuseActivityItem[] }) {
   }
   return (
     <section className="panel rounded-lg p-4">
-      <div className="flex items-center justify-between"><h2 className="text-[12px] font-medium text-ink">Huse activity</h2><Badge variant="outline">{items.length} recent jobs</Badge></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[12px] font-medium text-ink">Huse activity</h2><div className="flex flex-wrap gap-1">{["queued", "running", "succeeded", "dead"].map((status) => <Badge key={status} variant={status === "dead" ? "red" : status === "running" ? "amber" : status === "succeeded" ? "green" : "outline"}>{status} {counts[status] ?? 0}</Badge>)}</div></div>
       <p className="mt-1 text-[10px] text-faint">Durable stage transitions for this tenant. Expand a row to inspect its persisted state.</p>
       <div className="mt-3 overflow-auto">
         {items.length ? (
           <table className="w-full min-w-[620px] text-left text-[9px]">
-            <thead className="text-faint"><tr><th className="py-1 font-medium">Stage</th><th className="py-1 font-medium">Status</th><th className="py-1 text-right font-medium">Attempts</th><th className="py-1 text-right font-medium">Updated</th><th className="py-1 font-medium">Error</th><th /></tr></thead>
+            <thead className="text-faint"><tr><th className="py-1 font-medium">Stage</th><th className="py-1 font-medium">Status</th><th className="py-1 text-right font-medium">P</th><th className="py-1 text-right font-medium">Attempts</th><th className="py-1 text-right font-medium">Updated</th><th className="py-1 font-medium">Error</th><th /></tr></thead>
             <tbody>{items.map((item) => (
               <Fragment key={item.id}>
                 <tr className="cursor-pointer border-t border-line/70 hover:bg-white/[0.02]" onClick={() => setExpanded((value) => value === item.id ? null : item.id)}>
                   <td className="mono py-1.5 text-muted">{item.stage}</td>
                   <td className="py-1.5"><Badge variant={item.status === "succeeded" ? "green" : item.status === "dead" ? "red" : item.status === "running" ? "amber" : "outline"}>{item.status}</Badge></td>
+                  <td className="mono py-1.5 text-right text-amber">{item.priority}</td>
                   <td className="mono py-1.5 text-right text-faint">{item.attempts}</td>
                   <td className="mono py-1.5 text-right text-faint">{new Date(item.updatedAt).toLocaleString()}</td>
                   <td className="max-w-[220px] truncate py-1.5 text-red" title={item.lastError ?? ""}>{item.lastError ?? ""}</td>

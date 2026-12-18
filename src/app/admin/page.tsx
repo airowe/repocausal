@@ -34,13 +34,14 @@ export default async function AdminPage() {
     : [];
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap(), getTenantPolicy(session.tenant)]);
   const jobs = await (await getJobQueue()).list();
+  const queueCounts = jobs.filter((job) => job.tenant === session.tenant).reduce<Record<string, number>>((counts, job) => { counts[job.status] = (counts[job.status] ?? 0) + 1; return counts; }, {});
   const huseActivity: HuseActivityItem[] = jobs
     .filter((job) => job.tenant === session.tenant)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .slice(0, 20)
     .map((job) => {
       const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string } : {};
-      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError, payload: job.payload, result: job.result, availableAt: job.availableAt, leaseUntil: job.leaseUntil, lockedBy: job.lockedBy };
+      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError, payload: job.payload, result: job.result, availableAt: job.availableAt, leaseUntil: job.leaseUntil, lockedBy: job.lockedBy, priority: job.priority };
     });
   const approvals: HuseApproval[] = jobs.flatMap((job) => {
     const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string; incidentId?: string; tenant?: string } : {};
@@ -113,7 +114,7 @@ export default async function AdminPage() {
 
         <HuseApprovals initial={approvals} />
 
-        <HuseActivity items={huseActivity} />
+        <HuseActivity items={huseActivity} counts={queueCounts} />
 
         <TeamMapEditor initial={teamMap} />
 

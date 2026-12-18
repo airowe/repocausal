@@ -827,3 +827,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Worker loops now re-check the stop signal while jobs are active.
 - Added `--drain-timeout-ms` to the worker CLI.
 - Added prompt-drain and stuck-job timeout tests.
+
+## Huse queue health
+
+- Added tenant-scoped queue counts for queued, running, succeeded and dead jobs.
+- Displayed scheduling priority per recent Huse job.
+- Kept the recent-job table bounded while showing full tenant status totals.
