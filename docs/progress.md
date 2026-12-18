@@ -896,3 +896,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added admin policy editing for the provider list.
 - `env run --tenant` applies the tenant allowlist.
 - Added denial and restricted-routing tests.
+
+## Tenant worker concurrency limits
+
+- Added a per-tenant maximum concurrent Huse job policy.
+- Worker concurrency is clamped by the tenant limit before execution.
+- Added admin policy editing and a pure limit helper with tests.

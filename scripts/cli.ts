@@ -17,6 +17,8 @@ import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-han
 import { getJobQueue } from "../src/lib/jobs/queue-factory";
 import { runWorkerLoop } from "../src/lib/jobs/worker-loop";
 import { getQueueControl } from "../src/lib/jobs/control";
+import { effectiveConcurrency } from "../src/lib/tenants/limits";
+import { getTenantPolicy } from "../src/lib/tenants/policy";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { GitLabCodeHost } from "../src/lib/codehost/gitlab";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
@@ -236,7 +238,9 @@ huse
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const maxJobs = Number(options.maxJobs);
     const pollMs = Number(options.pollMs);
-    const control = await getQueueControl(options.tenant);
+    const [control, tenantPolicy] = await Promise.all([getQueueControl(options.tenant), getTenantPolicy(options.tenant)]);
+    const concurrency = effectiveConcurrency(Number(options.concurrency), tenantPolicy);
+    if (concurrency !== Number(options.concurrency)) console.log(`Huse concurrency clamped to ${concurrency} by tenant policy.`);
     if (control.paused) console.log(`Huse queue is paused: ${control.reason ?? "no reason recorded"}`);
     let stopped = false;
     process.once("SIGINT", () => { stopped = true; });
@@ -246,7 +250,7 @@ huse
       outcome: (result) => result.outcome === "empty" ? "empty" : "processed",
       onResult: (result) => console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`),
       maxJobs,
-      concurrency: Number(options.concurrency),
+      concurrency,
       drainTimeoutMs: Number(options.drainTimeoutMs),
       pollMs,
       isStopped: () => stopped,
