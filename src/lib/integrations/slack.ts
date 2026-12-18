@@ -33,12 +33,13 @@ export function incidentFromSlack(command: SlackCommand): IncidentSignal {
   if (!text) throw new Error("Usage: /rca <bug report> [repo:owner/name] [service:name]");
   const repository = /(?:repo|repository):([^\\s]+)/i.exec(text)?.[1] ?? null;
   const service = /service:([^\\s]+)/i.exec(text)?.[1] ?? null;
-  const cleaned = text.replace(/(?:repo|repository|service):[^\\s]+/gi, "").replace(/\s+/g, " ").trim();
+  const severityHint = /severity:(critical|high|medium|low|info)/i.exec(text)?.[1]?.toLowerCase() as "critical" | "high" | "medium" | "low" | "info" | undefined;
+  const cleaned = text.replace(/(?:repo|repository|service|severity):[^\\s]+/gi, "").replace(/\s+/g, " ").trim();
   return normalizeIncident("generic", {
     id: `slack-${command.teamId}-${command.channelId}-${command.userId}-${Date.now()}`,
     title: cleaned.split("\n")[0]?.slice(0, 160) || "Slack RCA request",
     description: cleaned,
-    severity: "medium",
+    severity: severityHint ?? "medium",
     service,
     repository,
     tags: { slack_team: command.teamId, slack_channel: command.channelName, slack_user: command.userName }

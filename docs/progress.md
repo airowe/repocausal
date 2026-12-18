@@ -990,3 +990,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca status <incidentId>` for tenant-scoped job state.
 - Kept free-text Slack commands on the existing incident-intake path.
 - Added intent parsing coverage.
+
+## Slack severity hints
+
+- Slack intake now accepts a `severity:` hint alongside repository and service hints.
+- Hint tokens are removed from the incident description.
+- The normalized inbox severity follows the hint, defaulting to medium.
