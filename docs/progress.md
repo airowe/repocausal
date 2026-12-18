@@ -635,3 +635,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Clears the local session before redirecting to the IdP.
 - Falls back to local login redirect when SAML is unavailable.
 - Added session round-trip and logout-profile tests.
+
+## PostgreSQL durable job queue
+
+- Added a PostgreSQL job table with tenant, lease and retry metadata.
+- Added atomic `FOR UPDATE SKIP LOCKED` claims, heartbeats, success, retry backoff and dead-letter transitions.
+- Added a queue factory that selects PostgreSQL when configured and filesystem otherwise.
+- Routed the commander CLI and job event stream through the factory.
+- Added fake-SQL contract tests for schema, claim SQL, result persistence and dead-letter policy.

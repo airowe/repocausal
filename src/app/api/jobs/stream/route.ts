@@ -1,6 +1,6 @@
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
-import { FileJobQueue } from "@/lib/jobs/durable-queue";
+import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { jobEventStream } from "@/lib/jobs/event-stream";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const event of jobEventStream({ queue: new FileJobQueue(), tenant: session.tenant, signal: abort.signal })) controller.enqueue(encoder.encode(event));
+        for await (const event of jobEventStream({ queue: await getJobQueue(), tenant: session.tenant, signal: abort.signal })) controller.enqueue(encoder.encode(event));
       } finally {
         controller.close();
       }

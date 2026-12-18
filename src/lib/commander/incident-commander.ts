@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FileJobQueue, type JobRecord, type WorkerOptions } from "@/lib/jobs/durable-queue";
+import type { DurableJobQueue, JobRecord, WorkerOptions } from "@/lib/jobs/durable-queue";
 
 export const COMMANDER_STAGES = ["received", "grouped", "analyzing", "criticized", "patching", "verifying", "awaiting-approval", "publishing", "resolved", "failed"] as const;
 export type CommanderStage = (typeof COMMANDER_STAGES)[number];
@@ -52,7 +52,7 @@ export interface CommanderRunResult {
 
 export class IncidentCommander {
   constructor(
-    private readonly queue: FileJobQueue,
+    private readonly queue: DurableJobQueue,
     private readonly handlers: Partial<Record<CommanderStage, StageHandler>>
   ) {}
 

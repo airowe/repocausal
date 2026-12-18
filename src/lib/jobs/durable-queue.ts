@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-const JobSchema = z.object({
+export const JobSchema = z.object({
   id: z.string(),
   type: z.string(),
   tenant: z.string(),
@@ -21,13 +21,20 @@ const JobSchema = z.object({
 });
 export type JobRecord = z.infer<typeof JobSchema>;
 
+export interface DurableJobQueue {
+  enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord>;
+  list(): Promise<JobRecord[]>;
+  get(id: string): Promise<JobRecord | null>;
+  runOnce<T>(handler: (job: JobRecord) => Promise<T>, options?: WorkerOptions): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }>;
+}
+
 export interface WorkerOptions {
   workerId?: string;
   leaseMs?: number;
   now?: () => number;
 }
 
-export class FileJobQueue {
+export class FileJobQueue implements DurableJobQueue {
   constructor(
     private readonly root = process.env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"),
     private readonly now: () => number = Date.now

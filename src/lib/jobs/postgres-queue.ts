@@ -1,0 +1,117 @@
+import { randomUUID } from "node:crypto";
+import type { SqlClient } from "@/lib/intake/postgres-store";
+import { JobSchema, type DurableJobQueue, type JobRecord, type WorkerOptions } from "./durable-queue";
+
+export const POSTGRES_JOB_SCHEMA = `
+CREATE TABLE IF NOT EXISTS repocausal_jobs (
+  id uuid PRIMARY KEY,
+  type text NOT NULL,
+  tenant text NOT NULL,
+  payload jsonb NOT NULL,
+  status text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  max_attempts integer NOT NULL DEFAULT 3,
+  available_at timestamptz NOT NULL,
+  lease_until timestamptz,
+  locked_by text,
+  last_error text,
+  result jsonb,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS repocausal_jobs_claim ON repocausal_jobs (status, available_at, created_at);
+CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant ON repocausal_jobs (tenant, created_at DESC);
+`;
+
+interface JobRow {
+  id: string; type: string; tenant: string; payload: unknown; status: JobRecord["status"];
+  attempts: number; max_attempts: number; available_at: string; lease_until: string | null;
+  locked_by: string | null; last_error: string | null; result: unknown; created_at: string; updated_at: string;
+}
+
+export class PostgresJobQueue implements DurableJobQueue {
+  constructor(private readonly db: SqlClient) {}
+
+  async migrate(): Promise<void> { await this.db.query(POSTGRES_JOB_SCHEMA); }
+
+  async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord> {
+    const now = new Date().toISOString();
+    const result = await this.db.query<JobRow>(`
+      INSERT INTO repocausal_jobs (id,type,tenant,payload,status,attempts,max_attempts,available_at,lease_until,locked_by,last_error,result,created_at,updated_at)
+      VALUES ($1,$2,$3,$4::jsonb,'queued',0,$5,$6,NULL,NULL,NULL,NULL,$7,$7) RETURNING *`,
+      [randomUUID(), input.type, input.tenant, JSON.stringify(input.payload), input.maxAttempts ?? 3, input.availableAt ?? now, now]);
+    return rowToJob(result.rows[0]);
+  }
+
+  async list(): Promise<JobRecord[]> {
+    const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs ORDER BY created_at, id");
+    return result.rows.map(rowToJob);
+  }
+
+  async get(id: string): Promise<JobRecord | null> {
+    if (!/^[a-f0-9-]{36}$/.test(id)) return null;
+    const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs WHERE id=$1", [id]);
+    return result.rows[0] ? rowToJob(result.rows[0]) : null;
+  }
+
+  async claim(options: WorkerOptions = {}): Promise<JobRecord | null> {
+    const workerId = options.workerId ?? `worker-${process.pid}`;
+    const leaseMs = options.leaseMs ?? 60_000;
+    const result = await this.db.query<JobRow>(`
+      WITH candidate AS (
+        SELECT id FROM repocausal_jobs
+        WHERE status IN ('queued','running') AND available_at <= now()
+          AND (status='queued' OR lease_until IS NULL OR lease_until < now())
+        ORDER BY created_at, id
+        FOR UPDATE SKIP LOCKED LIMIT 1
+      )
+      UPDATE repocausal_jobs AS job SET
+        status='running', attempts=job.attempts+1, locked_by=$1,
+        lease_until=now()+($2 * interval '1 millisecond'), updated_at=now()
+      FROM candidate WHERE job.id=candidate.id RETURNING job.*`, [workerId, leaseMs]);
+    return result.rows[0] ? rowToJob(result.rows[0]) : null;
+  }
+
+  async heartbeat(id: string, workerId: string, leaseMs = 60_000): Promise<JobRecord | null> {
+    const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET lease_until=now()+($3 * interval '1 millisecond'), updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, leaseMs]);
+    return result.rows[0] ? rowToJob(result.rows[0]) : null;
+  }
+
+  async succeed(id: string, workerId: string, result: unknown = null): Promise<JobRecord | null> {
+    const updated = await this.db.query<JobRow>("UPDATE repocausal_jobs SET status='succeeded', result=$3::jsonb, locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, JSON.stringify(result)]);
+    return updated.rows[0] ? rowToJob(updated.rows[0]) : null;
+  }
+
+  async fail(id: string, workerId: string, error: string): Promise<JobRecord | null> {
+    const result = await this.db.query<JobRow>(`
+      UPDATE repocausal_jobs SET
+        status=CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
+        available_at=CASE WHEN attempts >= max_attempts THEN available_at ELSE now()+(least(60000, power(2,greatest(0,attempts-1))*1000) * interval '1 millisecond') END,
+        locked_by=NULL, lease_until=NULL, last_error=left($3,4000), updated_at=now()
+      WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *`, [id, workerId, error]);
+    return result.rows[0] ? rowToJob(result.rows[0]) : null;
+  }
+
+  async runOnce<T>(handler: (job: JobRecord) => Promise<T>, options: WorkerOptions = {}): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }> {
+    const job = await this.claim(options);
+    if (!job) return { job: null as never, outcome: "empty" };
+    try {
+      const result = await handler(job);
+      const completed = await this.succeed(job.id, job.lockedBy!, result);
+      return { job: completed ?? job, outcome: "succeeded", result };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const failed = await this.fail(job.id, job.lockedBy!, message);
+      return { job: failed ?? job, outcome: "failed", error: message };
+    }
+  }
+}
+
+function rowToJob(row: JobRow): JobRecord {
+  return JobSchema.parse({
+    id: row.id, type: row.type, tenant: row.tenant, payload: row.payload, status: row.status,
+    attempts: row.attempts, maxAttempts: row.max_attempts, availableAt: row.available_at,
+    leaseUntil: row.lease_until, lockedBy: row.locked_by, lastError: row.last_error,
+    result: row.result, createdAt: row.created_at, updatedAt: row.updated_at
+  });
+}

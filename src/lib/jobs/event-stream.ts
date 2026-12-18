@@ -1,4 +1,4 @@
-import type { FileJobQueue, JobRecord } from "./durable-queue";
+import type { DurableJobQueue, JobRecord } from "./durable-queue";
 
 export interface JobStreamSnapshot {
   sequence: number;
@@ -23,7 +23,7 @@ export function formatSseEvent(input: { event: string; data: unknown; id?: strin
 }
 
 export async function* jobEventStream(input: {
-  queue: FileJobQueue;
+  queue: Pick<DurableJobQueue, "list">;
   tenant?: string;
   intervalMs?: number;
   heartbeatMs?: number;

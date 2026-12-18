@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { PostgresJobQueue, POSTGRES_JOB_SCHEMA } from "@/lib/jobs/postgres-queue";
+import type { SqlClient } from "@/lib/intake/postgres-store";
+
+class FakeSql implements SqlClient {
+  calls: Array<{ text: string; values?: unknown[] }> = [];
+  constructor(private readonly responder: (text: string) => unknown[] = () => []) {}
+  async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
+    this.calls.push({ text, values });
+    return { rows: this.responder(text) as T[], rowCount: null };
+  }
+}
+
+const now = new Date().toISOString();
+const row = { id: "12345678-1234-1234-1234-123456789abc", type: "commander", tenant: "acme", payload: { stage: "received" }, status: "running", attempts: 1, max_attempts: 3, available_at: now, lease_until: now, locked_by: "worker", last_error: null, result: null, created_at: now, updated_at: now };
+
+describe("PostgreSQL job queue", () => {
+  it("declares the schema and enqueues with a generated UUID", async () => {
+    const sql = new FakeSql((text) => text.includes("INSERT INTO repocausal_jobs") ? [{ ...row, status: "queued", attempts: 0 }] : []);
+    const job = await new PostgresJobQueue(sql).enqueue({ type: "commander", tenant: "acme", payload: { stage: "received" } });
+    expect(job.status).toBe("queued");
+    expect(POSTGRES_JOB_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_jobs");
+    expect(sql.calls[0].values?.[2]).toBe("acme");
+  });
+
+  it("claims with SKIP LOCKED and records a successful handler result", async () => {
+    const sql = new FakeSql((text) => text.includes("WITH candidate") ? [row] : text.includes("status='succeeded'") ? [{ ...row, status: "succeeded", result: { ok: true } }] : []);
+    const queue = new PostgresJobQueue(sql);
+    const claimed = await queue.claim({ workerId: "worker", leaseMs: 1000 });
+    expect(claimed?.id).toBe(row.id);
+    expect(sql.calls[0].text).toContain("FOR UPDATE SKIP LOCKED");
+    const run = await queue.runOnce(async () => ({ ok: true }), { workerId: "worker" });
+    expect(run.outcome).toBe("succeeded");
+    expect(run.result).toEqual({ ok: true });
+  });
+
+  it("keeps retry and dead-letter policy in SQL", async () => {
+    const sql = new FakeSql(() => [{ ...row, status: "dead", last_error: "boom" }]);
+    const failed = await new PostgresJobQueue(sql).fail(row.id, "worker", "boom");
+    expect(failed?.status).toBe("dead");
+    expect(sql.calls[0].text).toContain("CASE WHEN attempts >= max_attempts THEN 'dead'");
+    expect(sql.calls[0].values).toEqual([row.id, "worker", "boom"]);
+  });
+});

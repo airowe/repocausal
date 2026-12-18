@@ -13,7 +13,7 @@ import { publishRepair } from "../src/lib/codehost/publish-repair";
 import { simulateRollback } from "../src/lib/rollback/simulate-rollback";
 import { IncidentCommander } from "../src/lib/commander/incident-commander";
 import { createOfflineCommanderHandlers } from "../src/lib/commander/offline-handlers";
-import { FileJobQueue } from "../src/lib/jobs/durable-queue";
+import { getJobQueue } from "../src/lib/jobs/queue-factory";
 import { GitHubCodeHost } from "../src/lib/codehost/github";
 import { GitLabCodeHost } from "../src/lib/codehost/gitlab";
 import { auditToMarkdown, collectAuditEntries } from "../src/lib/audit/export";
@@ -164,7 +164,7 @@ commander
   .action(async (incidentId: string, options: { analysis: string; tenant: string; steps: string; json?: boolean }) => {
     const maxSteps = Number(options.steps);
     if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > 32) throw Error("--steps must be 1-32");
-    const queue = new FileJobQueue();
+    const queue = await getJobQueue();
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const start = await agent.start({ tenant: options.tenant, incidentId });
     if (!options.json) console.log(`started ${start.id}`);
@@ -183,7 +183,7 @@ commander
   .option("--actor <actor>", "approver identity", "operator")
   .option("--json", "print machine-readable output")
   .action(async (incidentId: string, options: { tenant: string; actor: string; json?: boolean }) => {
-    const approved = await new IncidentCommander(new FileJobQueue(), {}).approve(incidentId, options.actor, options.tenant);
+    const approved = await new IncidentCommander(await getJobQueue(), {}).approve(incidentId, options.actor, options.tenant);
     if (options.json) console.log(JSON.stringify(approved, null, 2));
     else console.log(approved ? `Approved ${incidentId}; publishing job ${approved.id}` : `No awaiting-approval job found for ${incidentId}`);
     if (!approved) process.exitCode = 1;
