@@ -152,3 +152,13 @@ describe("execution gateway", () => {
     expect(evidence.steps[0].stderr).toContain("No Shipyard CLI");
   });
 });
+
+describe("provider allowlists", () => {
+  it("rejects an explicitly disallowed provider and restricts capability routing", async () => {
+    const runner = new FakeRunner();
+    const gateway = createDefaultGateway(runner);
+    await expect(gateway.execute({ providerId: "revyl", allowedProviderIds: ["local"], repositoryPath: process.cwd(), allowExternal: true, parameters: { testName: "x" } })).rejects.toThrow("not allowed");
+    const routed = await gateway.execute({ allowedProviderIds: ["revyl"], requiredCapabilities: ["ios-simulator"], repositoryPath: process.cwd(), allowExternal: true, parameters: { testName: "x" } });
+    expect(routed.provider.id).toBe("revyl");
+  });
+});

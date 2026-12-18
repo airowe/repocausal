@@ -32,13 +32,15 @@ export class ExecutionGateway {
   }
 
   private select(request: ExecutionRequest, providers: ProviderDescriptor[]): ProviderAdapter {
+    const allowed = request.allowedProviderIds ? new Set(request.allowedProviderIds) : null;
     if (request.providerId) {
+      if (allowed && !allowed.has(request.providerId)) throw new Error(`Provider ${request.providerId} is not allowed for this tenant`);
       const adapter = this.adapters.find((candidate) => candidate.descriptor.id === request.providerId);
       if (!adapter) throw new Error(`Unknown provider: ${request.providerId}`);
       return adapter;
     }
     const required = request.requiredCapabilities ?? ["run-command"];
-    const matches = this.adapters.filter((adapter) => required.every((capability) => adapter.descriptor.capabilities.includes(capability)));
+    const matches = this.adapters.filter((adapter) => (!allowed || allowed.has(adapter.descriptor.id)) && required.every((capability) => adapter.descriptor.capabilities.includes(capability)));
     const available = matches.find((adapter) => providers.find((provider) => provider.id === adapter.descriptor.id)?.available);
     if (!available) throw new Error(`No available provider supports: ${required.join(", ")}`);
     return available;

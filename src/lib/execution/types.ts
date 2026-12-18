@@ -32,6 +32,7 @@ export interface ExecutionRequest {
   testCommand?: string;
   timeoutMs?: number;
   allowExternal?: boolean;
+  allowedProviderIds?: string[];
   parameters?: Record<string, string | boolean | string[] | Record<string, string>>;
 }
 

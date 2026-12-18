@@ -12,8 +12,8 @@ describe("tenant policy", () => {
   it("persists region and retention overrides with actor metadata", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-policy-"));
     tempDirs.push(root);
-    const saved = await saveTenantPolicy("acme", { region: "eu", retentionDays: 45, notificationPolicy: { defaultAction: "suppress", rules: [] } }, "admin@example.com", root);
-    expect(saved).toMatchObject({ region: "eu", retentionDays: 45, updatedBy: "admin@example.com", notificationPolicy: { defaultAction: "suppress" } });
+    const saved = await saveTenantPolicy("acme", { region: "eu", retentionDays: 45, notificationPolicy: { defaultAction: "suppress", rules: [] }, allowedProviders: ["local", "oci"] }, "admin@example.com", root);
+    expect(saved).toMatchObject({ region: "eu", retentionDays: 45, updatedBy: "admin@example.com", notificationPolicy: { defaultAction: "suppress" }, allowedProviders: ["local", "oci"] });
     expect(await getTenantPolicy("acme", root)).toMatchObject({ region: "eu", retentionDays: 45, notificationPolicy: { defaultAction: "suppress" } });
     expect(await getTenantPolicy("other", root)).toEqual({});
     expect(Object.keys(await loadTenantPolicies(root))).toEqual(["acme"]);

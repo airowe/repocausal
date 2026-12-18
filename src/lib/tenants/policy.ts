@@ -7,6 +7,7 @@ export const TenantPolicySchema = z.object({
   region: z.string().min(1).max(120).optional(),
   retentionDays: z.number().int().min(1).max(3650).optional(),
   notificationPolicy: NotificationPolicySchema.optional(),
+  allowedProviders: z.array(z.string().min(1).max(120)).optional(),
   updatedAt: z.string().optional(),
   updatedBy: z.string().optional()
 });

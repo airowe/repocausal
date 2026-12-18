@@ -516,6 +516,7 @@ environment
   .argument("<repository>", "repository path")
   .option("--provider <id>", "provider ID")
   .option("--capabilities <list>", "comma-separated required capabilities")
+  .option("--tenant <tenant>", "apply the tenant provider policy")
   .option("--params <json>", "provider parameters as a JSON object", "{}")
   .option("--patch <file>", "unified diff for local or OCI red/green execution")
   .option("--test-command <command>", "trusted test command")

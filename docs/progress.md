@@ -888,3 +888,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Filesystem pruning writes an archive-deletion audit record.
 - The inbox prune script now reports incident and archive deletions together.
 - Added tenant-isolation coverage for archive pruning.
+
+## Tenant provider allowlists
+
+- Added allowed execution-provider IDs to tenant policy.
+- Gateway selection now enforces the allowlist for explicit and capability-based routing.
+- Added admin policy editing for the provider list.
+- `env run --tenant` applies the tenant allowlist.
+- Added denial and restricted-routing tests.
