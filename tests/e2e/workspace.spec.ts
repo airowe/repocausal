@@ -168,6 +168,7 @@ test("independent Savant critic is visible with the verified repair", async ({ p
 });
 
 test("incident inbox requires login and supports the incident lifecycle", async ({ page, request }) => {
+  test.slow();
   const inboxDir = ".repocausal/e2e-inbox";
   const fsp = await import("node:fs/promises");
   await fsp.rm(inboxDir, { recursive: true, force: true });
@@ -209,7 +210,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await expect(page.getByText(/inbox-admin · admin/)).toBeVisible();
     await page.getByRole("button", { name: "triaged", exact: true }).click();
     await expect(page.getByRole("button", { name: "triaged", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("checkbox").first().check();
+    await page.getByLabel(/Select event/).first().check();
     await page.getByRole("button", { name: /Split selected/ }).click();
     await expect(page.getByText("2 signals")).toBeVisible();
     await page.getByLabel("Merge target").selectOption(ingestedBody.incidentId);

@@ -19,6 +19,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [source, setSource] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sort, setSort] = useState<InboxSort>("newest");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -55,6 +56,27 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const selectedStack = selected?.stackTrace ?? "";
   const selectedPlatform = (selected?.platform ?? "unknown") as CrashPlatform;
   const symbolication = selectedStack ? symbolicateCrash({ stack: selectedStack, repositoryFiles: [], platform: selectedPlatform }) : null;
+
+  async function bulkUpdate(status: StoredIncident["status"]) {
+    if (!canRespond || selectedIds.length === 0) return;
+    setStatusUpdating(`bulk:${status}`);
+    setActionError(null);
+    try {
+      const results = await Promise.all(selectedIds.map(async (id) => {
+        const response = await fetch(`/api/inbox/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+        const payload = await response.json() as { incident?: StoredIncident; error?: string };
+        if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Update failed with ${response.status}`);
+        return payload.incident;
+      }));
+      setItems((current) => current.map((incident) => results.find((updated) => updated.id === incident.id) ?? incident));
+      setSelectedIds([]);
+    } catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
+    finally { setStatusUpdating(null); }
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
 
   async function updateStatus(status: StoredIncident["status"]) {
     if (!selected || !canRespond) return;
@@ -264,9 +286,12 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 </select>
               </div>
             </div>
+            {selectedIds.length > 0 && <div className="flex items-center gap-1 border-b border-line bg-amber/[0.04] px-2 py-1.5 text-[8px] text-amber"><span className="mr-auto">{selectedIds.length} selected</span><button disabled={!canRespond} onClick={() => bulkUpdate("triaged")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Triage</button><button disabled={!canRespond} onClick={() => bulkUpdate("resolved")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Resolve</button><button disabled={!canRespond} onClick={() => bulkUpdate("ignored")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Dismiss</button><button aria-label="Clear selection" onClick={() => setSelectedIds([])} className="rounded px-1 text-faint hover:text-ink">×</button></div>}
             <div className="min-h-0 flex-1 overflow-auto">
               {visible.items.map((incident) => (
-                <button key={incident.id} onClick={() => setSelectedId(incident.id)} className={cn("w-full border-b border-line px-3 py-2.5 text-left hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
+                <div key={incident.id} className={cn("flex w-full items-start gap-1 border-b border-line py-2.5 pl-2 pr-3 hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
+                <input type="checkbox" aria-label={`Select incident ${incident.id}`} checked={selectedIds.includes(incident.id)} onChange={() => toggleSelected(incident.id)} className="mt-1 accent-amber" />
+                <button onClick={() => setSelectedId(incident.id)} className="min-w-0 flex-1 text-left">
                   <div className="flex items-center gap-1.5">
                     <Badge variant={severityVariant(incident.severity)}>{incident.severity}</Badge>
                     <span className="mono text-[8px] uppercase text-faint">{incident.source}</span>
@@ -277,6 +302,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   <div className="mt-1.5 line-clamp-2 text-[10px] font-medium leading-4 text-ink">{incident.title}</div>
                   <div className="mono mt-1 truncate text-[8px] text-faint">{incident.service ?? incident.repositoryHint ?? "unmapped service"}</div>
                 </button>
+                </div>
               ))}
             </div>
             <div className="flex items-center justify-between border-t border-line px-2 py-1.5 text-[8px] text-faint">
@@ -357,7 +383,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   <div className="mt-2 max-h-44 space-y-1 overflow-auto">
                     {selected.events.length > 0 ? selected.events.map((event) => (
                       <label key={event.id} className="flex items-center gap-2 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px]">
-                        <input type="checkbox" checked={selectedEventIds.includes(event.id)} onChange={(change) => setSelectedEventIds((current) => change.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} disabled={!canRespond || grouping} className="accent-amber" />
+                        <input type="checkbox" aria-label={`Select event ${event.id}`} checked={selectedEventIds.includes(event.id)} onChange={(change) => setSelectedEventIds((current) => change.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} disabled={!canRespond || grouping} className="accent-amber" />
                         <span className="mono text-muted">{event.id}</span>
                         <span className="text-faint">{event.externalId}</span>
                         <span className="ml-auto mono text-faint">{new Date(event.at).toLocaleTimeString()}</span>

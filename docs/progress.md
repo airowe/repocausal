@@ -799,3 +799,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an inbox tag filter alongside assignee and source filters.
 - Included tag keys and values in incident search.
 - Reset pagination when the tag filter changes.
+
+## Inbox bulk actions
+
+- Added multi-select checkboxes to the incident list.
+- Added bulk triage, resolve and dismiss actions through the tenant-checked status route.
+- Added a selection summary and clear action.
+- Labeled event checkboxes separately after the new selection controls exposed an ambiguous test selector.
