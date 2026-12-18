@@ -40,7 +40,7 @@ export default async function AdminPage() {
     .slice(0, 20)
     .map((job) => {
       const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string } : {};
-      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError };
+      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError, payload: job.payload, result: job.result, availableAt: job.availableAt, leaseUntil: job.leaseUntil, lockedBy: job.lockedBy };
     });
   const approvals: HuseApproval[] = jobs.flatMap((job) => {
     const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string; incidentId?: string; tenant?: string } : {};

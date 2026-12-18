@@ -712,3 +712,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Returns an ephemeral acknowledgement with an investigation link.
 - Does not start Savant analysis automatically.
 - Added signature, tenant-mapping, ingestion and rejection tests.
+
+## Huse job inspection
+
+- Added expandable Huse activity rows.
+- Shows persisted payload, result, last error, availability, lease expiry and worker identity.
+- Kept the table tenant-scoped and bounded.
