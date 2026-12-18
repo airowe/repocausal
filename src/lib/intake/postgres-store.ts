@@ -181,6 +181,12 @@ export class PostgresIncidentStore implements IncidentStore {
     return result.rows[0]?.payload ?? null;
   }
 
+  async pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const result = await this.db.query<{ id: string }>("DELETE FROM repocausal_tenant_archives WHERE archived_at < now() - ($1 * interval '1 day') AND ($2::text IS NULL OR tenant=$2) RETURNING id", [retentionDays, tenant ?? null]);
+    return result.rows.length;
+  }
+
   async prune(retentionDays: number, tenant?: string): Promise<number> {
     if (retentionDays < 1) throw new Error("Retention must be at least one day");
     const result = await this.db.query(`

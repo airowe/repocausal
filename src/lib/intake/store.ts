@@ -18,6 +18,7 @@ export interface IncidentStore {
   updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
   prune(retentionDays: number, tenant?: string): Promise<number>;
+  pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number>;
 }
 
 export class IncidentInbox implements IncidentStore {
@@ -248,6 +249,28 @@ export class IncidentInbox implements IncidentStore {
     } finally {
       await release();
     }
+  }
+
+  async pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const dir = path.join(this.root, "tenant-archives");
+    const cutoff = Date.now() - retentionDays * 86_400_000;
+    let removed = 0;
+    for (const name of await fs.readdir(dir).catch(() => [] as string[])) {
+      if (!name.endsWith(".json")) continue;
+      try {
+        const bundle = JSON.parse(await fs.readFile(path.join(dir, name), "utf8")) as { tenant?: string; exportedAt?: string };
+        if (tenant && bundle.tenant !== tenant) continue;
+        if (Date.parse(bundle.exportedAt ?? "") >= cutoff) continue;
+        await fs.rm(path.join(dir, name), { force: true });
+        const audit = path.join(this.root, "audit", "archive-deletions.jsonl");
+        await fs.mkdir(path.dirname(audit), { recursive: true, mode: 0o700 });
+        await fs.appendFile(audit, `${JSON.stringify({ archive: name, tenant: bundle.tenant ?? null, exportedAt: bundle.exportedAt ?? null, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
+`, { mode: 0o600 });
+        removed += 1;
+      } catch { /* skip malformed archive */ }
+    }
+    return removed;
   }
 
   async exportTenant(tenant: string): Promise<StoredIncident[]> {

@@ -29,5 +29,12 @@ describe("tenant data controls", () => {
     expect(await inbox.list(10, { tenant: "acme", includeMerged: true })).toHaveLength(0);
     expect(await inbox.list(10, { tenant: "other" })).toHaveLength(1);
     expect(await fs.readFile(path.join(root, "audit", "tenant-deletions.jsonl"), "utf8")).toContain("admin@example.com");
+    const archiveFile = path.join(root, "tenant-archives", path.basename(deleted.archivePath!));
+    const archiveBundle = JSON.parse(await fs.readFile(archiveFile, "utf8"));
+    archiveBundle.exportedAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    await fs.writeFile(archiveFile, JSON.stringify(archiveBundle));
+    expect(await inbox.pruneTenantArchives(1, "other")).toBe(0);
+    expect(await inbox.pruneTenantArchives(1, "acme")).toBe(1);
+    expect(await fs.readFile(path.join(root, "audit", "archive-deletions.jsonl"), "utf8")).toContain("retention:1d");
   });
 });

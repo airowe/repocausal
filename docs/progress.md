@@ -881,3 +881,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Uses Retry-After when supplied and bounded exponential delay otherwise.
 - Added an injectable retry base for deterministic tests.
 - Added a 503-then-success test.
+
+## Tenant archive retention
+
+- Added tenant-scoped archive pruning to filesystem and PostgreSQL stores.
+- Filesystem pruning writes an archive-deletion audit record.
+- The inbox prune script now reports incident and archive deletions together.
+- Added tenant-isolation coverage for archive pruning.
