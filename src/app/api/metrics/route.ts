@@ -3,7 +3,7 @@ import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { getQueueControl } from "@/lib/jobs/control";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
-import { oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
+import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +28,12 @@ export async function GET(request: Request) {
     }),
     ...Object.entries(oldestJobAgeSeconds(jobs)).map(([tenant, value]) => ({
       name: "repocausal_huse_oldest_job_age_seconds", help: "Age of the oldest queued or running job.", type: "gauge" as const, labels: { tenant }, value
+    })),
+    ...Object.entries(approvalWaitMetrics(jobs).counts).map(([tenant, value]) => ({
+      name: "repocausal_huse_approval_waiting", help: "Jobs waiting for human approval.", type: "gauge" as const, labels: { tenant }, value
+    })),
+    ...Object.entries(approvalWaitMetrics(jobs).oldestSeconds).map(([tenant, value]) => ({
+      name: "repocausal_huse_oldest_approval_age_seconds", help: "Age of the oldest job waiting for approval.", type: "gauge" as const, labels: { tenant }, value
     }))
   ];
   return new Response(formatPrometheus(samples), {

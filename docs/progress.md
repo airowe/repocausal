@@ -948,3 +948,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a per-tenant gauge for the oldest queued or running Huse job.
 - Exposed it through the bearer-protected Prometheus endpoint.
 - Added metric aggregation coverage.
+
+## Approval-queue metrics
+
+- Added per-tenant counts of Huse jobs waiting for human approval.
+- Added the oldest approval-waiting age gauge.
+- Excluded dead jobs from approval metrics.
+- Added aggregation coverage.
