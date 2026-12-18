@@ -650,3 +650,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Applied matching Hermes/source maps to React Native frames.
 - Kept binary dSYM and Flutter artifacts as metadata-only in the route.
 - Added an Android ProGuard end-to-end route test.
+
+## GitHub Actions artifact metadata
+
+- Collected structured artifact metadata from a completed GitHub Actions run.
+- Normalized artifact names, download URLs and digests into execution evidence.
+- Kept malformed metadata visible in the recorded command step rather than hiding it.
+- Added fake-runner coverage.

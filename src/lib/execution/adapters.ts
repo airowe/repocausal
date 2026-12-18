@@ -122,7 +122,14 @@ export class GitHubActionsAdapter extends BaseAdapter {
     steps.push({ phase: "wait", command: ["gh", "run", "watch", runId, "--exit-status"], ...step(watch) });
     const logs = await runner.run("gh", ["run", "view", runId, "--log"], { cwd: request.repositoryPath, timeoutMs: 60_000 });
     steps.push({ phase: "artifact", command: ["gh", "run", "view", runId, "--log"], ...step(logs) });
-    return this.evidence(request, steps, watch.exitCode === 0 ? "completed" : "failed", startedAt, { runId });
+    const artifactList = await runner.run("gh", ["run", "view", runId, "--json", "artifacts"], { cwd: request.repositoryPath, timeoutMs: 60_000 });
+    steps.push({ phase: "artifact", command: ["gh", "run", "view", runId, "--json", "artifacts"], ...step(artifactList) });
+    let artifacts: ExecutionEvidence["artifacts"] = [];
+    try {
+      const parsed = JSON.parse(artifactList.stdout) as { artifacts?: Array<{ name?: string; archive_download_url?: string; url?: string; digest?: string }> };
+      artifacts = (parsed.artifacts ?? []).slice(0, 50).map((artifact) => ({ name: artifact.name ?? "artifact", path: null, url: artifact.archive_download_url ?? artifact.url ?? null, digest: artifact.digest ?? null }));
+    } catch { /* malformed artifact metadata is visible in the recorded step */ }
+    return { ...this.evidence(request, steps, watch.exitCode === 0 ? "completed" : "failed", startedAt, { runId }), artifacts };
   }
 }
 

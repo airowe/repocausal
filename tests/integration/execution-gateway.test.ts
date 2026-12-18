@@ -102,6 +102,7 @@ describe("execution gateway", () => {
     const runner = new FakeRunner((executable, args) => {
       if (executable === "gh" && args[0] === "auth") return { exitCode: 0 };
       if (executable === "gh" && args[0] === "workflow") return { stdout: "https://github.com/example/repo/actions/runs/123" };
+      if (executable === "gh" && args[0] === "run" && args[1] === "view" && args.includes("--json")) return { stdout: JSON.stringify({ artifacts: [{ name: "test-report", archive_download_url: "https://example.com/artifact.zip", digest: "sha256:abc" }] }) };
       if (executable === "gh" && args[0] === "run" && args[1] === "view") return { stdout: "test log" };
       return {};
     });
@@ -114,6 +115,7 @@ describe("execution gateway", () => {
     expectExecutionEvidence(evidence, "github-actions");
     expect(evidence.status).toBe("completed");
     expect(evidence.metadata.runId).toBe("123");
+    expect(evidence.artifacts).toContainEqual({ name: "test-report", path: null, url: "https://example.com/artifact.zip", digest: "sha256:abc" });
     expect(runner.calls.some((call) => call.args.join(" ") === "workflow run verify.yml --ref main --raw-field case=RC-02")).toBe(true);
     expect(runner.calls.some((call) => call.args.join(" ") === "run watch 123 --exit-status")).toBe(true);
   });
