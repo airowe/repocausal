@@ -725,3 +725,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Retry enqueues a fresh job with the preserved payload plus source job, actor and timestamp.
 - Added an admin API and Retry action in the expanded activity row.
 - Added queue-level retry and tenant-mismatch tests.
+
+## Huse job cancellation
+
+- Added tenant-checked cancellation for queued or running Huse jobs.
+- Filesystem and PostgreSQL queues now mark cancelled work dead with an actor reason.
+- Added an admin API and Cancel action in the expanded activity row.
+- Added queue and tenant-isolation tests.

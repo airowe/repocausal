@@ -23,3 +23,18 @@ describe("Huse job retry", () => {
     expect(await retryJob(queue, original.id, "admin", "other")).toBeNull();
   });
 });
+
+describe("Huse job cancellation", () => {
+  it("cancels a queued job only for its tenant", async () => {
+    const { cancelJob } = await import("@/lib/jobs/cancel");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cancel-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const job = await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { stage: "received" } });
+    expect(await cancelJob(queue, job.id, "admin", "other")).toBeNull();
+    const cancelled = await cancelJob(queue, job.id, "admin@example.com", "acme");
+    expect(cancelled?.status).toBe("dead");
+    expect(cancelled?.lastError).toContain("admin@example.com");
+    expect(await queue.cancel(job.id)).toBeNull();
+  });
+});

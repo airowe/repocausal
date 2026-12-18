@@ -72,6 +72,11 @@ export class PostgresJobQueue implements DurableJobQueue {
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 
+  async cancel(id: string, reason = "cancelled by operator"): Promise<JobRecord | null> {
+    const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET status='dead', last_error=left($2,4000), locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING *", [id, reason]);
+    return result.rows[0] ? rowToJob(result.rows[0]) : null;
+  }
+
   async heartbeat(id: string, workerId: string, leaseMs = 60_000): Promise<JobRecord | null> {
     const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET lease_until=now()+($3 * interval '1 millisecond'), updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, leaseMs]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;

@@ -25,6 +25,7 @@ export interface DurableJobQueue {
   enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string }): Promise<JobRecord>;
   list(): Promise<JobRecord[]>;
   get(id: string): Promise<JobRecord | null>;
+  cancel(id: string, reason?: string): Promise<JobRecord | null>;
   runOnce<T>(handler: (job: JobRecord) => Promise<T>, options?: WorkerOptions): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }>;
 }
 
@@ -133,6 +134,17 @@ export class FileJobQueue implements DurableJobQueue {
       const failed = await this.fail(job.id, job.lockedBy!, message);
       return { job: failed ?? job, outcome: "failed", error: message };
     }
+  }
+
+  async cancel(id: string, reason = "cancelled by operator"): Promise<JobRecord | null> {
+    const release = await this.lock(id);
+    try {
+      const job = await this.read(id);
+      if (!job || !["queued", "running"].includes(job.status)) return null;
+      const next: JobRecord = { ...job, status: "dead", lastError: reason.slice(0, 4_000), leaseUntil: null, lockedBy: null, updatedAt: new Date(this.now()).toISOString() };
+      await this.write(next);
+      return next;
+    } finally { await release(); }
   }
 
   async list(): Promise<JobRecord[]> {
