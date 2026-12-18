@@ -767,3 +767,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Applied it to incident webhooks, mobile crashes, debug artifacts and Slack commands.
 - Returns `429` with `Retry-After`.
 - Added window-reset and file-permission coverage.
+
+## Session revocation
+
+- Added a private file-backed revocation store keyed by session-token hash.
+- `getSession` rejects revoked, unexpired sessions.
+- Logout revokes the current signed session before clearing the cookie.
+- Added expiry-pruning coverage and scoped the dynamic audit-file read for Turbopack tracing.
