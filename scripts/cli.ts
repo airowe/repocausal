@@ -128,6 +128,16 @@ mcp
   .description("Serve RepoCausal MCP tools over stdio")
   .action(() => serveMcp());
 
+const jobs = program.command("jobs").description("Durable Huse job administration");
+
+jobs
+  .command("prune")
+  .option("--days <count>", "terminal-job retention in days", process.env.REPOCAUSAL_JOB_RETENTION_DAYS ?? "30")
+  .action(async (options: { days: string }) => {
+    const removed = await (await getJobQueue()).pruneCompleted(Number(options.days));
+    console.log(`Removed ${removed} terminal job(s).`);
+  });
+
 const memory = program.command("memory").description("Remember and search causal incidents");
 
 memory

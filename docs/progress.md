@@ -753,3 +753,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added age-based pruning for quarantined mobile artifacts.
 - Exposed `mobile quarantine-prune` with an environment-backed default.
 - Added coverage proving expired artifacts are removed and recent artifacts are retained.
+
+## Durable job retention
+
+- Added terminal-job pruning to the durable queue contract.
+- Filesystem and PostgreSQL queues remove only succeeded or dead jobs beyond the retention threshold.
+- Added `jobs prune` with an environment-backed default.
+- Added retention and SQL coverage.

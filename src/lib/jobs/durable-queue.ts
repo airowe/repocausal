@@ -27,6 +27,7 @@ export interface DurableJobQueue {
   list(): Promise<JobRecord[]>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
+  pruneCompleted(retentionDays: number): Promise<number>;
   runOnce<T>(handler: (job: JobRecord) => Promise<T>, options?: WorkerOptions): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }>;
 }
 
@@ -147,6 +148,18 @@ export class FileJobQueue implements DurableJobQueue {
       await this.write(next);
       return next;
     } finally { await release(); }
+  }
+
+  async pruneCompleted(retentionDays: number): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const cutoff = this.now() - retentionDays * 86_400_000;
+    let removed = 0;
+    for (const job of await this.list()) {
+      if (!["succeeded", "dead"].includes(job.status) || Date.parse(job.updatedAt) >= cutoff) continue;
+      await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
+      removed += 1;
+    }
+    return removed;
   }
 
   async list(): Promise<JobRecord[]> {

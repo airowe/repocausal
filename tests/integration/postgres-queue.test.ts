@@ -35,6 +35,13 @@ describe("PostgreSQL job queue", () => {
     expect(run.result).toEqual({ ok: true });
   });
 
+  it("prunes terminal jobs by age", async () => {
+    const sql = new FakeSql((text) => text.includes("DELETE FROM repocausal_jobs") ? [{ id: row.id }] : []);
+    expect(await new PostgresJobQueue(sql).pruneCompleted(30)).toBe(1);
+    expect(sql.calls[0].text).toContain("status IN ('succeeded','dead')");
+    expect(sql.calls[0].values).toEqual([30]);
+  });
+
   it("keeps retry and dead-letter policy in SQL", async () => {
     const sql = new FakeSql(() => [{ ...row, status: "dead", last_error: "boom" }]);
     const failed = await new PostgresJobQueue(sql).fail(row.id, "worker", "boom");

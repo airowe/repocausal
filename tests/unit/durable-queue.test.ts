@@ -47,3 +47,20 @@ describe("durable investigation queue", () => {
     expect((await queue.claim({ workerId: "w" }))?.id).toBe(low.id);
   });
 });
+
+describe("durable job retention", () => {
+  it("removes only old terminal jobs", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    const done = await queue.enqueue({ type: "done", tenant: "acme", payload: {} });
+    const active = await queue.enqueue({ type: "active", tenant: "acme", payload: {} });
+    const claimed = await queue.claim({ workerId: "w" });
+    await queue.succeed(claimed!.id, "w", {});
+    now += 10 * 86_400_000;
+    expect(await queue.pruneCompleted(5)).toBe(1);
+    expect(await queue.get(done.id)).toBeNull();
+    expect(await queue.get(active.id)).not.toBeNull();
+  });
+});

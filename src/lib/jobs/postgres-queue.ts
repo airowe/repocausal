@@ -78,6 +78,12 @@ export class PostgresJobQueue implements DurableJobQueue {
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 
+  async pruneCompleted(retentionDays: number): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const result = await this.db.query("DELETE FROM repocausal_jobs WHERE status IN ('succeeded','dead') AND updated_at < now() - ($1 * interval '1 day') RETURNING id", [retentionDays]);
+    return result.rows.length;
+  }
+
   async heartbeat(id: string, workerId: string, leaseMs = 60_000): Promise<JobRecord | null> {
     const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET lease_until=now()+($3 * interval '1 millisecond'), updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, leaseMs]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
