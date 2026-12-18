@@ -16,7 +16,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const validated = await saml.validatePostResponseAsync({ SAMLResponse: response });
     if (!validated.profile) return NextResponse.json({ error: "SAML profile was not returned." }, { status: 401 });
     const identity = samlIdentity(validated.profile, await loadTeamMap());
-    const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
+    const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant, samlNameId: validated.profile.nameID, ...(validated.profile.sessionIndex ? { samlSessionIndex: validated.profile.sessionIndex } : {}) });
     const next = request.cookies.get("repocausal_saml_next")?.value ?? "/inbox";
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const redirect = NextResponse.redirect(new URL(destination, request.url));

@@ -15,8 +15,8 @@ afterEach(() => {
 
 describe("inbox sessions", () => {
   it("signs, verifies, expires and rejects tampered sessions", () => {
-    const token = createSession({ sub: "alice", role: "responder", tenant: "acme" }, 60);
-    expect(verifySession(token)).toMatchObject({ sub: "alice", role: "responder", tenant: "acme" });
+    const token = createSession({ sub: "alice", role: "responder", tenant: "acme", samlNameId: "alice@example.com", samlSessionIndex: "session-1" }, 60);
+    expect(verifySession(token)).toMatchObject({ sub: "alice", role: "responder", tenant: "acme", samlNameId: "alice@example.com", samlSessionIndex: "session-1" });
     const [payload, signature] = token.split(".");
     expect(verifySession(`${payload}x.${signature}`)).toBeNull();
     expect(verifySession(createSession({ sub: "alice", role: "responder", tenant: "acme" }, -1))).toBeNull();

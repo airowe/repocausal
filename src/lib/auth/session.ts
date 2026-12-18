@@ -11,6 +11,8 @@ export interface Session {
   role: Role;
   tenant: string;
   exp: number;
+  samlNameId?: string;
+  samlSessionIndex?: string;
 }
 
 export function authenticateAccessToken(token: string): Omit<Session, "exp"> | null {
@@ -39,7 +41,14 @@ export function verifySession(token: string | undefined): Session | null {
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<Session>;
     if (!parsed.sub || !parsed.role || !ROLES.includes(parsed.role) || typeof parsed.tenant !== "string" || !parsed.tenant || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { sub: parsed.sub, role: parsed.role, tenant: parsed.tenant, exp: parsed.exp };
+    return {
+      sub: parsed.sub,
+      role: parsed.role,
+      tenant: parsed.tenant,
+      exp: parsed.exp,
+      ...(typeof parsed.samlNameId === "string" ? { samlNameId: parsed.samlNameId } : {}),
+      ...(typeof parsed.samlSessionIndex === "string" ? { samlSessionIndex: parsed.samlSessionIndex } : {})
+    };
   } catch {
     return null;
   }

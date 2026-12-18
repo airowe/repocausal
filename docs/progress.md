@@ -627,3 +627,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Mapped SAML groups through the team map and tenant claims into signed sessions.
 - Added SAML login buttons when fully configured.
 - Added cache and identity-mapping tests. A live IdP round trip remains untested.
+
+## SAML single logout
+
+- Persisted SAML NameID and SessionIndex in signed sessions.
+- Added a SAML logout route using the validated node-saml logout request.
+- Clears the local session before redirecting to the IdP.
+- Falls back to local login redirect when SAML is unavailable.
+- Added session round-trip and logout-profile tests.
