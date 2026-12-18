@@ -961,3 +961,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a per-provider availability gauge with isolation labels.
 - Derived metrics from gateway descriptors without exposing unavailable reasons or credentials.
 - Added formatter coverage.
+
+## Tenant pause metrics
+
+- Added per-tenant Huse pause gauges derived from tenant policies and control records.
+- Added a deterministic formatter with unit coverage.

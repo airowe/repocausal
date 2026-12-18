@@ -6,6 +6,8 @@ import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
 import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
 import { providerAvailabilitySamples } from "@/lib/metrics/provider-metrics";
 import { createDefaultGateway } from "@/lib/execution/adapters";
+import { tenantPauseSamples } from "@/lib/metrics/control-metrics";
+import { loadTenantPolicies } from "@/lib/tenants/policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +16,8 @@ export async function GET(request: Request) {
   const token = process.env.REPOCAUSAL_METRICS_TOKEN;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
-  const [store, queue, control, providers] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), createDefaultGateway().providers()]);
+  const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), createDefaultGateway().providers(), loadTenantPolicies()]);
+  const tenantControls = Object.fromEntries(await Promise.all(Object.keys(policies).map(async (tenant) => [tenant, await getQueueControl(tenant)] as const)));
   const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
   const samples: MetricSample[] = [
     { name: "repocausal_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
@@ -39,6 +42,9 @@ export async function GET(request: Request) {
     })),
     ...providerAvailabilitySamples(providers).map((sample) => ({
       name: "repocausal_provider_available", help: "Whether an execution provider is available.", type: "gauge" as const, labels: { provider: sample.provider, isolation: sample.isolation }, value: sample.available
+    })),
+    ...tenantPauseSamples(tenantControls).map((sample) => ({
+      name: "repocausal_huse_tenant_queue_paused", help: "Whether a tenant Huse queue is paused.", type: "gauge" as const, labels: { tenant: sample.tenant }, value: sample.paused
     }))
   ];
   return new Response(formatPrometheus(samples), {
