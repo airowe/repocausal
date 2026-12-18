@@ -840,3 +840,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Workers stop claiming new jobs while paused and continue draining active work.
 - Added admin API and console pause/resume controls.
 - Added control-store and paused-worker coverage.
+
+## Tenant-scoped pause controls
+
+- Migrated queue control to a tenant-aware file with a global fallback.
+- Preserved legacy single-control records.
+- Workers and admin controls now read and write the active tenant's pause state.
+- Added isolation coverage for another tenant.

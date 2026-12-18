@@ -13,7 +13,7 @@ export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-  return NextResponse.json({ control: await getQueueControl() });
+  return NextResponse.json({ control: await getQueueControl(session.tenant) });
 }
 
 export async function PUT(request: Request) {
@@ -23,5 +23,5 @@ export async function PUT(request: Request) {
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "paused is required." }, { status: 400 });
-  return NextResponse.json({ control: await setQueueControl(body.data, session.sub) });
+  return NextResponse.json({ control: await setQueueControl(body.data, session.sub, session.tenant) });
 }

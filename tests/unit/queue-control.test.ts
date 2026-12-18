@@ -13,9 +13,10 @@ describe("Huse pause control", () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-control-"));
     tempDirs.push(root);
     const file = path.join(root, "control.json");
-    expect((await getQueueControl(file)).paused).toBe(false);
-    await setQueueControl({ paused: true, reason: "maintenance" }, "admin@example.com", file);
-    expect(await getQueueControl(file)).toMatchObject({ paused: true, reason: "maintenance", actor: "admin@example.com" });
+    expect((await getQueueControl("acme", file)).paused).toBe(false);
+    await setQueueControl({ paused: true, reason: "maintenance" }, "admin@example.com", "acme", file);
+    expect(await getQueueControl("acme", file)).toMatchObject({ paused: true, reason: "maintenance", actor: "admin@example.com" });
+    expect((await getQueueControl("other", file)).paused).toBe(false);
     expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
   });
 

@@ -2,24 +2,47 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
-const ControlSchema = z.object({
+const ControlEntrySchema = z.object({
   paused: z.boolean(),
   reason: z.string().nullable(),
   actor: z.string().nullable(),
   updatedAt: z.string()
 });
-export type QueueControl = z.infer<typeof ControlSchema>;
+export type QueueControl = z.infer<typeof ControlEntrySchema>;
+const FileSchema = z.object({
+  version: z.literal(1),
+  global: ControlEntrySchema.optional(),
+  tenants: z.record(z.string(), ControlEntrySchema).default({})
+});
+const EMPTY: QueueControl = { paused: false, reason: null, actor: null, updatedAt: new Date(0).toISOString() };
 
-export async function getQueueControl(file = process.env.REPOCAUSAL_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".repocausal", "jobs", "control.json")): Promise<QueueControl> {
-  try { return ControlSchema.parse(JSON.parse(await fs.readFile(/* turbopackIgnore: true */ file, "utf8"))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { paused: false, reason: null, actor: null, updatedAt: new Date(0).toISOString() }; throw error; }
+export async function getQueueControl(tenant?: string, file = process.env.REPOCAUSAL_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".repocausal", "jobs", "control.json")): Promise<QueueControl> {
+  const stored = await load(file);
+  if (!stored) return EMPTY;
+  if ("paused" in stored) return stored;
+  if (tenant && stored.tenants[tenant]) return stored.tenants[tenant];
+  return stored.global ?? EMPTY;
 }
 
-export async function setQueueControl(input: { paused: boolean; reason?: string | null }, actor: string, file = process.env.REPOCAUSAL_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".repocausal", "jobs", "control.json")): Promise<QueueControl> {
+export async function setQueueControl(input: { paused: boolean; reason?: string | null }, actor: string, tenant?: string, file = process.env.REPOCAUSAL_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".repocausal", "jobs", "control.json")): Promise<QueueControl> {
   const control: QueueControl = { paused: input.paused, reason: input.reason?.slice(0, 500) ?? null, actor, updatedAt: new Date().toISOString() };
+  const current = await load(file);
+  const next = current && "paused" in current
+    ? { version: 1 as const, global: current, tenants: tenant ? { [tenant]: control } : {} }
+    : current ?? { version: 1 as const, tenants: {} };
+  if (tenant) next.tenants[tenant] = control;
+  else next.global = control;
   await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const temp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(control, null, 2)}\n`, { mode: 0o600 });
+  await fs.writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
   await fs.rename(temp, file);
   return control;
+}
+
+async function load(file: string): Promise<(z.infer<typeof FileSchema>) | (QueueControl & { paused: boolean }) | null> {
+  try {
+    const parsed = JSON.parse(await fs.readFile(/* turbopackIgnore: true */ file, "utf8")) as unknown;
+    if (parsed && typeof parsed === "object" && "paused" in parsed) return ControlEntrySchema.parse(parsed);
+    return FileSchema.parse(parsed);
+  } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 }

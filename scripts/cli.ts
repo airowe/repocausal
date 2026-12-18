@@ -236,7 +236,7 @@ huse
     const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
     const maxJobs = Number(options.maxJobs);
     const pollMs = Number(options.pollMs);
-    const control = await getQueueControl();
+    const control = await getQueueControl(options.tenant);
     if (control.paused) console.log(`Huse queue is paused: ${control.reason ?? "no reason recorded"}`);
     let stopped = false;
     process.once("SIGINT", () => { stopped = true; });
