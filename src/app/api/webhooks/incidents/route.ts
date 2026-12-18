@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
@@ -12,6 +13,8 @@ export const maxDuration = 30;
 const MAX_BODY_BYTES = 1_000_000;
 
 export async function POST(request: Request) {
+  const limited = await enforceRateLimit(request, "webhook");
+  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Webhook payload must be JSON." }, { status: 415 });
   }

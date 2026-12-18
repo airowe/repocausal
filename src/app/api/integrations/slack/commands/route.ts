@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { incidentFromSlack, parseSlackCommand, slackAcknowledgement, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
 
@@ -7,6 +8,8 @@ export const dynamic = "force-dynamic";
 const MAX_BODY = 100_000;
 
 export async function POST(request: Request) {
+  const limited = await enforceRateLimit(request, "webhook");
+  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/x-www-form-urlencoded")) return NextResponse.json({ error: "Slack commands must be form encoded." }, { status: 415 });
   const raw = await request.text();
   if (Buffer.byteLength(raw) > MAX_BODY) return NextResponse.json({ error: "Slack command is too large." }, { status: 413 });

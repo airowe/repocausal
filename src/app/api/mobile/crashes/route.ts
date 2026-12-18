@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { z } from "zod";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
@@ -26,6 +27,8 @@ const CrashSchema = z.object({
 }).passthrough();
 
 export async function POST(request: Request) {
+  const limited = await enforceRateLimit(request, "webhook");
+  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/json")) return NextResponse.json({ error: "Crash payload must be JSON." }, { status: 415 });
   const raw = await request.text();
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Crash payload is too large." }, { status: 413 });

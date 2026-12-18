@@ -760,3 +760,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Filesystem and PostgreSQL queues remove only succeeded or dead jobs beyond the retention threshold.
 - Added `jobs prune` with an environment-backed default.
 - Added retention and SQL coverage.
+
+## Webhook rate limiting
+
+- Added a cross-process file-backed fixed-window rate limiter with atomic locks.
+- Applied it to incident webhooks, mobile crashes, debug artifacts and Slack commands.
+- Returns `429` with `Retry-After`.
+- Added window-reset and file-permission coverage.
