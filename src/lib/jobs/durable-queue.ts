@@ -71,7 +71,7 @@ export class FileJobQueue implements DurableJobQueue {
     const workerId = input.workerId ?? `worker-${process.pid}`;
     const leaseMs = input.leaseMs ?? 60_000;
     const now = this.now();
-    for (const job of (await this.list()).sort((left, right) => right.priority - left.priority || left.createdAt.localeCompare(right.createdAt))) {
+    for (const job of (await this.list()).sort((left, right) => effectivePriority(right, now) - effectivePriority(left, now) || left.createdAt.localeCompare(right.createdAt))) {
       if (input.tenant && job.tenant !== input.tenant) continue;
       if (!["queued", "running"].includes(job.status)) continue;
       if (Date.parse(job.availableAt) > now) continue;
@@ -217,4 +217,9 @@ export class FileJobQueue implements DurableJobQueue {
     }
     throw new Error("Job lock timeout");
   }
+}
+
+export function effectivePriority(job: JobRecord, now = Date.now()): number {
+  const waitHours = Math.max(0, (now - Date.parse(job.createdAt)) / 3_600_000);
+  return job.priority + Math.min(20, Math.floor(waitHours));
 }

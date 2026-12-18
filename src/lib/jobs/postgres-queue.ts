@@ -64,7 +64,7 @@ export class PostgresJobQueue implements DurableJobQueue {
         WHERE status IN ('queued','running') AND available_at <= now()
           AND ($3::text IS NULL OR tenant=$3)
           AND (status='queued' OR lease_until IS NULL OR lease_until < now())
-        ORDER BY priority DESC, created_at, id
+        ORDER BY priority + LEAST(20, GREATEST(0, EXTRACT(EPOCH FROM (now() - created_at)) / 3600)) DESC, created_at, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE repocausal_jobs AS job SET

@@ -936,3 +936,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a bounded text exposition formatter with label and help escaping.
 - Added a bearer-protected `/api/metrics` route for incidents and Huse jobs by tenant/status, air-gap state and queue pause state.
 - Added formatter coverage. Scraping remains disabled until an operator sets `REPOCAUSAL_METRICS_TOKEN`.
+
+## Starvation-resistant Huse scheduling
+
+- Added a capped wait-time bonus to effective job priority.
+- Applied it to filesystem claims and PostgreSQL `SKIP LOCKED` ordering.
+- Added a test proving old low-priority work can outrank a newer higher-priority job.

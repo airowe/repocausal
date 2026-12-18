@@ -76,3 +76,16 @@ describe("tenant-scoped worker claims", () => {
     expect((await queue.claim({ workerId: "w", tenant: "other" }))?.id).toBe(other.id);
   });
 });
+
+describe("priority aging", () => {
+  it("lets sufficiently old low-priority work beat a newer high-priority job", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    const low = await queue.enqueue({ type: "low", tenant: "acme", payload: {}, priority: 0 });
+    now += 30 * 3_600_000;
+    await queue.enqueue({ type: "high", tenant: "acme", payload: {}, priority: 15 });
+    expect((await queue.claim({ workerId: "w" }))?.id).toBe(low.id);
+  });
+});
