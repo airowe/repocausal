@@ -1,9 +1,10 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { IncidentInbox } from "@/lib/intake/store";
+import { EvidenceLedger } from "./evidence-ledger";
 
 export interface AuditEntry {
-  type: "incident-status" | "retention-deletion";
+  type: "incident-status" | "retention-deletion" | "evidence-ledger";
   at: string;
   actor: string | null;
   tenant: string | null;
@@ -50,6 +51,20 @@ export async function collectAuditEntries(inboxRoot = process.env.REPOCAUSAL_INB
         detail: `Deleted after last seen ${record.lastSeenAt ?? "unknown"} (${record.reason ?? "retention"})`
       });
     } catch { /* preserve no malformed audit line as trusted data */ }
+  }
+  const ledger = await new EvidenceLedger().read().catch(() => []);
+  for (const entry of ledger) {
+    entries.push({
+      type: "evidence-ledger",
+      at: entry.at,
+      actor: entry.actor,
+      tenant: entry.tenant,
+      incidentId: entry.subject,
+      title: entry.kind,
+      source: "evidence-ledger",
+      status: null,
+      detail: `${entry.kind} · sequence ${entry.sequence} · payload ${entry.payloadHash.slice(0, 12)}`
+    });
   }
   return entries.sort((left, right) => right.at.localeCompare(left.at));
 }

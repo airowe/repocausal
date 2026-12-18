@@ -971,3 +971,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a tenant/source incident gauge to the Prometheus endpoint.
 - Source labels distinguish Slack, crash, GitHub, Datadog and other normalized intake paths.
+
+## Unified audit export
+
+- Merged attested evidence-ledger records into the audit export.
+- Admin changes and notification deliveries now appear alongside inbox status history and retention deletions.
+- Added tenant-filtered ledger coverage.
