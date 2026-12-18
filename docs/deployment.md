@@ -145,3 +145,15 @@ Set `REPOCAUSAL_REGIONS` to a JSON object describing regions and `REPOCAUSAL_TEN
 ```
 
 `REPOCAUSAL_TENANT_REGIONS` accepts `{"acme":"eu"}`. Each regional PostgreSQL URL gets its own pool, and filesystem fallback uses the region's inbox directory. Unknown tenants use `defaultRegion`.
+
+## Edge host routing
+
+`src/proxy.ts` can redirect aliased hostnames to canonical regional hosts. It is disabled unless `REPOCAUSAL_REGION_ROUTING=redirect`.
+
+```bash
+REPOCAUSAL_REGION_ROUTING=redirect
+REPOCAUSAL_REGION_HOSTS='{"us":"us.example.com","eu":"eu.example.com"}'
+REPOCAUSAL_HOST_REGION_ALIASES='{"app.example.com":"eu"}'
+```
+
+Only `GET` and `HEAD` are redirected. Health checks and Next.js assets are excluded, and a canonical host is never redirected again. Tenant data routing remains separate.

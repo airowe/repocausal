@@ -916,3 +916,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Constrained both artifact paths to `REPOCAUSAL_ROOT` with realpath traversal checks.
 - Added authorized-path tests.
 - No live crash artifact or device session was available for an end-to-end native run.
+
+## Edge regional host routing
+
+- Added opt-in proxy redirects from aliased hosts to canonical regional hosts.
+- Preserved path and query with a permanent redirect.
+- Restricted redirects to safe methods and excluded health/assets.
+- Added loop-safe and disabled-mode tests.
