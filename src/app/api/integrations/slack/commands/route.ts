@@ -27,11 +27,18 @@ export async function POST(request: Request) {
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
-    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
+    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
     if (intent.kind === "approve") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
+    }
+    if (intent.kind === "assign") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to assign incidents from Slack." }, { status: 403 });
+      const store = await getIncidentStore(tenant);
+      if (!("assign" in store) || typeof store.assign !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident assignment is unavailable." }, { status: 501 });
+      const assigned = await (store as { assign: (id: string, assignee: string | null, actor: string, tenant: string) => Promise<{ assignee: string | null } | null> }).assign(intent.incidentId, intent.assignee, `slack:${command.userName}`, tenant);
+      return NextResponse.json({ response_type: "ephemeral", text: assigned ? `${intent.incidentId} assigned to ${assigned.assignee}.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "retry") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to retry Huse jobs from Slack." }, { status: 403 });

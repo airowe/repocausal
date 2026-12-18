@@ -1032,3 +1032,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca retry <incidentId>` for authorized Slack approvers.
 - Re-enqueues failed or dead tenant Huse jobs with preserved priority.
 - Updated Slack help and intent parsing coverage.
+
+## Slack incident assignment
+
+- Added `/rca assign <incidentId> <owner>` for authorized Slack approvers.
+- Reuses tenant-scoped inbox assignment and reports the updated owner.
+- Updated Slack help and intent parsing coverage.
