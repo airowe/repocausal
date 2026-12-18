@@ -605,3 +605,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Enqueues the publishing stage exactly once with approver identity and timestamp.
 - Exposed `commander approve` in the CLI.
 - Verified the approval-to-completion path in the offline commander integration test.
+
+## Inbox assignee filtering
+
+- Added an assignee filter with all, unassigned and known-owner options.
+- Included assignee and note text in incident search.
+- Reset pagination when the assignee filter changes.

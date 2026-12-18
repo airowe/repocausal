@@ -16,6 +16,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [items, setItems] = useState(incidents);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [sort, setSort] = useState<InboxSort>("newest");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -33,10 +34,12 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [collaboration, setCollaboration] = useState(false);
   const canRespond = role === "responder" || role === "admin";
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
+  const assignees = useMemo(() => [...new Set(items.map((incident) => incident.assignee).filter((value): value is string => Boolean(value)))].sort(), [items]);
   const filtered = items.filter((incident) => {
     const matchesSource = source === "all" || incident.source === source;
-    const haystack = `${incident.title} ${incident.description} ${incident.service ?? ""} ${incident.repositoryHint ?? ""} ${incident.stackTrace ?? ""}`.toLowerCase();
-    return matchesSource && haystack.includes(query.toLowerCase());
+    const matchesAssignee = assigneeFilter === "all" || (assigneeFilter === "unassigned" ? !incident.assignee : incident.assignee === assigneeFilter);
+    const haystack = `${incident.title} ${incident.description} ${incident.service ?? ""} ${incident.repositoryHint ?? ""} ${incident.stackTrace ?? ""} ${incident.assignee ?? ""} ${incident.notes.map((note) => note.body).join(" ")}`.toLowerCase();
+    return matchesSource && matchesAssignee && haystack.includes(query.toLowerCase());
   });
   const sorted = sortIncidents(filtered, sort);
   const visible = paginateInbox(sorted, page, pageSize);
@@ -227,6 +230,11 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   <button key={item} onClick={() => { setSource(item); setPage(1); }} className={cn("shrink-0 rounded border px-1.5 py-1 text-[9px] capitalize", source === item ? "border-amber/30 bg-amber/10 text-amber" : "border-line text-faint hover:text-muted")}>{item}</button>
                 ))}
               </div>
+              <select aria-label="Filter by assignee" value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-7 w-full rounded border border-line bg-[#080b0f] px-1.5 text-[9px] text-muted">
+                <option value="all">All assignees</option>
+                <option value="unassigned">Unassigned</option>
+                {assignees.map((assignee) => <option key={assignee} value={assignee}>{assignee}</option>)}
+              </select>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
               {visible.items.map((incident) => (
