@@ -6,6 +6,7 @@ import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { IncidentCommander } from "@/lib/commander/incident-commander";
 import { getQueueControl, setQueueControl } from "@/lib/jobs/control";
 import { cancelJob } from "@/lib/jobs/cancel";
+import { retryJob } from "@/lib/jobs/retry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,11 +27,19 @@ export async function POST(request: Request) {
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
-    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
+    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
     if (intent.kind === "approve") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
+    }
+    if (intent.kind === "retry") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to retry Huse jobs from Slack." }, { status: 403 });
+      const queue = await getJobQueue();
+      const candidates = (await queue.list()).filter((job) => job.tenant === tenant && ["failed", "dead"].includes(job.status) && job.payload && typeof job.payload === "object" && (job.payload as { incidentId?: string }).incidentId === intent.incidentId);
+      let retried = 0;
+      for (const job of candidates) if (await retryJob(queue, job.id, `slack:${command.userName}`, tenant)) retried += 1;
+      return NextResponse.json({ response_type: "ephemeral", text: retried ? `Queued ${retried} Huse retry job(s) for ${intent.incidentId}.` : `No retryable Huse jobs found for ${intent.incidentId}.` });
     }
     if (intent.kind === "cancel") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to cancel Huse jobs from Slack." }, { status: 403 });

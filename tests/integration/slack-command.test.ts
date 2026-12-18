@@ -46,6 +46,7 @@ describe("Slack RCA command", () => {
     expect(parseSlackIntent("resume")).toEqual({ kind: "resume" });
     expect(parseSlackIntent("queue")).toEqual({ kind: "queue" });
     expect(parseSlackIntent("cancel incident-123")).toEqual({ kind: "cancel", incidentId: "incident-123" });
+    expect(parseSlackIntent("retry incident-123")).toEqual({ kind: "retry", incidentId: "incident-123" });
     expect(slackCanApprove("U1", "U1,U2")).toBe(true);
     expect(slackCanApprove("U3", "U1,U2")).toBe(false);
     expect(slackCanApprove("U1", undefined)).toBe(false);

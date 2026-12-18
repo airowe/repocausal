@@ -66,7 +66,8 @@ export type SlackIntent =
   | { kind: "pause" }
   | { kind: "resume" }
   | { kind: "queue" }
-  | { kind: "cancel"; incidentId: string };
+  | { kind: "cancel"; incidentId: string }
+  | { kind: "retry"; incidentId: string };
 
 export function parseSlackIntent(text: string): SlackIntent {
   const value = text.trim();
@@ -80,6 +81,8 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (/^queue$/i.test(value)) return { kind: "queue" };
   const cancel = /^cancel\s+([A-Za-z0-9._-]+)$/i.exec(value);
   if (cancel) return { kind: "cancel", incidentId: cancel[1] };
+  const retry = /^retry\s+([A-Za-z0-9._-]+)$/i.exec(value);
+  if (retry) return { kind: "retry", incidentId: retry[1] };
   return { kind: "intake", text: value };
 }
 

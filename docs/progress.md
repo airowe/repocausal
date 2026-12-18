@@ -1026,3 +1026,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca cancel <incidentId>` for authorized Slack approvers.
 - Cancels queued or running tenant Huse jobs and reports the count.
 - Updated Slack help and intent parsing coverage.
+
+## Slack job retry
+
+- Added `/rca retry <incidentId>` for authorized Slack approvers.
+- Re-enqueues failed or dead tenant Huse jobs with preserved priority.
+- Updated Slack help and intent parsing coverage.
