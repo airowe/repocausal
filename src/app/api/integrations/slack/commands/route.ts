@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
 import { getIncidentStore } from "@/lib/intake/store-factory";
-import { incidentFromSlack, parseSlackCommand, slackAcknowledgement, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
+import { incidentFromSlack, parseSlackCommand, parseSlackIntent, slackAcknowledgement, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
+import { getJobQueue } from "@/lib/jobs/queue-factory";
+import { IncidentCommander } from "@/lib/commander/incident-commander";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +23,19 @@ export async function POST(request: Request) {
     const tenant = tenantForSlackTeam(command.teamId);
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
-    const signal = incidentFromSlack(command);
+    const intent = parseSlackIntent(command.text);
+    if (intent.kind === "approve") {
+      const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
+      return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
+    }
+    if (intent.kind === "status") {
+      const jobs = (await (await getJobQueue()).list()).filter((job) => {
+        const payload = job.payload && typeof job.payload === "object" ? job.payload as { incidentId?: string; tenant?: string; stage?: string } : {};
+        return payload.incidentId === intent.incidentId && job.tenant === tenant;
+      });
+      return NextResponse.json({ response_type: "ephemeral", text: jobs.length ? jobs.map((job) => { const payload = job.payload as { stage?: string }; return `${payload.stage ?? job.type}: ${job.status} (attempts ${job.attempts}, priority ${job.priority})`; }).join("\n") : `No Huse jobs found for ${intent.incidentId}.` });
+    }
+    const signal = incidentFromSlack({ ...command, text: intent.text });
     const stored = await (await getIncidentStore(tenant)).ingest(signal, { slack: command }, tenant);
     return NextResponse.json(slackAcknowledgement({ incidentId: stored.id, title: stored.title, tenant, url: new URL(`/?intake=${stored.id}`, request.url).toString() }));
   } catch (error) {

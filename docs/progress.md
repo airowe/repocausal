@@ -983,3 +983,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an admin-only, tenant-filtered audit export route.
 - Exposed Markdown and JSON downloads beside tenant data controls.
 - Reused the unified audit export containing inbox history, retention deletions and attested ledger entries.
+
+## Slack Huse operations
+
+- Added `/rca approve <incidentId>` to release an awaiting Huse approval.
+- Added `/rca status <incidentId>` for tenant-scoped job state.
+- Kept free-text Slack commands on the existing incident-intake path.
+- Added intent parsing coverage.

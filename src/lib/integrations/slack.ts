@@ -56,3 +56,17 @@ export function slackAcknowledgement(input: { incidentId: string; title: string;
     ]
   };
 }
+
+export type SlackIntent =
+  | { kind: "intake"; text: string }
+  | { kind: "approve"; incidentId: string }
+  | { kind: "status"; incidentId: string };
+
+export function parseSlackIntent(text: string): SlackIntent {
+  const value = text.trim();
+  const approve = /^approve\s+([A-Za-z0-9._-]+)$/i.exec(value);
+  if (approve) return { kind: "approve", incidentId: approve[1] };
+  const status = /^status\s+([A-Za-z0-9._-]+)$/i.exec(value);
+  if (status) return { kind: "status", incidentId: status[1] };
+  return { kind: "intake", text: value };
+}
