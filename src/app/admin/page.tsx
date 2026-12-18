@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, BarChart3, Database, Inbox, KeyRound, LockKeyhole, ServerCog, ShieldCheck, Workflow } from "lucide-react";
 import { requireSession } from "@/lib/auth/server";
 import { oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { samlConfigFromEnv } from "@/lib/auth/saml";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { collectAuditEntries } from "@/lib/audit/export";
@@ -33,6 +34,7 @@ export default async function AdminPage() {
   const postgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL);
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
+  const saml = samlConfigFromEnv();
   const webhook = Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET);
   const retention = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   const readyProviders = providers.filter((provider) => provider.available).length;
@@ -92,6 +94,15 @@ export default async function AdminPage() {
         <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
 
         <TeamMapEditor initial={teamMap} />
+
+        <section className="panel rounded-lg p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[12px] font-medium text-ink">SSO posture</h2><div className="flex gap-1"><Badge variant={oidc ? "green" : "outline"}>OIDC {oidc ? "configured" : "off"}</Badge><Badge variant={saml ? "cyan" : "outline"}>SAML metadata {saml ? "configured" : "off"}</Badge></div></div>
+          <p className="mt-2 text-[10px] leading-4 text-faint">OIDC supports PKCE login, group mapping and federated logout. SAML currently publishes service-provider metadata only.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {saml && <a href="/api/auth/saml/metadata" className="text-[9px] text-cyan hover:underline">Download SP metadata</a>}
+            <span className="text-[9px] text-amber">SAML assertion login is disabled until signature, audience, recipient, replay and time-window validation are implemented and tested.</span>
+          </div>
+        </section>
 
         <section className="rounded border border-amber/20 bg-amber/[0.04] p-3 text-[10px] leading-4 text-amber">
           Webhook authentication is {webhook ? "configured" : "not configured"}. Configure a shared or vendor-specific secret before exposing the intake endpoint publicly.

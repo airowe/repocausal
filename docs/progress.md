@@ -611,3 +611,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an assignee filter with all, unassigned and known-owner options.
 - Included assignee and note text in incident search.
 - Reset pagination when the assignee filter changes.
+
+## SSO administration posture
+
+- Added an admin SSO panel for OIDC and SAML metadata configuration.
+- Linked the SAML service-provider metadata download when configured.
+- Kept SAML assertion login explicitly disabled pending full signed-assertion validation.
+- Added browser coverage for the panel.
