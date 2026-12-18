@@ -24,6 +24,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notifyState, setNotifyState] = useState<string | null>(null);
+  const [notifyDecision, setNotifyDecision] = useState<{ decision: string; sinkIds: string[]; reasons: string[] } | null>(null);
   const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
   const [mergeTargetId, setMergeTargetId] = useState("");
   const [grouping, setGrouping] = useState(false);
@@ -64,6 +65,22 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
     }
   }
 
+  async function previewNotifications() {
+    if (!selected) return;
+    setNotifyState("previewing…");
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/inbox/${selected.id}/notify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dryRun: true }) });
+      const payload = await response.json() as { decision?: { decision: string; sinkIds: string[]; reasons: string[] }; error?: string };
+      if (!response.ok && !payload.decision) throw new Error(payload.error ?? `Preview failed with ${response.status}`);
+      setNotifyDecision(payload.decision ?? null);
+      setNotifyState(null);
+    } catch (error) {
+      setNotifyState(null);
+      setActionError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   async function notifySinks() {
     if (!selected) return;
     setNotifyState("sending…");
@@ -73,6 +90,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       const payload = await response.json() as { delivered?: number; results?: Array<{ sink: string; ok: boolean }>; error?: string };
       if (!response.ok) throw new Error(payload.error ?? `Notify failed with ${response.status}`);
       setNotifyState(`${payload.delivered ?? 0}/${payload.results?.length ?? 0} sinks delivered`);
+      setNotifyDecision(null);
     } catch (error) {
       setNotifyState(null);
       setActionError(error instanceof Error ? error.message : String(error));
@@ -250,12 +268,14 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                       </Button>
                     ))}
                     <Button variant="secondary" size="sm" onClick={copyBrief}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy brief"}</Button>
-                    <Button variant="secondary" size="sm" disabled={!canRespond || notifyState === "sending…"} onClick={notifySinks}>{notifyState === "sending…" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {notifyState ?? "Notify sinks"}</Button>
+                    <Button variant="secondary" size="sm" disabled={!canRespond || notifyState !== null} onClick={previewNotifications}>{notifyState === "previewing…" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Preview notify</Button>
+                    {notifyDecision && notifyDecision.decision !== "suppress" && <Button variant="amber" size="sm" disabled={!canRespond || notifyState === "sending…"} onClick={notifySinks}>{notifyState === "sending…" ? <Loader2 className="animate-spin" /> : null} {notifyDecision.decision === "approval-required" ? "Approve and send" : "Send"}</Button>}
                     <Button asChild variant="amber" size="sm"><Link href={`/?intake=${selected.id}`}>Investigate</Link></Button>
                   </div>
                 </div>
 
                 {actionError && <div className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
+                {notifyDecision && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[9px] text-muted"><span className="mono uppercase text-amber">{notifyDecision.decision}</span> · sinks {notifyDecision.sinkIds.join(", ") || "none"} · {notifyDecision.reasons.join("; ")}</div>}
                 {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">

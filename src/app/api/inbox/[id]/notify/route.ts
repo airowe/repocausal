@@ -35,8 +35,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   };
   const decision = evaluateNotificationPolicy({ policy: loadNotificationPolicy(), incident: notification, availableSinkIds: sinks.map((sink) => sink.id), approved: body.approved });
   if (decision.decision === "suppress") return NextResponse.json({ decision, results: [], delivered: 0 });
-  if (decision.decision === "approval-required") return NextResponse.json({ decision, error: "Notification policy requires explicit approval." }, { status: 409 });
   if (body.dryRun) return NextResponse.json({ decision, dryRun: true, results: [], delivered: 0 });
+  if (decision.decision === "approval-required") return NextResponse.json({ decision, error: "Notification policy requires explicit approval." }, { status: 409 });
   const results = await dispatchNotifications(notification, sinks.filter((sink) => decision.sinkIds.includes(sink.id)));
   const delivered = results.filter((item) => item.ok).length;
   let auditRecorded = true;

@@ -202,6 +202,8 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.getByRole("button", { name: "Unlock inbox" }).click();
     await expect(page.getByText("Incident inbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
+    await page.getByRole("button", { name: "Preview notify" }).click();
+    await expect(page.getByText(/notify · sinks slack/)).toBeVisible();
     await expect(page.getByText(/1-1 of 1/)).toBeVisible();
     await expect(page.getByLabel("Sort incidents")).toBeVisible();
     await expect(page.getByText(/inbox-admin · admin/)).toBeVisible();

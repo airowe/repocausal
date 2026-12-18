@@ -585,3 +585,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Supports tenant, bounded stage count and JSON output.
 - Stops at approval, waiting, completion, failure or an empty queue.
 - Verified against the RC-02 replay through the approval gate without external publication.
+
+## Notification preview
+
+- Changed inbox notification delivery to a two-step preview and explicit send/approval action.
+- Dry runs report the policy decision, selected sinks and reasons without contacting a sink.
+- Added browser coverage with a configured Slack sink.
