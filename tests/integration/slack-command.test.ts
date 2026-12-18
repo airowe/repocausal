@@ -5,7 +5,7 @@ import path from "node:path";
 import { createHmac } from "node:crypto";
 import { POST } from "@/app/api/integrations/slack/commands/route";
 import { IncidentInbox } from "@/lib/intake/store";
-import { parseSlackIntent } from "@/lib/integrations/slack";
+import { parseSlackIntent, slackCanApprove } from "@/lib/integrations/slack";
 
 let root = "";
 const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.REPOCAUSAL_INBOX_DIR, tenants: process.env.REPOCAUSAL_SLACK_TEAM_TENANTS };
@@ -42,5 +42,8 @@ describe("Slack RCA command", () => {
     expect(parseSlackIntent("status incident-123")).toEqual({ kind: "status", incidentId: "incident-123" });
     expect(parseSlackIntent("checkout crashes")).toEqual({ kind: "intake", text: "checkout crashes" });
     expect(parseSlackIntent("help")).toEqual({ kind: "help" });
+    expect(slackCanApprove("U1", "U1,U2")).toBe(true);
+    expect(slackCanApprove("U3", "U1,U2")).toBe(false);
+    expect(slackCanApprove("U1", undefined)).toBe(false);
   });
 });

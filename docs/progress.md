@@ -1002,3 +1002,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an explicit `help` intent so `/rca help` no longer becomes a bogus incident.
 - Returned an ephemeral command reference for intake hints, approval and status.
 - Added intent parsing coverage.
+
+## Slack approval authorization
+
+- Restricted Slack Huse approvals to an explicit Slack user allowlist.
+- Fails closed when the allowlist is unset.
+- Added allowlist coverage for allowed, denied and unconfigured cases.

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
 import { getIncidentStore } from "@/lib/intake/store-factory";
-import { incidentFromSlack, parseSlackCommand, parseSlackIntent, slackAcknowledgement, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
+import { incidentFromSlack, parseSlackCommand, parseSlackIntent, slackAcknowledgement, slackCanApprove, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { IncidentCommander } from "@/lib/commander/incident-commander";
 
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     const intent = parseSlackIntent(command.text);
     if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`" });
     if (intent.kind === "approve") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
     }

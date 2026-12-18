@@ -73,3 +73,7 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (/^help$/i.test(value)) return { kind: "help" };
   return { kind: "intake", text: value };
 }
+
+export function slackCanApprove(userId: string, allowlist = process.env.REPOCAUSAL_SLACK_APPROVER_IDS): boolean {
+  return Boolean(userId && allowlist?.split(",").map((item) => item.trim()).filter(Boolean).includes(userId));
+}
