@@ -18,6 +18,7 @@ export interface OidcDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
   userinfo_endpoint: string;
+  end_session_endpoint: string | null;
   issuer: string;
 }
 
@@ -55,7 +56,15 @@ export async function discoverOidc(config: OidcConfig, fetchImpl: typeof fetch =
   if (!response.ok) throw new Error(`OIDC discovery returned ${response.status}`);
   const value = await response.json() as Partial<OidcDiscovery>;
   if (!value.authorization_endpoint || !value.token_endpoint || !value.userinfo_endpoint) throw new Error("OIDC discovery is missing required endpoints");
-  return { issuer: value.issuer ?? config.issuer, authorization_endpoint: value.authorization_endpoint, token_endpoint: value.token_endpoint, userinfo_endpoint: value.userinfo_endpoint };
+  return { issuer: value.issuer ?? config.issuer, authorization_endpoint: value.authorization_endpoint, token_endpoint: value.token_endpoint, userinfo_endpoint: value.userinfo_endpoint, end_session_endpoint: typeof (value as Record<string, unknown>).end_session_endpoint === "string" ? String((value as Record<string, unknown>).end_session_endpoint) : null };
+}
+
+export function buildOidcLogoutUrl(config: OidcConfig, discovery: OidcDiscovery, postLogoutRedirectUri: string): string | null {
+  if (!discovery.end_session_endpoint) return null;
+  const url = new URL(discovery.end_session_endpoint);
+  url.searchParams.set("client_id", config.clientId);
+  url.searchParams.set("post_logout_redirect_uri", postLogoutRedirectUri);
+  return url.toString();
 }
 
 export function createOidcAuthorization(input: { discovery: OidcDiscovery; config: OidcConfig }): { url: string; state: string; verifier: string } {

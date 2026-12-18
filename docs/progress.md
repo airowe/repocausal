@@ -591,3 +591,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Changed inbox notification delivery to a two-step preview and explicit send/approval action.
 - Dry runs report the policy decision, selected sinks and reasons without contacting a sink.
 - Added browser coverage with a configured Slack sink.
+
+## Federated logout
+
+- Added OIDC end-session discovery and RP-initiated logout URL generation.
+- Clears the local signed session before redirecting to the identity provider.
+- Falls back to local logout if discovery fails or the provider lacks an end-session endpoint.
+- Added logout URL and discovery tests.

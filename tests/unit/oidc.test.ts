@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { completeOidcLogin, createOidcAuthorization, discoverOidc, mapOidcUser, oidcConfigFromEnv, type OidcConfig, type OidcDiscovery } from "@/lib/auth/oidc";
+import { buildOidcLogoutUrl, completeOidcLogin, createOidcAuthorization, discoverOidc, mapOidcUser, oidcConfigFromEnv, type OidcConfig, type OidcDiscovery } from "@/lib/auth/oidc";
 
 const previous = { ...process.env };
 beforeEach(() => {
@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => { process.env = { ...previous }; });
 
-const discovery: OidcDiscovery = { issuer: "https://id.example", authorization_endpoint: "https://id.example/auth", token_endpoint: "https://id.example/token", userinfo_endpoint: "https://id.example/userinfo" };
+const discovery: OidcDiscovery = { issuer: "https://id.example", authorization_endpoint: "https://id.example/auth", token_endpoint: "https://id.example/token", userinfo_endpoint: "https://id.example/userinfo", end_session_endpoint: "https://id.example/logout" };
 
 describe("OIDC SSO", () => {
   it("builds a PKCE authorization URL and maps identity groups to roles and tenant", () => {
@@ -26,6 +26,12 @@ describe("OIDC SSO", () => {
     expect(mapOidcUser({ sub: "u1", email: "a@example.com", groups: ["repocausal-admins"], organization: "acme" }, config)).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
     expect(mapOidcUser({ sub: "u2", groups: ["repocausal-responders"] }, config)).toMatchObject({ role: "responder", tenant: "default" });
     expect(mapOidcUser({ sub: "u3" }, config)).toMatchObject({ role: "viewer" });
+  });
+
+  it("builds RP-initiated logout only when the provider advertises an end-session endpoint", () => {
+    const config = oidcConfigFromEnv()!;
+    expect(buildOidcLogoutUrl(config, discovery, "https://app.example/login")).toContain("post_logout_redirect_uri=https%3A%2F%2Fapp.example%2Flogin");
+    expect(buildOidcLogoutUrl(config, { ...discovery, end_session_endpoint: null }, "https://app.example/login")).toBeNull();
   });
 
   it("discovers endpoints and exchanges the code without leaking the client secret into output", async () => {

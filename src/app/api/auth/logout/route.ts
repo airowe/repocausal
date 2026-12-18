@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/session";
+import { buildOidcLogoutUrl, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 
-export async function POST() {
-  const response = NextResponse.json({ ok: true });
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => ({})) as { federated?: boolean };
+  const response = NextResponse.json({ ok: true, redirectUrl: null as string | null });
   response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+  const config = oidcConfigFromEnv();
+  if (body.federated && config) {
+    try {
+      const discovery = await discoverOidc(config);
+      const redirectUrl = buildOidcLogoutUrl(config, discovery, new URL("/login", request.url).toString());
+      if (redirectUrl) return NextResponse.json({ ok: true, redirectUrl }, { headers: response.headers });
+    } catch { /* local logout still succeeds */ }
+  }
   return response;
 }

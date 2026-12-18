@@ -160,7 +160,12 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   }
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ federated: true }) });
+    const payload = await response.json().catch(() => ({})) as { redirectUrl?: string | null };
+    if (payload.redirectUrl) {
+      window.location.href = payload.redirectUrl;
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
