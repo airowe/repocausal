@@ -942,3 +942,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a capped wait-time bonus to effective job priority.
 - Applied it to filesystem claims and PostgreSQL `SKIP LOCKED` ordering.
 - Added a test proving old low-priority work can outrank a newer higher-priority job.
+
+## Huse queue-lag metric
+
+- Added a per-tenant gauge for the oldest queued or running Huse job.
+- Exposed it through the bearer-protected Prometheus endpoint.
+- Added metric aggregation coverage.

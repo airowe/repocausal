@@ -3,6 +3,7 @@ import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { getQueueControl } from "@/lib/jobs/control";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
+import { oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,10 @@ export async function GET(request: Request) {
     ...Object.entries(countBy(jobs, (job) => [job.tenant, job.status])).map(([key, value]) => {
       const [tenant, status] = key.split("\0");
       return { name: "repocausal_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
-    })
+    }),
+    ...Object.entries(oldestJobAgeSeconds(jobs)).map(([tenant, value]) => ({
+      name: "repocausal_huse_oldest_job_age_seconds", help: "Age of the oldest queued or running job.", type: "gauge" as const, labels: { tenant }, value
+    }))
   ];
   return new Response(formatPrometheus(samples), {
     headers: { "Content-Type": "text/plain; version=0.0.4; charset=utf-8", "Cache-Control": "no-store" }
