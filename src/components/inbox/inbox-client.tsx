@@ -45,6 +45,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const sorted = sortIncidents(filtered, sort);
   const visible = paginateInbox(sorted, page, pageSize);
   const selected = items.find((incident) => incident.id === selectedId) ?? visible.items[0] ?? items[0] ?? null;
+  const timeline = selected ? incidentTimeline(selected) : [];
   const selectedStack = selected?.stackTrace ?? "";
   const selectedPlatform = (selected?.platform ?? "unknown") as CrashPlatform;
   const symbolication = selectedStack ? symbolicateCrash({ stack: selectedStack, repositoryFiles: [], platform: selectedPlatform }) : null;
@@ -310,6 +311,13 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 </section>
 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+                  <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Incident timeline</h2><Badge variant="outline">{timeline.length} events</Badge></div>
+                  <div className="mt-2 max-h-56 space-y-1 overflow-auto">
+                    {timeline.length ? timeline.map((item) => <div key={item.id} className="grid gap-1 rounded border border-line bg-[#0a0d12] px-2 py-1.5 text-[9px] sm:grid-cols-[90px_80px_minmax(0,1fr)]"><span className="mono text-faint">{new Date(item.at).toLocaleString()}</span><span className={item.kind === "note" ? "text-cyan" : item.kind === "signal" ? "text-amber" : "text-green"}>{item.kind}</span><span className="text-muted"><span className="mono text-faint">{item.actor} </span>{item.text}</span></div>) : <p className="text-[9px] text-faint">No timeline events recorded.</p>}
+                  </div>
+                </section>
+
+                <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Grouping</h2><span className="mono text-[8px] text-faint">{selected.events.length} recorded events</span></div>
                   <div className="mt-2 max-h-44 space-y-1 overflow-auto">
                     {selected.events.length > 0 ? selected.events.map((event) => (
@@ -423,6 +431,15 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
 
 function priorityClass(band: string): string {
   return band === "P0" ? "text-red" : band === "P1" ? "text-amber" : band === "P2" ? "text-cyan" : "text-faint";
+}
+
+function incidentTimeline(incident: StoredIncident): Array<{ id: string; at: string; kind: string; actor: string; text: string }> {
+  return [
+    ...incident.statusHistory.map((item, index) => ({ id: `status-${index}-${item.at}`, at: item.at, kind: "status", actor: item.by, text: `changed to ${item.status}` })),
+    ...incident.notes.map((note) => ({ id: `note-${note.id}`, at: note.at, kind: "note", actor: note.by, text: note.body })),
+    ...incident.events.map((event) => ({ id: `event-${event.id}`, at: event.at, kind: "signal", actor: "webhook", text: `received ${event.externalId}` })),
+    ...(incident.mergedInto ? [{ id: `merged-${incident.mergedInto}`, at: incident.lastSeenAt, kind: "merge", actor: "inbox", text: `merged into ${incident.mergedInto}` }] : [])
+  ].sort((left, right) => right.at.localeCompare(left.at));
 }
 
 function severityVariant(severity: StoredIncident["severity"]) {

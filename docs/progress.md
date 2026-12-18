@@ -774,3 +774,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - `getSession` rejects revoked, unexpired sessions.
 - Logout revokes the current signed session before clearing the cookie.
 - Added expiry-pruning coverage and scoped the dynamic audit-file read for Turbopack tracing.
+
+## Unified incident timeline
+
+- Combined status changes, notes, received signal events and merge records in one chronological inbox record.
+- Added kind-specific labels and actor attribution.
+- Added browser coverage through the incident lifecycle flow.
