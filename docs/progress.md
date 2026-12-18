@@ -1008,3 +1008,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Restricted Slack Huse approvals to an explicit Slack user allowlist.
 - Fails closed when the allowlist is unset.
 - Added allowlist coverage for allowed, denied and unconfigured cases.
+
+## Slack queue controls
+
+- Added `/rca pause` and `/rca resume` for the tenant Huse queue.
+- Restricted queue controls to the configured Slack approver allowlist.
+- Added intent parsing coverage.

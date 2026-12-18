@@ -4,6 +4,7 @@ import { getIncidentStore } from "@/lib/intake/store-factory";
 import { incidentFromSlack, parseSlackCommand, parseSlackIntent, slackAcknowledgement, slackCanApprove, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { IncidentCommander } from "@/lib/commander/incident-commander";
+import { setQueueControl } from "@/lib/jobs/control";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,11 @@ export async function POST(request: Request) {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
+    }
+    if (intent.kind === "pause" || intent.kind === "resume") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to control the Huse queue from Slack." }, { status: 403 });
+      const control = await setQueueControl({ paused: intent.kind === "pause", reason: `slack:${command.userName}` }, `slack:${command.userName}`, tenant);
+      return NextResponse.json({ response_type: "ephemeral", text: `Huse queue is ${control.paused ? "paused" : "running"} for ${tenant}.` });
     }
     if (intent.kind === "status") {
       const jobs = (await (await getJobQueue()).list()).filter((job) => {
