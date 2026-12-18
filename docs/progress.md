@@ -977,3 +977,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Merged attested evidence-ledger records into the audit export.
 - Admin changes and notification deliveries now appear alongside inbox status history and retention deletions.
 - Added tenant-filtered ledger coverage.
+
+## Admin audit downloads
+
+- Added an admin-only, tenant-filtered audit export route.
+- Exposed Markdown and JSON downloads beside tenant data controls.
+- Reused the unified audit export containing inbox history, retention deletions and attested ledger entries.

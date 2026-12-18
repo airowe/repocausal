@@ -29,6 +29,8 @@ export function TenantDataControls({ tenant, archives, keyCount, ledger, canAtte
       <p className="mt-1 text-[10px] leading-4 text-faint">Export writes incidents and tenant audit entries to JSON. Delete first archives the tenant incidents, then removes them from the active inbox and records an audit entry.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary" size="sm"><a href="/api/admin/tenant/export"><Download /> Export tenant data</a></Button>
+        <Button asChild variant="ghost" size="sm"><a href="/api/admin/audit/export?format=markdown">Audit MD</a></Button>
+        <Button asChild variant="ghost" size="sm"><a href="/api/admin/audit/export?format=json">Audit JSON</a></Button>
         {keyCount > 1 && <Button variant="secondary" size="sm" onClick={async () => {
           if (!window.confirm(`Re-encrypt inbox records with the primary key? ${keyCount} keys are configured.`)) return;
           const response = await fetch("/api/admin/rotate-keys", { method: "POST" });
