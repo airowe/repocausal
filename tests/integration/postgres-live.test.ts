@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
+import { normalizeIncident } from "@/lib/intake/normalize";
+
+const connectionString = process.env.REPOCAUSAL_TEST_POSTGRES_URL;
+const tenant = `live-${process.pid}-${Date.now()}`;
+
+describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
+  it("migrates, isolates tenants, updates, exports and archive-deletes", async () => {
+    const pool = new Pool({ connectionString });
+    const client: SqlClient = { query: (text, values) => pool.query(text, values as unknown[]) as never };
+    const store = new PostgresIncidentStore(client);
+    try {
+      await store.migrate();
+      const stored = await store.ingest(normalizeIncident("generic", { id: "live-1", title: "Live PostgreSQL incident" }), {}, tenant);
+      expect((await store.get(stored.id, tenant))?.title).toBe("Live PostgreSQL incident");
+      expect(await store.get(stored.id, "another-tenant")).toBeNull();
+      expect((await store.updateStatus(stored.id, "triaged", "live-test", tenant))?.status).toBe("triaged");
+      expect(await store.exportTenant(tenant)).toHaveLength(1);
+      const deleted = await store.deleteTenant(tenant, "live-test");
+      expect(deleted.deleted).toBe(1);
+      expect(deleted.archivePath).toContain("repocausal_tenant_archives");
+      expect(await store.exportTenant(tenant)).toHaveLength(0);
+    } finally {
+      await pool.query("DELETE FROM repocausal_incidents WHERE tenant=$1", [tenant]);
+      await pool.query("DELETE FROM repocausal_tenant_archives WHERE tenant=$1", [tenant]);
+      await pool.query("DELETE FROM repocausal_audit_tenant_deletions WHERE tenant=$1", [tenant]);
+      await pool.end();
+    }
+  }, 30_000);
+});

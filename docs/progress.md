@@ -1064,3 +1064,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added CycloneDX SBOM generation and artifact upload.
 - Added keyless Cosign image signing and SBOM attestation.
 - Validated the workflow YAML locally; no GitHub Actions run was triggered.
+
+## Live PostgreSQL harness
+
+- Added a pinned local PostgreSQL compose service with a health check.
+- Added an opt-in live contract test for migration, isolation, status, export and archive deletion.
+- The test skips unless `REPOCAUSAL_TEST_POSTGRES_URL` is supplied.

@@ -157,3 +157,19 @@ REPOCAUSAL_HOST_REGION_ALIASES='{"app.example.com":"eu"}'
 ```
 
 Only `GET` and `HEAD` are redirected. Health checks and Next.js assets are excluded, and a canonical host is never redirected again. Tenant data routing remains separate.
+
+## Live PostgreSQL contract test
+
+Start the pinned local service:
+
+```bash
+docker compose -f deploy/docker-compose.postgres.yml up -d
+```
+
+Run the opt-in test:
+
+```bash
+REPOCAUSAL_TEST_POSTGRES_URL='postgres://repocausal:repocausal-local@localhost:5432/repocausal' pnpm test
+```
+
+Without the environment variable the test is skipped. With it, the test runs migration, tenant isolation, status update, export and archive deletion against a real PostgreSQL server.
