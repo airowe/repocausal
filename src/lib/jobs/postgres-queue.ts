@@ -26,14 +26,18 @@ CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant ON repocausal_jobs (tenant, cr
 
 interface JobRow {
   id: string; type: string; tenant: string; payload: unknown; priority: number; status: JobRecord["status"];
-  attempts: number; max_attempts: number; available_at: string; lease_until: string | null;
-  locked_by: string | null; last_error: string | null; result: unknown; created_at: string; updated_at: string;
+  attempts: number; max_attempts: number; available_at: string | Date; lease_until: string | Date | null;
+  locked_by: string | null; last_error: string | null; result: unknown; created_at: string | Date; updated_at: string | Date;
 }
 
 export class PostgresJobQueue implements DurableJobQueue {
   constructor(private readonly db: SqlClient) {}
 
-  async migrate(): Promise<void> { await this.db.query(POSTGRES_JOB_SCHEMA); }
+  async migrate(): Promise<void> {
+    for (const statement of POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean)) {
+      await this.db.query(`${statement};`);
+    }
+  }
 
   async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {
     const now = new Date().toISOString();
@@ -123,8 +127,12 @@ export class PostgresJobQueue implements DurableJobQueue {
 function rowToJob(row: JobRow): JobRecord {
   return JobSchema.parse({
     id: row.id, type: row.type, tenant: row.tenant, payload: row.payload, priority: row.priority, status: row.status,
-    attempts: row.attempts, maxAttempts: row.max_attempts, availableAt: row.available_at,
-    leaseUntil: row.lease_until, lockedBy: row.locked_by, lastError: row.last_error,
-    result: row.result, createdAt: row.created_at, updatedAt: row.updated_at
+    attempts: row.attempts, maxAttempts: row.max_attempts, availableAt: iso(row.available_at),
+    leaseUntil: row.lease_until ? iso(row.lease_until) : null, lockedBy: row.locked_by, lastError: row.last_error,
+    result: row.result, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
   });
+}
+
+function iso(value: string | Date): string {
+  return value instanceof Date ? value.toISOString() : value;
 }

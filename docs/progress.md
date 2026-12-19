@@ -1097,3 +1097,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a PGlite-backed integration test using real PostgreSQL semantics without Docker.
 - Fixed migration portability by executing schema statements individually instead of one multi-command prepared statement.
 - Verified migration, isolation, status, export and archive deletion in-process.
+
+## Embedded PostgreSQL queue verification
+
+- Added a PGlite-backed Huse queue test using real PostgreSQL semantics.
+- Verified priority/tenant claims, success persistence, dead-lettering and retention.
+- Fixed migration portability by executing schema statements separately.
+- Fixed timestamp row mapping by normalizing PostgreSQL Date values to ISO strings.
