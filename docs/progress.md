@@ -1077,3 +1077,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an optional ServiceMonitor with bearer-token Secret wiring.
 - Kept the CRD-dependent ServiceMonitor disabled by default.
 - YAML-validated every chart template.
+
+## Helm network isolation
+
+- Added an optional default-deny NetworkPolicy.
+- Same-namespace ingress and DNS egress are the defaults.
+- Ingress and egress rules remain operator-configurable.
+- YAML-validated the new template.

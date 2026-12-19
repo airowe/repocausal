@@ -189,3 +189,14 @@ metrics:
 ```
 
 The ServiceMonitor is disabled by default because it requires the `monitoring.coreos.com` CRDs. The bearer token must exist in the referenced Secret.
+
+## Network isolation
+
+The chart can render a default-deny NetworkPolicy with same-namespace ingress to port 3000 and DNS egress. It is disabled by default.
+
+```yaml
+networkPolicy:
+  enabled: true
+```
+
+Override `networkPolicy.ingress` and `networkPolicy.egress` for an ingress controller, PostgreSQL, external webhooks or device-cloud endpoints. Enabling the policy with restrictive egress can intentionally block those integrations.

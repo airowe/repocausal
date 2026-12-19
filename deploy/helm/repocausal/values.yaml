@@ -83,3 +83,19 @@ metrics:
     bearerTokenSecret:
       name: repocausal-secrets
       key: REPOCAUSAL_METRICS_TOKEN
+networkPolicy:
+  enabled: false
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
