@@ -1070,3 +1070,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a pinned local PostgreSQL compose service with a health check.
 - Added an opt-in live contract test for migration, isolation, status, export and archive deletion.
 - The test skips unless `REPOCAUSAL_TEST_POSTGRES_URL` is supplied.
+
+## Helm metrics scraping
+
+- Added Prometheus pod scrape annotations.
+- Added an optional ServiceMonitor with bearer-token Secret wiring.
+- Kept the CRD-dependent ServiceMonitor disabled by default.
+- YAML-validated every chart template.

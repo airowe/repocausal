@@ -173,3 +173,19 @@ REPOCAUSAL_TEST_POSTGRES_URL='postgres://repocausal:repocausal-local@localhost:5
 ```
 
 Without the environment variable the test is skipped. With it, the test runs migration, tenant isolation, status update, export and archive deletion against a real PostgreSQL server.
+
+## Metrics scraping
+
+The Helm chart adds Prometheus pod annotations when `metrics.enabled` is true. For Prometheus Operator installations, enable the ServiceMonitor:
+
+```yaml
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    bearerTokenSecret:
+      name: repocausal-secrets
+      key: REPOCAUSAL_METRICS_TOKEN
+```
+
+The ServiceMonitor is disabled by default because it requires the `monitoring.coreos.com` CRDs. The bearer token must exist in the referenced Secret.

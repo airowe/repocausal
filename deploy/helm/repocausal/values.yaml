@@ -74,3 +74,12 @@ topologySpread:
   topologyKey: topology.kubernetes.io/zone
   maxSkew: 1
   whenUnsatisfiable: ScheduleAnyway
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    bearerTokenSecret:
+      name: repocausal-secrets
+      key: REPOCAUSAL_METRICS_TOKEN
