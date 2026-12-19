@@ -1056,3 +1056,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca tag <incidentId> <key>=<value>` and `/rca untag <incidentId> <key>`.
 - Reuses tenant-scoped, audited tag updates.
 - Updated Slack help and intent parsing coverage.
+
+## Signed release workflow
+
+- Added a release workflow for GHCR image publication by digest.
+- Added a blocking Trivy HIGH/CRITICAL scan and SARIF upload.
+- Added CycloneDX SBOM generation and artifact upload.
+- Added keyless Cosign image signing and SBOM attestation.
+- Validated the workflow YAML locally; no GitHub Actions run was triggered.
