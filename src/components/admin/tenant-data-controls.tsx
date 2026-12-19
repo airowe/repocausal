@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, ShieldAlert } from "lucide-react";
+import { Download, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function TenantDataControls({ tenant, archives, keyCount, ledger, canAttest }: { tenant: string; archives: Array<{ id: string; archivedAt: string; documentCount: number }>; keyCount: number; ledger: { valid: boolean; entries: number; errors: string[] }; canAttest: boolean }) {
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [archiveMessage, setArchiveMessage] = useState<string | null>(null);
   async function remove() {
     setDeleting(true);
     setMessage(null);
@@ -23,6 +25,18 @@ export function TenantDataControls({ tenant, archives, keyCount, ledger, canAtte
       setDeleting(false);
     }
   }
+  async function restoreArchive(id: string) {
+    setRestoring(id);
+    setArchiveMessage(null);
+    try {
+      const response = await fetch(`/api/admin/tenant/archives/${encodeURIComponent(id)}`, { method: "POST" });
+      const body = await response.json() as { restored?: number; skipped?: number; error?: string };
+      if (!response.ok) throw new Error(body.error ?? `Restore failed with ${response.status}`);
+      setArchiveMessage(`Restored ${body.restored ?? 0}; skipped ${body.skipped ?? 0}.`);
+    } catch (error) { setArchiveMessage(error instanceof Error ? error.message : String(error)); }
+    finally { setRestoring(null); }
+  }
+
   return (
     <section className="panel rounded-lg p-4">
       <h2 className="text-[12px] font-medium text-ink">Tenant data controls</h2>
@@ -45,7 +59,8 @@ export function TenantDataControls({ tenant, archives, keyCount, ledger, canAtte
       {ledger.errors.length > 0 && <div className="mt-1 text-[8px] text-red">{ledger.errors.slice(0, 3).join(" · ")}</div>}
       {archives.length > 0 && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2">
         <div className="text-[9px] uppercase tracking-[0.08em] text-faint">Archived bundles</div>
-        <div className="mt-1.5 space-y-1">{archives.map((archive) => <a key={archive.id} href={`/api/admin/tenant/archives/${encodeURIComponent(archive.id)}`} className="mono flex items-center justify-between gap-2 text-[8px] text-cyan hover:underline"><span className="truncate">{archive.id}</span><span className="shrink-0 text-faint">{archive.documentCount} · {archive.archivedAt.slice(0, 19)}</span></a>)}</div>
+        <div className="mt-1.5 space-y-1">{archives.map((archive) => <div key={archive.id} className="flex items-center gap-2"><a href={`/api/admin/tenant/archives/${encodeURIComponent(archive.id)}`} className="mono flex min-w-0 flex-1 items-center justify-between gap-2 text-[8px] text-cyan hover:underline"><span className="truncate">{archive.id}</span><span className="shrink-0 text-faint">{archive.documentCount} · {archive.archivedAt.slice(0, 19)}</span></a><Button variant="ghost" size="sm" disabled={restoring !== null} onClick={() => restoreArchive(archive.id)}>{restoring === archive.id ? <Loader2 className="animate-spin" /> : <RotateCcw />} Restore</Button></div>)}</div>
+        {archiveMessage && <div className="mono mt-1 text-[8px] text-muted">{archiveMessage}</div>}
       </div>}
       <div className="mt-4 rounded border border-red/20 bg-red/[0.04] p-3">
         <div className="flex items-center gap-1.5 text-[10px] font-medium text-red"><ShieldAlert className="size-3.5" /> Delete active tenant data</div>

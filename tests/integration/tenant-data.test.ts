@@ -26,7 +26,9 @@ describe("tenant data controls", () => {
     expect(archives).toHaveLength(1);
     expect(await inbox.getTenantArchive(archives[0].id, "acme")).toMatchObject({ tenant: "acme" });
     expect(await inbox.getTenantArchive(archives[0].id, "other")).toBeNull();
-    expect(await inbox.list(10, { tenant: "acme", includeMerged: true })).toHaveLength(0);
+    expect(await inbox.restoreTenantArchive(archives[0].id, "other", "admin")).toBeNull();
+    expect(await inbox.restoreTenantArchive(archives[0].id, "acme", "admin")).toMatchObject({ restored: 1, skipped: 0 });
+    expect(await inbox.list(10, { tenant: "acme", includeMerged: true })).toHaveLength(1);
     expect(await inbox.list(10, { tenant: "other" })).toHaveLength(1);
     expect(await fs.readFile(path.join(root, "audit", "tenant-deletions.jsonl"), "utf8")).toContain("admin@example.com");
     const archiveFile = path.join(root, "tenant-archives", path.basename(deleted.archivePath!));

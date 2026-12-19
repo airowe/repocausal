@@ -1104,3 +1104,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Verified priority/tenant claims, success persistence, dead-lettering and retention.
 - Fixed migration portability by executing schema statements separately.
 - Fixed timestamp row mapping by normalizing PostgreSQL Date values to ISO strings.
+
+## Tenant archive restoration
+
+- Added tenant-checked restoration from archived bundles in filesystem and PostgreSQL stores.
+- Existing incident IDs are skipped instead of overwritten.
+- Added restoration audit records and an admin restore API/control.
+- Verified isolation and round-trip restore with filesystem and embedded PostgreSQL tests.

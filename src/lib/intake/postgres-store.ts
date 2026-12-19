@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS repocausal_audit_tenant_deletions (
   archive_id text NOT NULL,
   deleted_at timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repocausal_audit_tenant_restorations (
+  tenant text NOT NULL,
+  actor text NOT NULL,
+  restored integer NOT NULL,
+  skipped integer NOT NULL,
+  archive_id text NOT NULL,
+  restored_at timestamptz NOT NULL
+);
 `;
 
 export class PostgresIncidentStore implements IncidentStore {
@@ -183,6 +191,24 @@ export class PostgresIncidentStore implements IncidentStore {
   async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
     const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM repocausal_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
     return result.rows[0]?.payload ?? null;
+  }
+
+  async restoreTenantArchive(id: string, tenant: string, actor: string): Promise<{ restored: number; skipped: number } | null> {
+    const archive = await this.db.query<{ payload: StoredIncident[] }>("SELECT payload FROM repocausal_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
+    if (!archive.rows[0]) return null;
+    let restored = 0;
+    let skipped = 0;
+    for (const value of archive.rows[0].payload) {
+      const incident = StoredIncidentSchema.parse(value);
+      if (incident.tenant !== tenant) { skipped += 1; continue; }
+      const inserted = await this.db.query<{ id: string }>(
+        "INSERT INTO repocausal_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
+        [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(incident)]
+      );
+      if (inserted.rows[0]) restored += 1; else skipped += 1;
+    }
+    await this.db.query("INSERT INTO repocausal_audit_tenant_restorations (tenant,actor,restored,skipped,archive_id,restored_at) VALUES ($1,$2,$3,$4,$5,now())", [tenant, actor, restored, skipped, id]);
+    return { restored, skipped };
   }
 
   async pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number> {

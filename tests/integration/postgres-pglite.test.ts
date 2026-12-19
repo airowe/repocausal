@@ -25,6 +25,10 @@ describe("embedded PostgreSQL incident store", () => {
       expect(deleted.deleted).toBe(1);
       expect(deleted.archivePath).toContain("repocausal_tenant_archives");
       expect(await store.exportTenant(tenant)).toHaveLength(0);
+      const archiveId = deleted.archivePath!.split("/").at(-1)!;
+      expect(await store.restoreTenantArchive(archiveId, "other", "pglite")).toBeNull();
+      expect(await store.restoreTenantArchive(archiveId, tenant, "pglite")).toMatchObject({ restored: 1, skipped: 0 });
+      expect(await store.exportTenant(tenant)).toHaveLength(1);
     } finally {
       await db.close();
     }

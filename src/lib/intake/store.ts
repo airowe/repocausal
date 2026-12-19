@@ -325,6 +325,26 @@ export class IncidentInbox implements IncidentStore {
     }
   }
 
+  async restoreTenantArchive(id: string, tenant: string, actor: string): Promise<{ restored: number; skipped: number } | null> {
+    const bundle = await this.getTenantArchive(id, tenant) as { tenant?: string; incidents?: unknown[] } | null;
+    if (!bundle || bundle.tenant !== tenant || !Array.isArray(bundle.incidents)) return null;
+    let restored = 0;
+    let skipped = 0;
+    for (const value of bundle.incidents) {
+      const incident = StoredIncidentSchema.parse(value);
+      if (incident.tenant !== tenant) { skipped += 1; continue; }
+      const file = path.join(this.root, "incidents", `${incident.id}.json`);
+      if (await readIncident(file, this.cipher)) { skipped += 1; continue; }
+      await writePrivateJson(file, incident, this.cipher);
+      restored += 1;
+    }
+    const audit = path.join(this.root, "audit", "tenant-restorations.jsonl");
+    await fs.mkdir(path.dirname(audit), { recursive: true, mode: 0o700 });
+    await fs.appendFile(audit, `${JSON.stringify({ tenant, actor, archive: id, restored, skipped, restoredAt: new Date().toISOString() })}
+`, { mode: 0o600 });
+    return { restored, skipped };
+  }
+
   async prune(retentionDays: number, tenant?: string): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const incidentsDir = path.join(this.root, "incidents");
