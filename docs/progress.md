@@ -1038,3 +1038,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca assign <incidentId> <owner>` for authorized Slack approvers.
 - Reuses tenant-scoped inbox assignment and reports the updated owner.
 - Updated Slack help and intent parsing coverage.
+
+## Slack investigation notes
+
+- Added `/rca note <incidentId> <text>` for authorized Slack users.
+- Reuses tenant-scoped append-only inbox notes and reports the recorded note count.
+- Updated Slack help and intent parsing coverage.
