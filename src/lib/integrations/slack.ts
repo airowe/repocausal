@@ -69,7 +69,8 @@ export type SlackIntent =
   | { kind: "cancel"; incidentId: string }
   | { kind: "retry"; incidentId: string }
   | { kind: "assign"; incidentId: string; assignee: string }
-  | { kind: "note"; incidentId: string; note: string };
+  | { kind: "note"; incidentId: string; note: string }
+  | { kind: "severity"; incidentId: string; severity: "critical" | "high" | "medium" | "low" | "info" };
 
 export function parseSlackIntent(text: string): SlackIntent {
   const value = text.trim();
@@ -89,6 +90,8 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (assign) return { kind: "assign", incidentId: assign[1], assignee: assign[2] };
   const note = /^note\s+([A-Za-z0-9._-]+)\s+([\s\S]+)$/i.exec(value);
   if (note) return { kind: "note", incidentId: note[1], note: note[2].trim() };
+  const severity = /^severity\s+([A-Za-z0-9._-]+)\s+(critical|high|medium|low|info)$/i.exec(value);
+  if (severity) return { kind: "severity", incidentId: severity[1], severity: severity[2].toLowerCase() as "critical" | "high" | "medium" | "low" | "info" };
   return { kind: "intake", text: value };
 }
 

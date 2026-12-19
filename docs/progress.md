@@ -1044,3 +1044,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca note <incidentId> <text>` for authorized Slack users.
 - Reuses tenant-scoped append-only inbox notes and reports the recorded note count.
 - Updated Slack help and intent parsing coverage.
+
+## Slack severity updates
+
+- Added `/rca severity <incidentId> <level>` for authorized Slack users.
+- Validates the level and reuses tenant-scoped audited severity updates.
+- Updated Slack help and intent parsing coverage.
