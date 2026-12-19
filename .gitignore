@@ -17,3 +17,4 @@ data/cache/
 *.tsbuildinfo
 artifacts/
 data/benchmark-results/bench-*/
+next-env.d.ts
