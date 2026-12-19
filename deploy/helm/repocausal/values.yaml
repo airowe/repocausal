@@ -99,3 +99,19 @@ networkPolicy:
           port: 53
         - protocol: TCP
           port: 53
+resourceQuota:
+  enabled: false
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    persistentvolumeclaims: "2"
+limitRange:
+  enabled: false
+  default:
+    cpu: "1"
+    memory: 1Gi
+  defaultRequest:
+    cpu: 250m
+    memory: 256Mi

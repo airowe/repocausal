@@ -200,3 +200,27 @@ networkPolicy:
 ```
 
 Override `networkPolicy.ingress` and `networkPolicy.egress` for an ingress controller, PostgreSQL, external webhooks or device-cloud endpoints. Enabling the policy with restrictive egress can intentionally block those integrations.
+
+## Namespace resource governance
+
+The chart can render a ResourceQuota and LimitRange. Both are disabled by default.
+
+```yaml
+resourceQuota:
+  enabled: true
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+limitRange:
+  enabled: true
+  default:
+    cpu: "1"
+    memory: 1Gi
+  defaultRequest:
+    cpu: 250m
+    memory: 256Mi
+```
+
+Quota values apply to the whole namespace, so adjust them when other workloads share it. LimitRange defaults affect new containers that omit resources.

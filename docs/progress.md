@@ -1084,3 +1084,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Same-namespace ingress and DNS egress are the defaults.
 - Ingress and egress rules remain operator-configurable.
 - YAML-validated the new template.
+
+## Helm namespace resource governance
+
+- Added an optional namespace ResourceQuota.
+- Added an optional LimitRange with default container requests and limits.
+- Kept both disabled by default.
+- YAML-validated the new templates.
