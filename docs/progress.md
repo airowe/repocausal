@@ -1111,3 +1111,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Existing incident IDs are skipped instead of overwritten.
 - Added restoration audit records and an admin restore API/control.
 - Verified isolation and round-trip restore with filesystem and embedded PostgreSQL tests.
+
+## Slack incident link
+
+- Added `/rca open <incidentId>` to return an ephemeral inbox link.
+- Added help text and intent parsing coverage.
