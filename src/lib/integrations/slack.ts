@@ -70,7 +70,9 @@ export type SlackIntent =
   | { kind: "retry"; incidentId: string }
   | { kind: "assign"; incidentId: string; assignee: string }
   | { kind: "note"; incidentId: string; note: string }
-  | { kind: "severity"; incidentId: string; severity: "critical" | "high" | "medium" | "low" | "info" };
+  | { kind: "severity"; incidentId: string; severity: "critical" | "high" | "medium" | "low" | "info" }
+  | { kind: "tag"; incidentId: string; key: string; value: string }
+  | { kind: "untag"; incidentId: string; key: string };
 
 export function parseSlackIntent(text: string): SlackIntent {
   const value = text.trim();
@@ -92,6 +94,10 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (note) return { kind: "note", incidentId: note[1], note: note[2].trim() };
   const severity = /^severity\s+([A-Za-z0-9._-]+)\s+(critical|high|medium|low|info)$/i.exec(value);
   if (severity) return { kind: "severity", incidentId: severity[1], severity: severity[2].toLowerCase() as "critical" | "high" | "medium" | "low" | "info" };
+  const tag = /^tag\s+([A-Za-z0-9._-]+)\s+([^=\s]+)=(\S+)$/i.exec(value);
+  if (tag) return { kind: "tag", incidentId: tag[1], key: tag[2], value: tag[3] };
+  const untag = /^untag\s+([A-Za-z0-9._-]+)\s+(\S+)$/i.exec(value);
+  if (untag) return { kind: "untag", incidentId: untag[1], key: untag[2] };
   return { kind: "intake", text: value };
 }
 

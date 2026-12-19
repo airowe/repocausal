@@ -27,11 +27,20 @@ export async function POST(request: Request) {
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
-    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca note <incidentId> <text>`\n`/rca severity <incidentId> <level>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
+    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca note <incidentId> <text>`\n`/rca severity <incidentId> <level>`\n`/rca tag <incidentId> <key>=<value>` · `/rca untag <incidentId> <key>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
     if (intent.kind === "approve") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: approved ? `Approved ${intent.incidentId}. Publishing job ${approved.id}.` : `No awaiting-approval job found for ${intent.incidentId}.` });
+    }
+    if (intent.kind === "tag" || intent.kind === "untag") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to change incident tags from Slack." }, { status: 403 });
+      const store = await getIncidentStore(tenant);
+      if (!("updateTags" in store) || typeof store.updateTags !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident tags are unavailable." }, { status: 501 });
+      const tags = intent.kind === "tag" ? { [intent.key]: intent.value } : {};
+      const remove = intent.kind === "untag" ? [intent.key] : [];
+      const updated = await (store as { updateTags: (id: string, tags: Record<string, string>, remove: string[], actor: string, tenant: string) => Promise<{ tags: Record<string, string> } | null> }).updateTags(intent.incidentId, tags, remove, `slack:${command.userName}`, tenant);
+      return NextResponse.json({ response_type: "ephemeral", text: updated ? `Updated tags on ${intent.incidentId}: ${Object.keys(updated.tags).join(", ") || "none"}.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "severity") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to change incident severity from Slack." }, { status: 403 });

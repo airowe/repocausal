@@ -1050,3 +1050,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `/rca severity <incidentId> <level>` for authorized Slack users.
 - Validates the level and reuses tenant-scoped audited severity updates.
 - Updated Slack help and intent parsing coverage.
+
+## Slack tag management
+
+- Added `/rca tag <incidentId> <key>=<value>` and `/rca untag <incidentId> <key>`.
+- Reuses tenant-scoped, audited tag updates.
+- Updated Slack help and intent parsing coverage.
