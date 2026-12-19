@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
+import { normalizeIncident } from "@/lib/intake/normalize";
+
+describe("embedded PostgreSQL incident store", () => {
+  it("runs migration, isolation, status, export and archive deletion", async () => {
+    const db = new PGlite();
+    const client: SqlClient = {
+      query: async (text, values) => {
+        const result = await db.query(text, values);
+        return { rows: result.rows as never, rowCount: result.affectedRows ?? null };
+      }
+    };
+    const store = new PostgresIncidentStore(client);
+    const tenant = `pglite-${process.pid}`;
+    try {
+      await store.migrate();
+      const stored = await store.ingest(normalizeIncident("generic", { id: "pg-1", title: "Embedded PostgreSQL incident" }), {}, tenant);
+      expect((await store.get(stored.id, tenant))?.title).toBe("Embedded PostgreSQL incident");
+      expect(await store.get(stored.id, "other")).toBeNull();
+      expect((await store.updateStatus(stored.id, "triaged", "pglite", tenant))?.status).toBe("triaged");
+      expect(await store.exportTenant(tenant)).toHaveLength(1);
+      const deleted = await store.deleteTenant(tenant, "pglite");
+      expect(deleted.deleted).toBe(1);
+      expect(deleted.archivePath).toContain("repocausal_tenant_archives");
+      expect(await store.exportTenant(tenant)).toHaveLength(0);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+});

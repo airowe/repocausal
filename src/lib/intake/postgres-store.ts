@@ -51,7 +51,11 @@ export class PostgresIncidentStore implements IncidentStore {
     private readonly cipher: DataCipher | null = DataCipher.fromEnvironment()
   ) {}
 
-  async migrate(): Promise<void> { await this.db.query(POSTGRES_SCHEMA); }
+  async migrate(): Promise<void> {
+    for (const statement of POSTGRES_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean)) {
+      await this.db.query(`${statement};`);
+    }
+  }
 
   async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
     const now = new Date().toISOString();

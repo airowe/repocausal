@@ -1091,3 +1091,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added an optional LimitRange with default container requests and limits.
 - Kept both disabled by default.
 - YAML-validated the new templates.
+
+## Embedded PostgreSQL verification
+
+- Added a PGlite-backed integration test using real PostgreSQL semantics without Docker.
+- Fixed migration portability by executing schema statements individually instead of one multi-command prepared statement.
+- Verified migration, isolation, status, export and archive deletion in-process.

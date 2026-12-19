@@ -224,3 +224,9 @@ limitRange:
 ```
 
 Quota values apply to the whole namespace, so adjust them when other workloads share it. LimitRange defaults affect new containers that omit resources.
+
+## Embedded PostgreSQL verification
+
+`@electric-sql/pglite` is a test-only embedded PostgreSQL engine. `tests/integration/postgres-pglite.test.ts` runs the real SQL schema and incident-store flow without Docker: migration, tenant isolation, status updates, tenant export and archive-first deletion.
+
+This complements the Docker harness. PGlite verifies SQL semantics in-process; a real server test is still useful for connection pooling, extensions and production PostgreSQL configuration.
