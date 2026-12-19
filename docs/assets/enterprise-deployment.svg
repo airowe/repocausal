@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="480" viewBox="0 0 1100 480" role="img" aria-labelledby="title desc">
+  <title id="title">Enterprise RepoCausal deployment</title>
+  <desc id="desc">Regional ingress routes tenants into a hardened Next.js deployment with Huse workers, PostgreSQL metadata, encrypted inbox and quarantined artifacts, and controlled provider and codehost integrations.</desc>
+  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#5d6676"/></marker></defs>
+  <rect width="1100" height="480" fill="#07090c"/>
+  <text x="48" y="52" fill="#e7eaf0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="24" font-weight="600">Self-hosted control plane and execution plane</text>
+  <text x="48" y="76" fill="#8b95a7" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13">Tenant policy gates region, storage, providers, concurrency, retention and notifications.</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+    <rect x="40" y="118" width="160" height="82" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="58" y="147" fill="#d9ad63" font-size="12" font-weight="600">USERS · APPS</text><text x="58" y="170" fill="#c7ced9" font-size="11">browser · Slack</text><text x="58" y="187" fill="#8b95a7" font-size="10">webhooks · CI</text>
+    <rect x="238" y="118" width="160" height="82" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="256" y="147" fill="#69b7d6" font-size="12" font-weight="600">REGIONAL ENTRY</text><text x="256" y="170" fill="#c7ced9" font-size="11">proxy host routing</text><text x="256" y="187" fill="#8b95a7" font-size="10">TLS · WAF upstream</text>
+    <rect x="436" y="118" width="240" height="82" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="454" y="147" fill="#72c99a" font-size="12" font-weight="600">NEXT CONTROL PLANE</text><text x="454" y="170" fill="#c7ced9" font-size="11">OIDC · SAML · RBAC</text><text x="454" y="187" fill="#8b95a7" font-size="10">tenant admin · inbox · APIs</text>
+    <rect x="714" y="118" width="346" height="82" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="732" y="147" fill="#d9ad63" font-size="12" font-weight="600">POLICY + AUDIT</text><text x="732" y="170" fill="#c7ced9" font-size="11">allowed providers · max concurrency · webhook budget</text><text x="732" y="187" fill="#8b95a7" font-size="10">evidence ledger · tenant policy · team map · CMK rotation</text>
+    <path d="M200 159 H238" stroke="#5d6676" marker-end="url(#a)"/><path d="M398 159 H436" stroke="#5d6676" marker-end="url(#a)"/><path d="M676 159 H714" stroke="#5d6676" marker-end="url(#a)"/>
+
+    <rect x="40" y="260" width="230" height="104" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="58" y="290" fill="#69b7d6" font-size="12" font-weight="600">INCIDENT STORE</text><text x="58" y="313" fill="#c7ced9" font-size="11">PostgreSQL or filesystem</text><text x="58" y="331" fill="#8b95a7" font-size="10">tenant-scoped rows</text><text x="58" y="349" fill="#8b95a7" font-size="10">archives · retention · restore</text>
+    <rect x="302" y="260" width="230" height="104" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="320" y="290" fill="#d9ad63" font-size="12" font-weight="600">HUSE WORKERS</text><text x="320" y="313" fill="#c7ced9" font-size="11">leases · retries · priority</text><text x="320" y="331" fill="#8b95a7" font-size="10">pause · cancel · approve</text><text x="320" y="349" fill="#8b95a7" font-size="10">filesystem or PostgreSQL</text>
+    <rect x="564" y="260" width="230" height="104" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="582" y="290" fill="#72c99a" font-size="12" font-weight="600">EVIDENCE AT REST</text><text x="582" y="313" fill="#c7ced9" font-size="11">AES-256-GCM inbox</text><text x="582" y="331" fill="#8b95a7" font-size="10">quarantined artifacts</text><text x="582" y="349" fill="#8b95a7" font-size="10">hashes · 0600 files</text>
+    <rect x="826" y="260" width="234" height="104" rx="9" fill="#0b0e13" stroke="#1b212b"/><text x="844" y="290" fill="#df7d7d" font-size="12" font-weight="600">GATED EXTERNAL</text><text x="844" y="313" fill="#c7ced9" font-size="11">Savant · CodeHost</text><text x="844" y="331" fill="#8b95a7" font-size="10">device clouds · CI</text><text x="844" y="349" fill="#8b95a7" font-size="10">air-gap and consent checks</text>
+    <path d="M556 200 V260" stroke="#5d6676" marker-end="url(#a)"/><path d="M270 312 H302" stroke="#5d6676" marker-end="url(#a)"/><path d="M532 312 H564" stroke="#5d6676" marker-end="url(#a)"/><path d="M794 312 H826" stroke="#5d6676" marker-end="url(#a)"/>
+
+    <rect x="40" y="404" width="1020" height="44" rx="8" fill="#10141b" stroke="#2a3340"/>
+    <text x="58" y="431" fill="#e7eaf0" font-size="12" font-weight="600">Hardened defaults</text>
+    <text x="202" y="431" fill="#8b95a7" font-size="11">non-root · dropped capabilities · read-only root · NetworkPolicy · PDB · HPA · resource quota · signed release gate</text>
+  </g>
+</svg>

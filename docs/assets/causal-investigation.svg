@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">RepoCausal causal investigation flow</title>
+  <desc id="desc">Signals enter the inbox, become a deterministic context package, are analyzed by Savant, verified against source, reviewed by Huse, and prepared for a pull request and human approval.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d6676"/></marker>
+  </defs>
+  <rect width="1200" height="520" fill="#07090c"/>
+  <text x="56" y="58" fill="#e7eaf0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="26" font-weight="600">From signal to verified repair</text>
+  <text x="56" y="84" fill="#8b95a7" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14">RepoCausal keeps the causal claim, context receipt and test evidence connected.</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+    <g><rect x="48" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="68" y="164" fill="#d9ad63" font-size="12" font-weight="600">SIGNALS</text><text x="68" y="188" fill="#c7ced9" font-size="13">Sentry · Slack · crash</text><text x="68" y="206" fill="#8b95a7" font-size="11">Datadog · GitHub · OTel</text></g>
+    <g><rect x="260" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="280" y="164" fill="#69b7d6" font-size="12" font-weight="600">INBOX</text><text x="280" y="188" fill="#c7ced9" font-size="13">Normalize · dedupe</text><text x="280" y="206" fill="#8b95a7" font-size="11">tenant-scoped triage</text></g>
+    <g><rect x="472" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="492" y="164" fill="#d9ad63" font-size="12" font-weight="600">CONTEXT PACK</text><text x="492" y="188" fill="#c7ced9" font-size="13">filter · redact · hash</text><text x="492" y="206" fill="#8b95a7" font-size="11">single request, 4M window</text></g>
+    <g><rect x="684" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="704" y="164" fill="#d9ad63" font-size="12" font-weight="600">SAVANT</text><text x="704" y="188" fill="#c7ced9" font-size="13">causal hypothesis</text><text x="704" y="206" fill="#8b95a7" font-size="11">structured reasoning</text></g>
+    <g><rect x="896" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="916" y="164" fill="#72c99a" font-size="12" font-weight="600">VERIFY</text><text x="916" y="188" fill="#c7ced9" font-size="13">path + line ranges</text><text x="916" y="206" fill="#8b95a7" font-size="11">reject invented evidence</text></g>
+    <path d="M220 175 H260" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M432 175 H472" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M644 175 H684" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M856 175 H896" stroke="#5d6676" marker-end="url(#arrow)"/>
+    <g><rect x="48" y="292" width="220" height="92" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="68" y="324" fill="#69b7d6" font-size="12" font-weight="600">HUSE</text><text x="68" y="348" fill="#c7ced9" font-size="13">durable agent workflow</text><text x="68" y="366" fill="#8b95a7" font-size="11">group → analyze → critique</text></g>
+    <g><rect x="304" y="292" width="220" height="92" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="324" y="324" fill="#d9ad63" font-size="12" font-weight="600">SAFE TEST</text><text x="324" y="348" fill="#c7ced9" font-size="13">isolated checkout</text><text x="324" y="366" fill="#8b95a7" font-size="11">red before → green after</text></g>
+    <g><rect x="560" y="292" width="220" height="92" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="580" y="324" fill="#72c99a" font-size="12" font-weight="600">EVIDENCE</text><text x="580" y="348" fill="#c7ced9" font-size="13">hashes · receipts · ledger</text><text x="580" y="366" fill="#8b95a7" font-size="11">auditable by another engineer</text></g>
+    <g><rect x="816" y="292" width="252" height="92" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="836" y="324" fill="#df7d7d" font-size="12" font-weight="600">HUMAN APPROVAL</text><text x="836" y="348" fill="#c7ced9" font-size="13">draft PR · check run</text><text x="836" y="366" fill="#8b95a7" font-size="11">company CI/CD deploys after review</text></g>
+    <path d="M152 218 V292" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M268 338 H304" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M524 338 H560" stroke="#5d6676" marker-end="url(#arrow)"/><path d="M780 338 H816" stroke="#5d6676" marker-end="url(#arrow)"/>
+    <rect x="48" y="430" width="1020" height="52" rx="8" fill="#10141b" stroke="#2a3340"/>
+    <text x="70" y="454" fill="#e7eaf0" font-size="12" font-weight="600">The audit trail stays attached</text>
+    <text x="70" y="470" fill="#8b95a7" font-size="11">repository hash · context manifest · patch hash · before/after exit codes · provider and actor identities</text>
+  </g>
+</svg>
