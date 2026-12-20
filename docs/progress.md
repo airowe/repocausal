@@ -1222,3 +1222,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `6c531d1`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 256 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
 - Remaining: live PostgreSQL/Helm/IdP/device checks, manual screen-reader review and file-backed queue snapshot optimization.
+
+## Final parallel swarm
+
+- Ran queue-performance, configuration-parity and accessibility/external lanes in parallel. Retried one transport failure and reconciled the shared tree.
+- Added a shared file-queue snapshot cache with immediate invalidation and bounded parallel job reads.
+- Centralized runtime environment parsing in `src/lib/runtime/config.ts` with schema validation for regions and tenant routing.
+- Extended axe to the new-analysis dialog and Judge Mode, added a 320-pixel reflow/keyboard test and removed narrow-screen overflow.
+- Independently started a disposable PostgreSQL 13 cluster: the live store test passed, and a custom-format backup restored successfully through the CLI.
+- Code commit: `dfff78a`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 260 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
+- Remaining: Docker/Helm/IdP/device checks, managed PostgreSQL point-in-time recovery, manual screen-reader review and the file queue's TTL-bounded directory scan.
