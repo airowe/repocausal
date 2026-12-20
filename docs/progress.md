@@ -1312,3 +1312,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - kubectl client dry-run still requires API discovery, so offline schema validation used kubeconform.
 - Validated Helm-rendered manifests: default 4/4, governance 8/8, explicitly scaled 5/5, and ServiceMonitor 4 valid with 1 CRD schema skipped.
 - Live cluster installation remains blocked because no Kubernetes context exists.
+
+## Container lint
+
+- Downloaded Hadolint v2.17.0 into `/tmp` and linted the multi-stage Dockerfile.
+- Changed the runtime user from symbolic `node` to numeric `1000:1000`, matching the Helm security context.
+- Hadolint now passes with no findings.
+- Docker image build and execution remain blocked because the daemon is unavailable.

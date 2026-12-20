@@ -24,6 +24,6 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/data ./data
 COPY --from=builder --chown=node:node /app/benchmarks ./benchmarks
 RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
-USER node
+USER 1000:1000
 EXPOSE 3000
 CMD ["node","server.js"]
