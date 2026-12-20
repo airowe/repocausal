@@ -1,0 +1,51 @@
+# Usability and accessibility review
+
+Reviewed December 20, 2026 against the current tree.
+
+## What is verified locally
+
+- Axe scans cover the investigation workspace, benchmarks, dependency explorer, login, authenticated inbox, admin console, patch/context/comparison/review tabs, the new-analysis dialog and Judge Mode.
+- Serious and critical WCAG A/AA findings are treated as test failures.
+- Keyboard tests cover skip navigation, causal-node activation, mobile navigation and disclosure dismissal.
+- A 320 CSS-pixel viewport test checks horizontal reflow and keyboard-accessible mobile navigation.
+- Scrollable benchmark and diff regions have accessible names and keyboard focus.
+- Graph node labels use semantic buttons rather than a synthetic button role.
+
+## Fixes from this review
+
+- Added mobile primary navigation below the desktop breakpoint.
+- Hid nonessential topbar and incident action labels at very narrow widths while preserving accessible names.
+- Allowed incident actions to wrap at 320 pixels instead of forcing horizontal overflow.
+- Added a login link to the key-free investigation demo.
+- Added a first-run admin checklist covering intake, storage, encryption, SSO, retention, metrics, providers and replica posture.
+- Added a 15-minute quickstart for the offline RC-02 workflow.
+
+## Onboarding findings
+
+The fastest useful result is the offline replay. A new technical user can open a case, inspect verified source, compare context policies, review a repair and export provenance without credentials.
+
+The production path still has more friction than the replay path:
+
+1. The operator must choose identity mode, webhook credentials, storage mode, retention and optional SSO.
+2. A real investigation also needs an authorized repository root and a Savant key.
+3. The admin checklist now exposes missing posture, but it does not guide the operator through every value.
+4. The interface is dense for experts and steep for first-time users. The quickstart and Judge Mode are the best mitigations.
+
+Recommended onboarding test: give a developer only the README and a clean checkout, ask them to reach a verified RC-02 result in 20 minutes, then ask an operator to configure one webhook and one admin session without verbal help.
+
+## Manual review still required
+
+- Screen-reader walkthrough with VoiceOver or NVDA.
+- Browser zoom at 200% and 400% in addition to the automated 320-pixel reflow check.
+- Contrast review for state colors and disabled controls beyond axe's automated checks.
+- Keyboard-only review of every dialog and long workspace tab.
+- Onboarding observation with a new developer and a new operator.
+- Mobile device testing beyond Chromium viewport emulation.
+
+## External environment status
+
+- Live PostgreSQL: verified with a disposable local PostgreSQL 13 cluster. The live adapter test passed, and a custom-format backup restored a sentinel table successfully.
+- Helm and Kubernetes: unavailable in this environment.
+- Docker daemon: unavailable.
+- OIDC/SAML identity providers: no credentials or provider configuration available.
+- Device-cloud CLIs: Revyl and Expo/EAS are present, but no authorized device run was performed because that can require external accounts or incur cost.

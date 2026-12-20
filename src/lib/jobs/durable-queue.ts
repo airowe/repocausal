@@ -48,6 +48,9 @@ export interface WorkerOptions {
   now?: () => number;
 }
 
+const SNAPSHOT_TTL_MS = 500;
+const snapshotCache = new Map<string, { at: number; jobs: JobRecord[] }>();
+
 export class FileJobQueue implements DurableJobQueue {
   constructor(
     private readonly root = process.env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"),
@@ -182,6 +185,7 @@ export class FileJobQueue implements DurableJobQueue {
         removed += 1;
       } finally { await release(); }
     }
+    if (removed > 0) snapshotCache.delete(this.root);
     return removed;
   }
 
@@ -194,20 +198,25 @@ export class FileJobQueue implements DurableJobQueue {
       await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
       removed += 1;
     }
+    if (removed > 0) snapshotCache.delete(this.root);
     return removed;
   }
 
   async list(): Promise<JobRecord[]> {
     const names = await fs.readdir(this.root).catch(() => [] as string[]);
-    const jobs: JobRecord[] = [];
-    for (const name of names.filter((item) => /^[a-f0-9-]{36}\.json$/.test(item))) {
-      try { jobs.push(JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8")))); } catch { /* ignore torn temp files */ }
-    }
+    const jobs = (await mapLimit(names.filter((item) => /^[a-f0-9-]{36}\.json$/.test(item)), 16, async (name) => {
+      try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8"))); }
+      catch { return null; }
+    })).filter((job): job is JobRecord => Boolean(job));
     return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
   }
 
   async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
-    const jobs = (await this.list()).filter((job) => !options.tenant || job.tenant === options.tenant);
+    const cached = snapshotCache.get(this.root);
+    const allJobs = cached && this.now() - cached.at < SNAPSHOT_TTL_MS
+      ? cached.jobs
+      : await this.list().then((jobs) => { snapshotCache.set(this.root, { at: this.now(), jobs }); return jobs; });
+    const jobs = allJobs.filter((job) => !options.tenant || job.tenant === options.tenant);
     const counts: Record<string, number> = {};
     for (const job of jobs) counts[job.status] = (counts[job.status] ?? 0) + 1;
     return {
@@ -244,12 +253,27 @@ export class FileJobQueue implements DurableJobQueue {
     const temp = `${target}.${process.pid}.${this.now()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(JobSchema.parse(job), null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, target);
+    snapshotCache.delete(this.root);
   }
 
   private async lock(id: string): Promise<() => Promise<void>> {
     const file = path.join(this.root, `${id}.lock`);
     return acquireFileLock(file);
   }
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 export function effectivePriority(job: JobRecord, now = Date.now()): number {

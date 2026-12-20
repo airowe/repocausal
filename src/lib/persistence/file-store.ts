@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { IncidentAnalysis, ModelAnalysis, Usage } from "@/lib/contracts";
 import { PostgresCoordination } from "./postgres-coordination";
+import { runtimeConfig } from "@/lib/runtime/config";
 
 export interface CachedAnalysisRecord {
   cacheKey: string;
@@ -85,10 +86,11 @@ export class PostgresAnalysisCache implements AnalysisCache {
 }
 
 export async function getAnalysisCache(): Promise<AnalysisCache> {
-  if (!process.env.REPOCAUSAL_POSTGRES_URL || process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR) return new FileAnalysisCache(process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR);
+  const config = runtimeConfig();
+  if (!config.postgresUrl || config.analysisCacheDir) return new FileAnalysisCache(config.analysisCacheDir ?? undefined);
   const coordination = await PostgresCoordination.fromEnvironment();
   if (!coordination) return new FileAnalysisCache();
-  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  await coordination.migrate(config.postgresUrl);
   return new PostgresAnalysisCache(coordination);
 }
 

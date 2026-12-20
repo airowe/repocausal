@@ -6,6 +6,7 @@ import { getSqlClient } from "@/lib/db/postgres";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { regionSettings } from "@/lib/runtime/regions";
+import { runtimeEnvironment, type RuntimeEnvironment } from "@/lib/runtime/config";
 
 export interface ReadinessCheck {
   name: string;
@@ -18,12 +19,12 @@ export interface ReadinessSnapshot {
   checks: ReadinessCheck[];
 }
 
-export function deploymentPosture(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+export function deploymentPosture(env: RuntimeEnvironment = runtimeEnvironment()): Record<string, unknown> {
   let region: ReturnType<typeof regionSettings> | null = null;
   let customerKeyConfigured = false;
   let oidc = false;
   let saml = false;
-  try { region = regionSettings(undefined); } catch { /* readiness reports invalid configuration */ }
+  try { region = regionSettings(undefined, undefined, env); } catch { /* readiness reports invalid configuration */ }
   try { customerKeyConfigured = Boolean(DataCipher.fromEnvironment()); } catch { /* readiness reports invalid configuration */ }
   try { oidc = Boolean(oidcConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
   try { saml = Boolean(samlConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
@@ -35,17 +36,17 @@ export function deploymentPosture(env: NodeJS.ProcessEnv = process.env): Record<
     metadataStore: env.REPOCAUSAL_POSTGRES_URL ? "postgres" : "filesystem",
     region: region?.region ?? "invalid",
     regionLabel: region?.label ?? null,
-    airGapped: isAirGapped(),
+    airGapped: isAirGapped(env),
     customerKeyConfigured,
     sso: { oidc, samlMetadata: saml },
     webhookConfigured: Boolean(env.REPOCAUSAL_WEBHOOK_SECRET || env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET || env.REPOCAUSAL_SENTRY_CLIENT_SECRET)
   };
 }
 
-export async function readinessSnapshot(env: NodeJS.ProcessEnv = process.env): Promise<ReadinessSnapshot> {
+export async function readinessSnapshot(env: RuntimeEnvironment = runtimeEnvironment()): Promise<ReadinessSnapshot> {
   const checks: ReadinessCheck[] = [];
   checks.push(await measure("configuration", async () => {
-    regionSettings(undefined);
+    regionSettings(undefined, undefined, env);
     if (env.REPOCAUSAL_CMK || env.REPOCAUSAL_CMK_FILE) DataCipher.fromEnvironment();
     oidcConfigFromEnv();
     samlConfigFromEnv();

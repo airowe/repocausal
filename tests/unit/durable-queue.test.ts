@@ -51,6 +51,17 @@ describe("durable investigation queue", () => {
     expect(await run).toMatchObject({ outcome: "succeeded", result: "complete" });
   });
 
+  it("reuses a bounded snapshot within its TTL and invalidates it on writes", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const now = Date.parse("2026-12-20T12:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    await queue.enqueue({ type: "one", tenant: "acme", payload: {} });
+    expect((await queue.snapshot({ tenant: "acme" })).jobs).toHaveLength(1);
+    await queue.enqueue({ type: "two", tenant: "acme", payload: {} });
+    expect((await queue.snapshot({ tenant: "acme" })).jobs).toHaveLength(2);
+  });
+
   it("claims the highest-priority eligible job first", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
     tempDirs.push(root);

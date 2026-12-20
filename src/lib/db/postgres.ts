@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { runtimeConfig, runtimeEnv } from "@/lib/runtime/config";
 
 export interface SqlResult<T = Record<string, unknown>> {
   rows: T[];
@@ -12,23 +13,24 @@ export interface SqlClient {
 
 const pools = new Map<string, Pool>();
 
-export async function getPostgresPool(url = process.env.REPOCAUSAL_POSTGRES_URL): Promise<Pool | null> {
+export async function getPostgresPool(url = runtimeEnv("REPOCAUSAL_POSTGRES_URL")): Promise<Pool | null> {
   if (!url) return null;
   const existing = pools.get(url);
   if (existing) return existing;
   const { Pool: PgPool } = await import("pg");
+  const config = runtimeConfig();
   const pool = new PgPool({
     connectionString: url,
-    max: positiveSetting("REPOCAUSAL_POSTGRES_POOL_SIZE", 10),
-    connectionTimeoutMillis: positiveSetting("REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS", 5_000),
-    query_timeout: positiveSetting("REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS", 10_000),
-    statement_timeout: positiveSetting("REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS", 10_000)
+    max: config.postgres.poolSize,
+    connectionTimeoutMillis: config.postgres.connectTimeoutMs,
+    query_timeout: config.postgres.queryTimeoutMs,
+    statement_timeout: config.postgres.queryTimeoutMs
   });
   pools.set(url, pool);
   return pool;
 }
 
-export async function getSqlClient(url = process.env.REPOCAUSAL_POSTGRES_URL): Promise<SqlClient | null> {
+export async function getSqlClient(url = runtimeEnv("REPOCAUSAL_POSTGRES_URL")): Promise<SqlClient | null> {
   const pool = await getPostgresPool(url);
   if (!pool) return null;
   return {
@@ -61,9 +63,4 @@ export async function closePostgresPool(url: string): Promise<void> {
 export async function closeAllPostgresPools(): Promise<void> {
   await Promise.all([...pools.values()].map((pool) => pool.end()));
   pools.clear();
-}
-
-function positiveSetting(name: string, fallback: number): number {
-  const value = Number(process.env[name] ?? fallback);
-  return Number.isFinite(value) && value > 0 ? value : fallback;
 }

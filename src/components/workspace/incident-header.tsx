@@ -67,7 +67,7 @@ export function IncidentHeader({ investigations, selectedIndex, onSelectCase, on
           <p className="mt-1.5 line-clamp-2 max-w-5xl text-[11px] leading-4 text-muted">{analysis.bugReport}</p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
           <div className="mr-1 hidden text-right md:block">
             <div className="mono text-[15px] text-ink">{Math.round(analysis.rootCause.confidence * 100)}%</div>
             <div className="text-[9px] uppercase tracking-[0.08em] text-faint">confidence</div>
@@ -77,7 +77,7 @@ export function IncidentHeader({ investigations, selectedIndex, onSelectCase, on
           </Button>
           <Button variant="secondary" size="sm" onClick={onExportMarkdown}><Download /> MD</Button>
           <Button variant="secondary" size="sm" onClick={onExportJson}><FileJson2 /> JSON</Button>
-          <Button variant="amber" size="sm" onClick={onJudge}><Play /> Guided replay</Button>
+          <Button variant="amber" size="sm" aria-label="Guided replay" onClick={onJudge}><Play /> <span className="hidden sm:inline">Guided replay</span></Button>
         </div>
       </div>
     </section>

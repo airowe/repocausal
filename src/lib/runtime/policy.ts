@@ -1,7 +1,8 @@
 import type { ProviderDescriptor } from "@/lib/execution/types";
+import { runtimeConfig, runtimeEnvironment, type RuntimeEnvironment } from "./config";
 
-export function isAirGapped(): boolean {
-  return process.env.REPOCAUSAL_AIR_GAPPED === "1";
+export function isAirGapped(env: RuntimeEnvironment = runtimeEnvironment()): boolean {
+  return runtimeConfig(env).airGapped;
 }
 
 export function airGappedProviderError(provider: ProviderDescriptor): string | null {

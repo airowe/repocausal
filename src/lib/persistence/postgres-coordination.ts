@@ -1,6 +1,7 @@
 import { getSqlClient, type SqlClient } from "@/lib/db/postgres";
 import { sha256, stableStringify } from "@/lib/hash";
 import { runMigrations } from "@/lib/db/migrations";
+import { runtimeConfig } from "@/lib/runtime/config";
 
 export const POSTGRES_COORDINATION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS repocausal_revoked_sessions (
@@ -301,7 +302,7 @@ export class PostgresCoordination {
       );
       const slot = free.rows[0]?.slot;
       if (!slot) throw new Error(`Configured limit of ${ceiling} Savant attempts reached`);
-      await client.query("INSERT INTO repocausal_request_budget (slot,reserved_at,owner) VALUES ($1,now(),$2)", [slot, `${process.pid}@${process.env.HOSTNAME ?? "local"}`]);
+      await client.query("INSERT INTO repocausal_request_budget (slot,reserved_at,owner) VALUES ($1,now(),$2)", [slot, `${process.pid}@${runtimeConfig().hostname}`]);
       return slot;
     });
   }

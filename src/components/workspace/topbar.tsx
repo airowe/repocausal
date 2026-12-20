@@ -50,8 +50,8 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
         <Button variant="ghost" size="sm" aria-label="New analysis" onClick={onLive}>
           <Plus /> <span className="hidden sm:inline">New analysis</span>
         </Button>
-        <Button variant="amber" size="sm" onClick={onJudge}>
-          <Play /> Judge mode
+        <Button variant="amber" size="sm" aria-label="Judge mode" onClick={onJudge}>
+          <Play /> <span className="hidden sm:inline">Judge mode</span>
         </Button>
         <div className="relative md:hidden">
           <button type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen((open) => !open)} className="flex size-7 items-center justify-center rounded border border-line bg-panel-raised text-muted hover:text-ink">

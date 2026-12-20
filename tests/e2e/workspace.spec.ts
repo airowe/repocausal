@@ -8,6 +8,14 @@ test("primary pages have no serious accessibility violations", async ({ page }) 
   await page.getByRole("button", { name: "Unlock inbox" }).click();
   await expect(page).toHaveURL(/\/inbox/);
   for (const path of ["/inbox", "/admin", "/?case=RC-02&tab=patch", "/?case=RC-02&tab=context", "/?case=RC-02&tab=compare", "/?case=RC-02&tab=review"]) await expectNoSeriousViolations(page, path);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New analysis" }).click();
+  await page.waitForTimeout(500);
+  await expectNoSeriousViolationsHere(page, "new analysis dialog");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Judge mode/i }).first().click();
+  await page.waitForTimeout(500);
+  await expectNoSeriousViolationsHere(page, "Judge mode overlay");
 });
 
 async function expectNoSeriousViolations(page: Page, path: string) {
@@ -15,6 +23,12 @@ async function expectNoSeriousViolations(page: Page, path: string) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
   expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${path} has serious accessibility violations`).toEqual([]);
+}
+
+async function expectNoSeriousViolationsHere(page: Page, label: string) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
+  expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${label} has serious accessibility violations`).toEqual([]);
 }
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
@@ -115,6 +129,26 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "JSON", exact: true }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/-incident.json$/);
+});
+
+test("workspace reflows at 320 CSS pixels with keyboard-accessible navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  const reflow = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    offenders: [...document.querySelectorAll<HTMLElement>("body *")]
+      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+      .slice(0, 20)
+      .map((element) => ({ tag: element.tagName, text: element.textContent?.trim().slice(0, 80), className: element.className, right: Math.round(element.getBoundingClientRect().right) }))
+  }));
+  expect(reflow.width, JSON.stringify(reflow.offenders)).toBeLessThanOrEqual(320);
+  await page.getByLabel("Open navigation").focus();
+  await page.keyboard.press("Enter");
+  const mobile = page.getByRole("navigation", { name: "Mobile" });
+  await expect(mobile).toBeVisible();
+  await expect(mobile.getByRole("link", { name: "Inbox" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(mobile).toBeHidden();
 });
 
 test("input switch changes the replay and restores the full-context repair", async ({page})=>{
