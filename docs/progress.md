@@ -1333,3 +1333,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added regression coverage for source separation, HMAC rotation and cross-source rejection.
 - Code commit: `e2bb2cf`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 269 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
+
+## Standalone trace and optional benchmark recovery
+
+- Excluded repository-only docs, deploy files, scripts, tests, benchmarks, artifacts and local state from Next standalone tracing.
+- Reduced the standalone artifact from 54 MB to 51 MB.
+- Made optional benchmark case discovery tolerate a missing benchmarks directory instead of crashing the workspace.
+- Verified the standalone server returns 200 for the RC-02 workspace and both health endpoints.
+- Code commit: `8f15e23`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 269 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
