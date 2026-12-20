@@ -99,15 +99,6 @@ function CausalNodeCard({ data }: NodeProps<CausalFlowNode>) {
   const { node, selected, onSelect } = data;
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Open causal node: ${node.label}`}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect();
-        }
-      }}
       className={cn(
         "w-[230px] rounded-lg border bg-[#0d1117] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition",
         selected ? "border-amber/70 ring-1 ring-amber/20" : "border-line hover:border-line-strong"
@@ -124,7 +115,7 @@ function CausalNodeCard({ data }: NodeProps<CausalFlowNode>) {
             <span className="text-[10px] uppercase tracking-[0.1em] text-faint">{node.kind.replace("-", " ")}</span>
             <span className="mono text-[9px] text-faint">{Math.round(node.confidence * 100)}%</span>
           </div>
-          <p className="mt-1 text-[12px] font-medium leading-4 text-ink">{node.label}</p>
+          <button type="button" onClick={onSelect} className="mt-1 text-left text-[12px] font-medium leading-4 text-ink hover:text-amber">{node.label}</button>
         </div>
       </div>
       <p className="mt-2 line-clamp-3 text-[11px] leading-4 text-muted">{node.summary}</p>

@@ -28,6 +28,7 @@ export interface DurableJobQueue {
   list(): Promise<JobRecord[]>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
+  heartbeat?(id: string, workerId: string, leaseMs?: number): Promise<JobRecord | null>;
   exportTenant(tenant: string): Promise<JobRecord[]>;
   deleteTenant(tenant: string): Promise<number>;
   pruneCompleted(retentionDays: number): Promise<number>;
@@ -133,14 +134,19 @@ export class FileJobQueue implements DurableJobQueue {
   async runOnce<T>(handler: (job: JobRecord) => Promise<T>, options: WorkerOptions = {}): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }> {
     const job = await this.claim(options);
     if (!job) return { job: null as never, outcome: "empty" };
+    const stopHeartbeat = heartbeatLease(this, job, options.leaseMs ?? 60_000);
     try {
       const result = await handler(job);
       const completed = await this.succeed(job.id, job.lockedBy!, result);
-      return { job: completed ?? job, outcome: "succeeded", result };
+      return completed
+        ? { job: completed, outcome: "succeeded", result }
+        : { job, outcome: "failed", error: "Job lease was lost before completion" };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const failed = await this.fail(job.id, job.lockedBy!, message);
       return { job: failed ?? job, outcome: "failed", error: message };
+    } finally {
+      stopHeartbeat();
     }
   }
 
@@ -233,4 +239,18 @@ export class FileJobQueue implements DurableJobQueue {
 export function effectivePriority(job: JobRecord, now = Date.now()): number {
   const waitHours = Math.max(0, (now - Date.parse(job.createdAt)) / 3_600_000);
   return job.priority + Math.min(20, Math.floor(waitHours));
+}
+
+export function heartbeatLease(queue: DurableJobQueue, job: JobRecord, leaseMs: number): () => void {
+  if (!queue.heartbeat || !job.lockedBy) return () => undefined;
+  let renewing = false;
+  const timer = setInterval(() => {
+    if (renewing) return;
+    renewing = true;
+    void queue.heartbeat!(job.id, job.lockedBy!, leaseMs)
+      .catch(() => null)
+      .finally(() => { renewing = false; });
+  }, Math.max(25, Math.floor(leaseMs / 3)));
+  timer.unref?.();
+  return () => clearInterval(timer);
 }

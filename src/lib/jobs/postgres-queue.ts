@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SqlClient } from "@/lib/intake/postgres-store";
-import { JobSchema, type DurableJobQueue, type JobRecord, type WorkerOptions } from "./durable-queue";
+import { heartbeatLease, JobSchema, type DurableJobQueue, type JobRecord, type WorkerOptions } from "./durable-queue";
 import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_JOB_SCHEMA = `
@@ -121,14 +121,19 @@ export class PostgresJobQueue implements DurableJobQueue {
   async runOnce<T>(handler: (job: JobRecord) => Promise<T>, options: WorkerOptions = {}): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }> {
     const job = await this.claim(options);
     if (!job) return { job: null as never, outcome: "empty" };
+    const stopHeartbeat = heartbeatLease(this, job, options.leaseMs ?? 60_000);
     try {
       const result = await handler(job);
       const completed = await this.succeed(job.id, job.lockedBy!, result);
-      return { job: completed ?? job, outcome: "succeeded", result };
+      return completed
+        ? { job: completed, outcome: "succeeded", result }
+        : { job, outcome: "failed", error: "Job lease was lost before completion" };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const failed = await this.fail(job.id, job.lockedBy!, message);
       return { job: failed ?? job, outcome: "failed", error: message };
+    } finally {
+      stopHeartbeat();
     }
   }
 }

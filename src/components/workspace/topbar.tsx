@@ -1,12 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Command, Github, Inbox, Network, Play, Plus, ScanSearch, ServerCog } from "lucide-react";
+import { BarChart3, Command, Github, Inbox, Menu, Network, Play, Plus, ScanSearch, ServerCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 
 export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () => void; onLive: () => void }) {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileNavOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [mobileNavOpen]);
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-canvas/90 px-3 backdrop-blur">
       <div className="flex items-center gap-4">
@@ -45,6 +53,25 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
         <Button variant="amber" size="sm" onClick={onJudge}>
           <Play /> Judge mode
         </Button>
+        <div className="relative md:hidden">
+          <button type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen((open) => !open)} className="flex size-7 items-center justify-center rounded border border-line bg-panel-raised text-muted hover:text-ink">
+            {mobileNavOpen ? <X className="size-3.5" /> : <Menu className="size-3.5" />}
+          </button>
+          {mobileNavOpen && <nav id="mobile-navigation" aria-label="Mobile" className="absolute right-0 top-8 z-50 w-44 rounded-lg border border-line bg-panel-raised p-1 shadow-[0_16px_50px_rgba(0,0,0,0.55)]">
+            {[
+              ["/", "Investigation", ScanSearch],
+              ["/benchmarks", "Benchmarks", BarChart3],
+              ["/inbox", "Inbox", Inbox],
+              ["/connect", "Connect", Github],
+              ["/dependencies", "Dependencies", Network],
+              ["/admin", "Admin", ServerCog]
+            ].map(([href, label, Icon]) => (
+              <Link key={String(href)} href={String(href)} className="flex items-center gap-2 rounded px-2 py-1.5 text-[11px] text-muted hover:bg-white/[0.045] hover:text-ink">
+                <Icon className="size-3" /> {String(label)}
+              </Link>
+            ))}
+          </nav>}
+        </div>
         <div className="mono ml-1 hidden items-center gap-1 rounded border border-line bg-white/[0.025] px-1.5 py-1 text-[9px] text-faint lg:flex">
           <Command className="size-2.5" /> <Kbd className="border-0 bg-transparent p-0">K</Kbd>
         </div>

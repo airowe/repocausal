@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getSession } from "@/lib/auth/server";
 import { LoginForm } from "@/components/auth/login-form";
 import { oidcConfigFromEnv } from "@/lib/auth/oidc";
@@ -20,6 +21,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-2 text-[11px] leading-5 text-muted">Enter the access token configured by the operator. The session is stored in an HTTP-only signed cookie.</p>
         </div>
         <LoginForm next={next} oidcEnabled={Boolean(oidcConfigFromEnv())} samlEnabled={samlLoginEnabled(samlConfigFromEnv())} />
+        <div className="mt-3 text-center text-[10px] leading-5 text-faint">
+          No token yet? <Link href="/" className="text-cyan hover:underline">Explore the offline investigation demo</Link>.
+        </div>
       </div>
     </main>
   );

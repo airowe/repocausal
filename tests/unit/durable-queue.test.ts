@@ -37,6 +37,20 @@ describe("durable investigation queue", () => {
     expect((await queue.get(job.id))?.result).toBe(6);
   });
 
+  it("renews a running lease so a long handler is not claimed twice", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    await queue.enqueue({ type: "slow", tenant: "acme", payload: {} });
+    const run = queue.runOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return "complete";
+    }, { workerId: "worker-a", leaseMs: 300 });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(await queue.claim({ workerId: "worker-b", leaseMs: 300 })).toBeNull();
+    expect(await run).toMatchObject({ outcome: "succeeded", result: "complete" });
+  });
+
   it("claims the highest-priority eligible job first", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
     tempDirs.push(root);

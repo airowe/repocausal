@@ -61,7 +61,7 @@ test("keyboard navigation can skip to content and open a causal node", async ({ 
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
-  const node = page.getByRole("button", { name: /Open causal node:/ }).first();
+  const node = page.locator(".react-flow__node button").first();
   await node.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
@@ -103,6 +103,15 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
   await page.goto("/");
   await expect(page.getByRole("tab", { name: "Causal graph" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByLabel("Open navigation").click();
+  const mobile = page.getByRole("navigation", { name: "Mobile" });
+  await expect(mobile).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(mobile).toBeHidden();
+  await page.getByLabel("Open navigation").click();
+  await mobile.getByRole("link", { name: "Benchmarks" }).click();
+  await expect(page).toHaveURL(/\/benchmarks/);
+  await page.goto("/");
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "JSON", exact: true }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/-incident.json$/);
