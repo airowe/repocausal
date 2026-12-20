@@ -1319,3 +1319,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Changed the runtime user from symbolic `node` to numeric `1000:1000`, matching the Helm security context.
 - Hadolint now passes with no findings.
 - Docker image build and execution remain blocked because the daemon is unavailable.
+
+## GitHub Actions lint
+
+- Downloaded actionlint v1.7.12 into `/tmp` and linted the committed CI and release workflows.
+- Both workflows pass with no findings.
+- The release workflow still has not executed in this environment because publishing and external package access are not authorized here.
