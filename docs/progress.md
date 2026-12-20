@@ -1175,3 +1175,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added Playwright coverage for keyboard skip and graph-node activation.
 - Code commit: `31f59d4`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 17 Playwright checks passed.
+
+## Accessibility audit, standalone runtime and coordination retention
+
+- Added axe accessibility scans for the workspace, benchmark, dependency and login pages. Fixed an unlabeled, non-focusable benchmark scroll region.
+- Enabled Next standalone output and replaced the single-stage Dockerfile with dependency, build and non-root runtime stages running `server.js`.
+- Started the standalone server locally and verified `/api/health` and `/api/health/ready` returned 200. The Docker image itself remains unbuilt because the daemon is unavailable.
+- Added `repocausal postgres prune` for expired revocations, rate windows, webhook replay keys and SAML state, with PGlite count coverage.
+- Code commit: `a8645f2`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
