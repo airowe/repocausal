@@ -1265,3 +1265,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Passed against a disposable local PostgreSQL 13 cluster alongside the live incident-store test.
 - Code commit: `057a104`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 3 opt-in skips.
+
+## Structural accessibility checks
+
+- Added browser-level invariants for accessible control names, native form labels, duplicate IDs and positive tab order across public, authenticated and workspace pages.
+- Code commit: `abca2be`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
