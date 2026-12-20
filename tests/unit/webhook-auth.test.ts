@@ -80,6 +80,18 @@ describe("vendor webhook signatures", () => {
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret", "x-repocausal-tenant": "acme" }))).toMatchObject({ ok: false, status: 403 });
   });
 
+  it("scopes tenant credentials to the authenticated source", () => {
+    process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = JSON.stringify({ acme: { generic: "acme-generic", github: ["acme-github", "acme-github-old"] } });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer acme-generic", "x-repocausal-tenant": "acme" }))).toEqual({ ok: true, source: "generic", tenant: "acme" });
+
+    const body = '{"action":"opened"}';
+    const github = createHmac("sha256", "acme-github").update(body).digest("hex");
+    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${github}`, "x-repocausal-tenant": "acme" }), body)).toEqual({ ok: true, source: "github", tenant: "acme" });
+
+    const wrongSource = createHmac("sha256", "acme-generic").update(body).digest("hex");
+    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${wrongSource}`, "x-repocausal-tenant": "acme" }), body)).toMatchObject({ ok: false, status: 401 });
+  });
+
   it("fails closed on malformed or ambiguous tenant credentials", () => {
     process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = "not-json";
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toMatchObject({ ok: false, status: 503 });

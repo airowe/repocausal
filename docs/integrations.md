@@ -34,7 +34,18 @@ For multi-tenant ingestion, bind each tenant to one or more secrets:
 export REPOCAUSAL_TENANT_WEBHOOK_SECRETS='{"acme":"acme-current-secret","beta":["beta-current","beta-previous"]}'
 ```
 
-The credential determines the tenant. If `x-repocausal-tenant` is present it must match that tenant or the route returns `403`. A deployment-wide `REPOCAUSAL_WEBHOOK_SECRET` resolves only to `REPOCAUSAL_TENANT_ID`, which defaults to `default`. It cannot select another tenant with a header. Comma-separated or array values support rotation. Duplicate secrets assigned to different tenants fail closed with `503`.
+For source-scoped rotation, map the source to its own secret or array:
+
+```json
+{
+  "acme": {
+    "generic": "acme-generic",
+    "github": ["acme-github-current", "acme-github-previous"]
+  }
+}
+```
+
+The credential determines the tenant and must match the authenticated source. A tenant-wide string or array remains accepted for compatibility. If `x-repocausal-tenant` is present it must match that tenant or the route returns `403`. A deployment-wide `REPOCAUSAL_WEBHOOK_SECRET` resolves only to `REPOCAUSAL_TENANT_ID`, which defaults to `default`. It cannot select another tenant with a header. Comma-separated or array values support rotation. Duplicate secrets assigned to different tenants for the same source fail closed with `503`.
 
 Vendor HMAC signatures take precedence when present:
 

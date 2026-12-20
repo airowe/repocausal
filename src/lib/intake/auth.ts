@@ -27,7 +27,7 @@ export function secretList(value: string | undefined): string[] {
 }
 
 function verifyVendor(source: string, providedHex: string, rawBody: string | undefined, label: string, legacySecretsValue: string | undefined): WebhookAuthorization {
-  const credentials = credentialResult();
+  const credentials = credentialResult(source);
   if (!credentials.ok) return credentials;
   const candidates = [...credentials.entries, ...secretList(legacySecretsValue).map((secret) => ({ tenant: defaultTenant(), secret }))];
   if (candidates.length === 0) return { ok: false, status: 503, error: `${label} signature verification is not configured.` };
@@ -40,7 +40,8 @@ function verifyVendor(source: string, providedHex: string, rawBody: string | und
 }
 
 function verifyBearer(headers: Headers): WebhookAuthorization {
-  const credentials = credentialResult();
+  const source = normalizeSource(headers.get("x-repocausal-source") ?? "generic");
+  const credentials = credentialResult(source);
   if (!credentials.ok) return credentials;
   const shared = secretList(process.env.REPOCAUSAL_WEBHOOK_SECRET).map((secret) => ({ tenant: defaultTenant(), secret }));
   const candidates = [...credentials.entries, ...shared];
@@ -52,7 +53,7 @@ function verifyBearer(headers: Headers): WebhookAuthorization {
   const matched = [...new Set(candidates.filter((entry) => constantEqual(provided, entry.secret)).map((entry) => entry.tenant))];
   if (matched.length > 1) return { ok: false, status: 503, error: "Webhook credential is assigned to multiple tenants." };
   return matched.length === 1
-    ? { ok: true, source: normalizeSource(headers.get("x-repocausal-source") ?? "generic"), tenant: matched[0] }
+    ? { ok: true, source, tenant: matched[0] }
     : { ok: false, status: 401, error: "Invalid webhook credential." };
 }
 
@@ -65,9 +66,9 @@ function withRequestedTenant(headers: Headers, authorization: WebhookAuthorizati
   return authorization;
 }
 
-function credentialResult(): { ok: true; entries: TenantSecret[] } | { ok: false; status: number; error: string } {
+function credentialResult(source: string): { ok: true; entries: TenantSecret[] } | { ok: false; status: number; error: string } {
   try {
-    const entries = tenantSecrets();
+    const entries = tenantSecrets(source);
     const owners = new Map<string, string>();
     for (const entry of entries) {
       const owner = owners.get(entry.secret);
@@ -80,7 +81,7 @@ function credentialResult(): { ok: true; entries: TenantSecret[] } | { ok: false
   }
 }
 
-function tenantSecrets(): TenantSecret[] {
+function tenantSecrets(source: string): TenantSecret[] {
   const raw = process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS;
   if (!raw) return [];
   const parsed = JSON.parse(raw) as unknown;
@@ -88,13 +89,24 @@ function tenantSecrets(): TenantSecret[] {
   const entries: TenantSecret[] = [];
   for (const [tenant, value] of Object.entries(parsed as Record<string, unknown>)) {
     if (!tenant.trim()) throw new Error("Tenant webhook secret tenant is required");
-    const secrets = Array.isArray(value) ? value : [value];
-    for (const secret of secrets) {
-      if (typeof secret !== "string" || !secret.trim()) throw new Error("Tenant webhook secret is required");
-      for (const item of secretList(secret)) entries.push({ tenant: tenant.trim(), secret: item });
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [scope, scoped] of Object.entries(value as Record<string, unknown>)) {
+        if (scope !== "*" && normalizeSource(scope) !== source) continue;
+        addTenantSecrets(entries, tenant.trim(), scoped);
+      }
+    } else {
+      addTenantSecrets(entries, tenant.trim(), value);
     }
   }
   return entries;
+}
+
+function addTenantSecrets(entries: TenantSecret[], tenant: string, value: unknown): void {
+  const secrets = Array.isArray(value) ? value : [value];
+  for (const secret of secrets) {
+    if (typeof secret !== "string" || !secret.trim()) throw new Error("Tenant webhook secret is required");
+    for (const item of secretList(secret)) entries.push({ tenant, secret: item });
+  }
 }
 
 function defaultTenant(): string {
