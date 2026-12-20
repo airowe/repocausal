@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BarChart3, Command, Github, Inbox, Menu, Network, Play, Plus, ScanSearch, ServerCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,25 @@ import { Kbd } from "@/components/ui/kbd";
 
 export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () => void; onLive: () => void }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!mobileNavOpen) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileNavOpen(false); };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileNavOpen(false);
+      mobileToggleRef.current?.focus();
+    };
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!mobileNavRef.current?.contains(target) && !mobileToggleRef.current?.contains(target)) setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOutside);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOutside);
+    };
   }, [mobileNavOpen]);
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-canvas/90 px-3 backdrop-blur">
@@ -53,8 +67,8 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
         <Button variant="amber" size="sm" aria-label="Judge mode" onClick={onJudge}>
           <Play /> <span className="hidden sm:inline">Judge mode</span>
         </Button>
-        <div className="relative md:hidden">
-          <button type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen((open) => !open)} className="flex size-7 items-center justify-center rounded border border-line bg-panel-raised text-muted hover:text-ink">
+        <div ref={mobileNavRef} className="relative md:hidden">
+          <button ref={mobileToggleRef} type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen((open) => !open)} className="flex size-7 items-center justify-center rounded border border-line bg-panel-raised text-muted hover:text-ink">
             {mobileNavOpen ? <X className="size-3.5" /> : <Menu className="size-3.5" />}
           </button>
           {mobileNavOpen && <nav id="mobile-navigation" aria-label="Mobile" className="absolute right-0 top-8 z-50 w-44 rounded-lg border border-line bg-panel-raised p-1 shadow-[0_16px_50px_rgba(0,0,0,0.55)]">

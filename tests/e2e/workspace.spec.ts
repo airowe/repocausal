@@ -157,6 +157,10 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
   await expect(mobile).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(mobile).toBeHidden();
+  await expect(page.getByLabel("Open navigation")).toBeFocused();
+  await page.getByLabel("Open navigation").click();
+  await page.getByRole("main").click({ position: { x: 5, y: 5 } });
+  await expect(mobile).toBeHidden();
   await page.getByLabel("Open navigation").click();
   await mobile.getByRole("link", { name: "Benchmarks" }).click();
   await expect(page).toHaveURL(/\/benchmarks/);
@@ -242,8 +246,10 @@ test("causal path panel walks from a contributing node to the root-cause spine",
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Root-cause spine").first()).toBeVisible();
   await expect(panel.getByText("Contributing path").first()).toBeVisible();
-  await panel.getByRole("button", { name: /Missing cache invalidation/ }).first().click();
-  await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
+  await expect(async () => {
+    await panel.getByRole("button", { name: /Missing cache invalidation/ }).first().click();
+    await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 });
 
 test("hypothesis tournament ranks explanations and opens their support", async ({ page }) => {

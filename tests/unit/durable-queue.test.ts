@@ -118,6 +118,30 @@ describe("durable job retention", () => {
     expect(await queue.get(done.id)).toBeNull();
     expect(await queue.get(active.id)).not.toBeNull();
   });
+
+  it("rechecks authoritative job state before retention deletion", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const now = Date.parse("2026-01-11T00:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    const job = await queue.enqueue({ type: "retained", tenant: "acme", payload: {} });
+    const claimed = await queue.claim({ workerId: "w" });
+    await queue.succeed(claimed!.id, "w", {});
+
+    const jobFile = path.join(root, `${job.id}.json`);
+    const current = JSON.parse(await fs.readFile(jobFile, "utf8"));
+    current.status = "queued";
+    current.updatedAt = new Date(now).toISOString();
+    await fs.writeFile(jobFile, JSON.stringify(current));
+
+    const indexPath = path.join(root, "jobs.index.json");
+    const index = JSON.parse(await fs.readFile(indexPath, "utf8"));
+    index.jobs[job.id] = { ...index.jobs[job.id], status: "succeeded", updatedAt: new Date(now - 10 * 86_400_000).toISOString() };
+    await fs.writeFile(indexPath, JSON.stringify(index));
+
+    expect(await queue.pruneCompleted(5)).toBe(0);
+    expect(await queue.get(job.id)).toMatchObject({ status: "queued" });
+  });
 });
 
 describe("tenant-scoped worker claims", () => {

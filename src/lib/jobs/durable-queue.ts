@@ -226,11 +226,18 @@ export class FileJobQueue implements DurableJobQueue {
     const cutoff = this.now() - retentionDays * 86_400_000;
     let removed = 0;
     const expired = Object.values((await this.readIndex()).jobs).filter((job) => ["succeeded", "dead"].includes(job.status) && Date.parse(job.updatedAt) < cutoff);
-    for (const job of expired) {
-      await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
-      removed += 1;
+    const removedIds: string[] = [];
+    for (const indexed of expired) {
+      const release = await this.lock(indexed.id);
+      try {
+        const current = await this.read(indexed.id);
+        if (!current || !["succeeded", "dead"].includes(current.status) || Date.parse(current.updatedAt) >= cutoff) continue;
+        await fs.rm(path.join(this.root, `${indexed.id}.json`), { force: true });
+        removed += 1;
+        removedIds.push(indexed.id);
+      } finally { await release(); }
     }
-    if (removed > 0) await this.updateIndex((index) => { for (const job of expired) delete index.jobs[job.id]; });
+    if (removedIds.length > 0) await this.updateIndex((index) => { for (const id of removedIds) delete index.jobs[id]; });
     return removed;
   }
 
