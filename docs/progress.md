@@ -1271,3 +1271,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added browser-level invariants for accessible control names, native form labels, duplicate IDs and positive tab order across public, authenticated and workspace pages.
 - Code commit: `abca2be`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
+
+## Queue index recovery and OIDC route coverage
+
+- Validated every file-queue index entry with Zod and rebuilt structurally invalid indexes from authoritative job files.
+- Prevented an index-write failure from reporting enqueue failure after the job file was already durable.
+- Added route-level OIDC coverage with a local HTTP mock issuer, signed JWKS ID token, PKCE/state/nonce validation, userinfo mapping, team/tenant mapping and signed session creation.
+- Code commit: `49f433b`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 266 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
+- Live IdP, Kubernetes, Docker/device execution and manual screen-reader checks remain external.
