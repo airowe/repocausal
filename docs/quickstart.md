@@ -1,6 +1,6 @@
 # Quickstart: first useful result in 15 minutes
 
-This path uses the offline RC-02 replay, so it needs no Savant key and makes no external request. Use Node 22.13+ or 24, pnpm and Git.
+This path uses the offline RC-02 replay, so it needs no Savant key and makes no external request. Use Node 22.13 or newer, pnpm and Git.
 
 ## 0-2 minutes: start
 

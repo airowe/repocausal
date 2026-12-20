@@ -44,7 +44,7 @@ Set `REPOCAUSAL_QUARANTINE_DIR` and `REPOCAUSAL_MAX_ARTIFACT_BYTES` to change th
 - **Revyl** can run a named test and, when `collectRunEvidence=true`, fetch device logs and the run summary, then quarantine them.
 - **Expo/EAS** can run a documented workflow through the execution gateway.
 - **Shipyard** and **E2E Testing Army** remain fail-closed placeholders without an adapter contract.
-- **BrowserStack** is not implemented yet.
+- **BrowserStack** has a Maestro adapter tested with fake HTTP. No authorized live BrowserStack run has been recorded.
 
 All external providers require explicit consent and valid credentials. Tests use fake command runners and do not contact a device cloud.
 

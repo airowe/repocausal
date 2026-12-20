@@ -1,17 +1,17 @@
 # Remaining gaps
 
-Audited December 19, 2026 against the roadmap and the current test suite.
+Audited December 20, 2026 against the roadmap and the current test suite.
 
 ## Blocked on external credentials or infrastructure
 
 - **Live GitHub App installation.** App JWT, token exchange, repository discovery and API publication are implemented and fake-tested. No real installation token has been used.
 - **GitLab inline comments.** Merge requests and commit statuses work. GitLab requires base, start and head SHAs for a positioned diff comment, which the publication contract does not yet carry.
 - **Live device-cloud execution.** Revyl and Expo adapters exist. No authorized simulator or physical-device run has happened.
-- **BrowserStack.** Not adapted.
-- **Live PostgreSQL.** The adapter, schema, tenant filters and runtime factory are implemented. No PostgreSQL server has executed them.
-- **Live IdP.** OIDC discovery, PKCE, userinfo, group mapping and tenant claims are implemented. No identity provider has completed a real login.
+- **BrowserStack.** The Maestro adapter exists and is fake-HTTP tested. No authorized BrowserStack run has happened.
+- **Managed PostgreSQL recovery.** Live PostgreSQL 13 store and control-plane tests plus a logical backup/restore have passed. Managed-service point-in-time recovery still needs provider credentials and a disposable restore target.
+- **Live IdP.** OIDC discovery, PKCE, nonce, JWKS ID-token validation, userinfo, group mapping and tenant claims are implemented. A local standards-shaped issuer is tested. No external identity provider has completed a real login.
 - **KMS-backed customer key.** AES-256-GCM with an operator-supplied 32-byte key is implemented. Key custody, rotation and recovery are operator processes.
-- **Helm/kubectl verification.** The chart is YAML-validated but has not been linted or installed with Helm.
+- **Kubernetes installation.** Helm v4.3.3 lints and renders the chart, including fail-closed replica guards. No Kubernetes cluster is available to install it.
 
 ## Product gaps
 
@@ -23,19 +23,19 @@ Audited December 19, 2026 against the roadmap and the current test suite.
 - There is no multi-region or highly available control plane.
 - The tenant console exports and deletes attributable stores. Hash-chained audit records and short-lived security state remain under explicit retention.
 - The GitHub App picker is admin-only and does not yet create branches from the UI.
-- The causal graph lacks a cross-repository view.
-- Mobile symbolication does not yet resolve iOS dSYM UUIDs with `atos`, Hermes source maps or Flutter split-debug symbols.
-- The live-analysis dialog reports elapsed time and cancellation, not streamed server phases.
+- The investigation graph is repository-scoped. Cross-repository exploration is a separate dependency view.
+- iOS `atos`, Hermes source-map and Flutter split-debug symbol paths are implemented but have not been validated with real device artifacts.
+- The live-analysis dialog reports elapsed time, cancellation and server progress events, not token-level model output.
 
 ## Security and compliance gaps
 
-- No signed provider manifests or signed evidence attestations.
-- No SBOM publication, image signing or vulnerability-scanning gate.
+- No signed provider manifests. Signed evidence-ledger attestations are implemented.
+- The release workflow defines SBOM generation, Trivy scanning and keyless Cosign signing/attestation. It has not been executed in this environment.
 - Webhook rate limits and replay keys use files locally or PostgreSQL when configured. Multi-pod deployments still depend on every security record using the shared backend.
 - The evidence ledger is hash-chained with signed-attestation support. No external audit sink is implemented.
 - No field-level encryption in PostgreSQL beyond application-level inbox encryption.
 - No per-tenant KMS key or key-rotation workflow.
-- No formal DPA, data-residency controls or customer-managed retention console.
+- A DPA template and tenant-region routing exist. Legal review, managed residency enforcement and a complete customer-managed retention console remain incomplete.
 - Docker containers are not treated as a complete hostile-code boundary. The air-gapped policy and provider trust states are design controls, not a kernel boundary.
 
 ## Testing gaps
@@ -43,15 +43,15 @@ Audited December 19, 2026 against the roadmap and the current test suite.
 - One opt-in live OCI test is skipped without `REPOCAUSAL_DOCKER_CONTRACT=1`.
 - External provider adapters are tested with fake runners or fake HTTP.
 - No load test, soak test or chaos test.
-- Tenant isolation is tested in filesystem and embedded PostgreSQL stores. No live shared PostgreSQL server was available.
-- No accessibility audit beyond browser smoke coverage.
+- Tenant isolation is tested in filesystem, embedded PostgreSQL and live local PostgreSQL stores.
+- Automated axe and structural accessibility checks cover public, authenticated and workspace pages. A manual screen-reader review is still required.
 - No real mobile build or device artifact in the test suite.
 
 ## Performance gaps
 
 - The production route was measured at 273 KB compressed JS and roughly 25–30 ms warm TTFB after code splitting and dataset memoization.
 - Large context tables still render every manifest row when opened. Virtualization or incremental loading would help multi-million-token repositories.
-- Ingestion walks and reads files mostly sequentially. Bounded parallel reads would improve first-run latency.
-- Live analysis has no server-sent progress stream.
-- PostgreSQL indexes cover tenant/time and tenant/status but not source or dedupe lookups beyond the unique key.
-- No bundle-size regression gate is committed.
+- Ingestion uses bounded parallel file reads. Further tuning should follow a measured large-repository profile.
+- Live analysis streams server progress events, but not token-level model output.
+- PostgreSQL has tenant/time, tenant/status and tenant/dedupe indexes. Source-specific access still needs query-plan evidence.
+- The CI workflow runs the committed bundle-budget gate.

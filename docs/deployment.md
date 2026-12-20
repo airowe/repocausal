@@ -60,7 +60,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache and the Savant request budget use PostgreSQL. Quarantined artifacts and CLI-only test environments still use the mounted filesystem.
+The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
@@ -120,7 +120,7 @@ The inbox is stored under `REPOCAUSAL_INBOX_DIR`. The audit file is `audit/delet
 
 ## Remaining enterprise work
 
-The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, tenant-claim scoping, AES-256-GCM inbox encryption with an operator-supplied customer key, and a PostgreSQL incident store are implemented. A PostgreSQL server and IdP client registration are required to exercise those integrations end to end.
+The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, tenant-claim scoping, AES-256-GCM inbox encryption with an operator-supplied customer key, and a PostgreSQL control plane are implemented. A local PostgreSQL 13 server has exercised the live adapters and backup/restore path. An IdP client registration is still required to exercise SSO end to end.
 
 ## Customer-managed key
 
@@ -164,7 +164,7 @@ Define RPO and RTO before choosing a retention window. The customer-managed key 
 
 Expired revocations, rate windows, webhook replay keys and SAML state can be removed from the shared coordination tables with `pnpm cli postgres prune`. Schedule it at an interval shorter than the audit-retention requirement for the deployment.
 
-A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
+The live PostgreSQL tests are opt-in through `REPOCAUSAL_TEST_POSTGRES_URL`. Fake SQL clients and PGlite still cover query construction and rapid SQL iteration without a server.
 
 ## Tenant data controls
 
