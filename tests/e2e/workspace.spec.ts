@@ -2,6 +2,7 @@ import { test, expect, type Download, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 test("primary pages have no serious accessibility violations", async ({ page }) => {
+  test.slow();
   for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) await expectNoSeriousViolations(page, path);
   await page.goto("/login");
   await page.getByLabel("Access token").fill("test-inbox-token");
@@ -131,17 +132,20 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
   expect((await downloaded).suggestedFilename()).toMatch(/-incident.json$/);
 });
 
-test("workspace reflows at 320 CSS pixels with keyboard-accessible navigation", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/");
-  const reflow = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    offenders: [...document.querySelectorAll<HTMLElement>("body *")]
-      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
-      .slice(0, 20)
-      .map((element) => ({ tag: element.tagName, text: element.textContent?.trim().slice(0, 80), className: element.className, right: Math.round(element.getBoundingClientRect().right) }))
-  }));
-  expect(reflow.width, JSON.stringify(reflow.offenders)).toBeLessThanOrEqual(320);
+test("workspace reflows at 200% and 400% equivalent widths with keyboard-accessible navigation", async ({ page }) => {
+  for (const width of [640, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const reflow = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      offenders: [...document.querySelectorAll<HTMLElement>("body *")]
+        .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .slice(0, 20)
+        .map((element) => ({ tag: element.tagName, text: element.textContent?.trim().slice(0, 80), className: element.className, right: Math.round(element.getBoundingClientRect().right) }))
+    }));
+    expect(reflow.width, `${width}px: ${JSON.stringify(reflow.offenders)}`).toBeLessThanOrEqual(width);
+  }
+  await expect(page.getByRole("main")).toBeVisible();
   await page.getByLabel("Open navigation").focus();
   await page.keyboard.press("Enter");
   const mobile = page.getByRole("navigation", { name: "Mobile" });

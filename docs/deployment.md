@@ -145,7 +145,22 @@ REPOCAUSAL_POSTGRES_URL='postgres://…' \
 
 Backup writes a custom-format archive, a `.sha256` checksum and non-secret JSON metadata with mode `0600`. Restore verifies the checksum and requires `--confirm-database` to match the target database exactly. `pg_restore` runs with `--clean --if-exists --exit-on-error`, so restore is destructive and should first be exercised against a disposable database. The PostgreSQL client tools should match or be newer than the server version.
 
-This tooling is tested with a fake command runner. A live dump and restore require a PostgreSQL server and are not claimed as verified here.
+Fake-runner tests cover command construction, target confirmation and tamper detection. A disposable local PostgreSQL 13 drill also verified the live adapter, a custom-format backup and a checksummed restore. Managed-service recovery remains a separate check.
+
+### Managed point-in-time recovery
+
+The local drill verifies logical backup and restore with `pg_dump`/`pg_restore`. Managed PostgreSQL point-in-time recovery is a separate operational capability. It requires continuous WAL archiving, a base backup, a retention window, encryption-key availability and a restore target large enough for the recovered database. Configure it in the database service and test it against a disposable instance.
+
+A practical restore drill is:
+
+1. Record the target timestamp and write a sentinel row through RepoCausal.
+2. Let the test change or delete that row.
+3. Restore the managed cluster to a new instance at the recorded timestamp.
+4. Verify the sentinel, `repocausal_schema_migrations`, incidents, jobs and coordination records.
+5. Point a staging RepoCausal process at the restored instance and check `/api/health/ready`.
+6. Run the tenant export and evidence-ledger verification before promoting the restore.
+
+Define RPO and RTO before choosing a retention window. The customer-managed key must be backed up separately because PostgreSQL recovery cannot decrypt inbox content without it. Do not restore over the primary database until the restored copy has passed these checks.
 
 Expired revocations, rate windows, webhook replay keys and SAML state can be removed from the shared coordination tables with `pnpm cli postgres prune`. Schedule it at an interval shorter than the audit-retention requirement for the deployment.
 

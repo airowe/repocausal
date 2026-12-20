@@ -148,7 +148,7 @@ export class PostgresJobQueue implements DurableJobQueue {
       const failed = await this.fail(job.id, job.lockedBy!, message);
       return { job: failed ?? job, outcome: "failed", error: message };
     } finally {
-      stopHeartbeat();
+      await stopHeartbeat();
     }
   }
 }

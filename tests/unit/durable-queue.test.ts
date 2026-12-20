@@ -51,7 +51,7 @@ describe("durable investigation queue", () => {
     expect(await run).toMatchObject({ outcome: "succeeded", result: "complete" });
   });
 
-  it("reuses a bounded snapshot within its TTL and invalidates it on writes", async () => {
+  it("keeps a persistent index current across writes", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
     tempDirs.push(root);
     const now = Date.parse("2026-12-20T12:00:00Z");
@@ -60,6 +60,19 @@ describe("durable investigation queue", () => {
     expect((await queue.snapshot({ tenant: "acme" })).jobs).toHaveLength(1);
     await queue.enqueue({ type: "two", tenant: "acme", payload: {} });
     expect((await queue.snapshot({ tenant: "acme" })).jobs).toHaveLength(2);
+    const index = JSON.parse(await fs.readFile(path.join(root, "jobs.index.json"), "utf8"));
+    expect(index.version).toBe(1);
+    expect(Object.keys(index.jobs)).toHaveLength(2);
+  });
+
+  it("rebuilds a missing or corrupt index from job files", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const job = await new FileJobQueue(root).enqueue({ type: "recover", tenant: "acme", payload: {} });
+    await fs.writeFile(path.join(root, "jobs.index.json"), "corrupt", { mode: 0o600 });
+    expect((await new FileJobQueue(root).list()).map((item) => item.id)).toEqual([job.id]);
+    await fs.rm(path.join(root, "jobs.index.json"));
+    expect((await new FileJobQueue(root).list()).map((item) => item.id)).toEqual([job.id]);
   });
 
   it("claims the highest-priority eligible job first", async () => {

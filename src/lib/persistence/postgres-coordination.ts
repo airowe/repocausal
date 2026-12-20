@@ -73,6 +73,24 @@ CREATE TABLE IF NOT EXISTS repocausal_analysis_cache (
 CREATE INDEX IF NOT EXISTS repocausal_analysis_cache_created ON repocausal_analysis_cache (created_at DESC);
 `;
 
+export const POSTGRES_ARTIFACT_SCHEMA = `
+CREATE TABLE IF NOT EXISTS repocausal_artifacts (
+  tenant text NOT NULL,
+  id text NOT NULL,
+  filename text NOT NULL,
+  bytes integer NOT NULL,
+  kind text NOT NULL,
+  media_type text NOT NULL,
+  source text NOT NULL,
+  quarantined_at timestamptz NOT NULL,
+  digest text NOT NULL,
+  labels jsonb NOT NULL,
+  content bytea NOT NULL,
+  PRIMARY KEY (tenant, id)
+);
+CREATE INDEX IF NOT EXISTS repocausal_artifacts_tenant_time ON repocausal_artifacts (tenant, quarantined_at DESC);
+`;
+
 const migrated = new Set<string>();
 
 export interface RateLimitSnapshot { allowed: boolean; remaining: number; resetAt: number; limit: number }
@@ -88,6 +106,19 @@ export interface PostgresLedgerEntry {
   entryHash: string;
   payload: unknown;
 }
+export interface PostgresArtifactMetadata {
+  tenant: string;
+  id: string;
+  filename: string;
+  bytes: number;
+  kind: string;
+  mediaType: string;
+  source: string;
+  quarantinedAt: string;
+  digest: string;
+  labels: Record<string, string>;
+}
+export interface PostgresArtifact extends PostgresArtifactMetadata { content: Buffer }
 
 export class PostgresCoordination {
   constructor(private readonly db: SqlClient, private readonly now: () => number = Date.now) {}
@@ -100,7 +131,10 @@ export class PostgresCoordination {
   async migrate(url?: string): Promise<void> {
     const key = url ?? "default";
     if (migrated.has(key)) return;
-    await runMigrations(this.db, "repocausal-coordination", [{ version: "001-initial", statements: POSTGRES_COORDINATION_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }]);
+    await runMigrations(this.db, "repocausal-coordination", [
+      { version: "001-initial", statements: POSTGRES_COORDINATION_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
+      { version: "002-artifacts", statements: POSTGRES_ARTIFACT_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }
+    ]);
     migrated.add(key);
   }
 
@@ -325,6 +359,43 @@ export class PostgresCoordination {
     return result.rows.map((row) => row.record);
   }
 
+  async putArtifact(input: PostgresArtifactMetadata & { content: Buffer }): Promise<PostgresArtifactMetadata> {
+    await this.db.query(
+      `INSERT INTO repocausal_artifacts (tenant,id,filename,bytes,kind,media_type,source,quarantined_at,digest,labels,content)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9,$10::jsonb,$11) ON CONFLICT (tenant,id) DO NOTHING`,
+      [input.tenant, input.id, input.filename, input.bytes, input.kind, input.mediaType, input.source, input.quarantinedAt, input.digest, JSON.stringify(input.labels), input.content]
+    );
+    return (await this.getArtifact(input.tenant, input.id)) ?? input;
+  }
+
+  async getArtifact(tenant: string, id: string, includeContent = false): Promise<PostgresArtifact | PostgresArtifactMetadata | null> {
+    const result = await this.db.query<ArtifactRow>(`SELECT ${includeContent ? artifactColumnsWithContent : artifactColumns} FROM repocausal_artifacts WHERE tenant=$1 AND id=$2`, [tenant, id]);
+    return result.rows[0] ? artifactFromRow(result.rows[0], includeContent) : null;
+  }
+
+  async listArtifacts(tenant: string): Promise<PostgresArtifactMetadata[]> {
+    const result = await this.db.query<ArtifactRow>(`SELECT ${artifactColumns} FROM repocausal_artifacts WHERE tenant=$1 ORDER BY quarantined_at DESC, id`, [tenant]);
+    return result.rows.map((row) => artifactFromRow(row, false) as PostgresArtifactMetadata);
+  }
+
+  async exportArtifacts(tenant: string): Promise<PostgresArtifact[]> {
+    const result = await this.db.query<ArtifactRow>(`SELECT ${artifactColumnsWithContent} FROM repocausal_artifacts WHERE tenant=$1 ORDER BY quarantined_at DESC, id`, [tenant]);
+    return result.rows.map((row) => artifactFromRow(row, true) as PostgresArtifact);
+  }
+
+  async deleteArtifacts(tenant: string): Promise<number> {
+    const result = await this.db.query<{ id: string }>("DELETE FROM repocausal_artifacts WHERE tenant=$1 RETURNING id", [tenant]);
+    return result.rows.length;
+  }
+
+  async pruneArtifacts(cutoffMs: number, tenant?: string): Promise<number> {
+    const result = await this.db.query<{ id: string }>(
+      "DELETE FROM repocausal_artifacts WHERE quarantined_at < to_timestamp($1) AND ($2::text IS NULL OR tenant=$2) RETURNING id",
+      [Math.floor(cutoffMs / 1000), tenant ?? null]
+    );
+    return result.rows.length;
+  }
+
   private async transaction<T>(operation: (client: SqlClient) => Promise<T>): Promise<T> {
     if (this.db.transaction) return this.db.transaction(operation);
     await this.db.query("BEGIN");
@@ -341,4 +412,24 @@ export class PostgresCoordination {
 
 function isUniqueViolation(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "23505");
+}
+
+const artifactColumns = "tenant,id,filename,bytes,kind,media_type,source,quarantined_at,digest,labels";
+const artifactColumnsWithContent = `${artifactColumns}, content`;
+interface ArtifactRow { tenant: string; id: string; filename: string; bytes: number; kind: string; media_type: string; source: string; quarantined_at: string | Date; digest: string; labels: Record<string, string>; content?: Buffer | Uint8Array }
+
+function artifactFromRow(row: ArtifactRow, includeContent: boolean): PostgresArtifact | PostgresArtifactMetadata {
+  const metadata: PostgresArtifactMetadata = {
+    tenant: row.tenant,
+    id: row.id,
+    filename: row.filename,
+    bytes: Number(row.bytes),
+    kind: row.kind,
+    mediaType: row.media_type,
+    source: row.source,
+    quarantinedAt: new Date(row.quarantined_at).toISOString(),
+    digest: row.digest,
+    labels: row.labels
+  };
+  return includeContent ? { ...metadata, content: Buffer.from(row.content ?? []) } : metadata;
 }

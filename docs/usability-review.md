@@ -7,7 +7,7 @@ Reviewed December 20, 2026 against the current tree.
 - Axe scans cover the investigation workspace, benchmarks, dependency explorer, login, authenticated inbox, admin console, patch/context/comparison/review tabs, the new-analysis dialog and Judge Mode.
 - Serious and critical WCAG A/AA findings are treated as test failures.
 - Keyboard tests cover skip navigation, causal-node activation, mobile navigation and disclosure dismissal.
-- A 320 CSS-pixel viewport test checks horizontal reflow and keyboard-accessible mobile navigation.
+- Viewport tests at 320 and 640 CSS pixels cover the equivalent reflow widths of 400% and 200% browser zoom, plus keyboard-accessible mobile navigation.
 - Scrollable benchmark and diff regions have accessible names and keyboard focus.
 - Graph node labels use semantic buttons rather than a synthetic button role.
 
@@ -36,7 +36,7 @@ Recommended onboarding test: give a developer only the README and a clean checko
 ## Manual review still required
 
 - Screen-reader walkthrough with VoiceOver or NVDA.
-- Browser zoom at 200% and 400% in addition to the automated 320-pixel reflow check.
+- A real browser-zoom session at 200% and 400%, beyond the equivalent-width Playwright checks.
 - Contrast review for state colors and disabled controls beyond axe's automated checks.
 - Keyboard-only review of every dialog and long workspace tab.
 - Onboarding observation with a new developer and a new operator.
@@ -45,7 +45,8 @@ Recommended onboarding test: give a developer only the README and a clean checko
 ## External environment status
 
 - Live PostgreSQL: verified with a disposable local PostgreSQL 13 cluster. The live adapter test passed, and a custom-format backup restored a sentinel table successfully.
-- Helm and Kubernetes: unavailable in this environment.
+- Helm CLI: v4.3.3 linted and rendered the chart in a temporary location. Kubernetes cluster installation remains unavailable.
 - Docker daemon: unavailable.
 - OIDC/SAML identity providers: no credentials or provider configuration available.
 - Device-cloud CLIs: Revyl and Expo/EAS are present, but no authorized device run was performed because that can require external accounts or incur cost.
+- Managed PostgreSQL point-in-time recovery: guidance is documented, but no managed database credentials were available for a restore exercise.

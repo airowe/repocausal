@@ -48,8 +48,27 @@ export interface WorkerOptions {
   now?: () => number;
 }
 
-const SNAPSHOT_TTL_MS = 500;
-const snapshotCache = new Map<string, { at: number; jobs: JobRecord[] }>();
+const INDEX_VERSION = 1;
+const initializedIndexes = new Set<string>();
+
+interface JobIndexEntry {
+  id: string;
+  type: string;
+  tenant: string;
+  status: JobRecord["status"];
+  attempts: number;
+  priority: number;
+  availableAt: string;
+  leaseUntil: string | null;
+  lockedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface JobIndex {
+  version: typeof INDEX_VERSION;
+  jobs: Record<string, JobIndexEntry>;
+}
 
 export class FileJobQueue implements DurableJobQueue {
   constructor(
@@ -84,14 +103,16 @@ export class FileJobQueue implements DurableJobQueue {
     const workerId = input.workerId ?? `worker-${process.pid}`;
     const leaseMs = input.leaseMs ?? 60_000;
     const now = this.now();
-    for (const job of (await this.list()).sort((left, right) => effectivePriority(right, now) - effectivePriority(left, now) || left.createdAt.localeCompare(right.createdAt))) {
-      if (input.tenant && job.tenant !== input.tenant) continue;
-      if (!["queued", "running"].includes(job.status)) continue;
-      if (Date.parse(job.availableAt) > now) continue;
-      if (job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) > now) continue;
-      const release = await this.lock(job.id);
+    const candidates = Object.values((await this.readIndex()).jobs)
+      .filter((job) => (!input.tenant || job.tenant === input.tenant)
+        && ["queued", "running"].includes(job.status)
+        && Date.parse(job.availableAt) <= now
+        && !(job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) > now))
+      .sort((left, right) => effectivePriority(right, now) - effectivePriority(left, now) || left.createdAt.localeCompare(right.createdAt));
+    for (const candidate of candidates) {
+      const release = await this.lock(candidate.id);
       try {
-        const current = await this.read(job.id);
+        const current = await this.read(candidate.id);
         if (!current || !["queued", "running"].includes(current.status)) continue;
         if (current.status === "running" && current.leaseUntil && Date.parse(current.leaseUntil) > now) continue;
         const claimed: JobRecord = {
@@ -155,7 +176,7 @@ export class FileJobQueue implements DurableJobQueue {
       const failed = await this.fail(job.id, job.lockedBy!, message);
       return { job: failed ?? job, outcome: "failed", error: message };
     } finally {
-      stopHeartbeat();
+      await stopHeartbeat();
     }
   }
 
@@ -171,11 +192,13 @@ export class FileJobQueue implements DurableJobQueue {
   }
 
   async exportTenant(tenant: string): Promise<JobRecord[]> {
-    return (await this.list()).filter((job) => job.tenant === tenant);
+    const entries = Object.values((await this.readIndex()).jobs).filter((job) => job.tenant === tenant);
+    return (await mapLimit(entries, 16, (entry) => this.read(entry.id))).filter((job): job is JobRecord => Boolean(job));
   }
 
   async deleteTenant(tenant: string): Promise<number> {
     let removed = 0;
+    const removedIds: string[] = [];
     for (const job of await this.exportTenant(tenant)) {
       const release = await this.lock(job.id);
       try {
@@ -183,9 +206,10 @@ export class FileJobQueue implements DurableJobQueue {
         if (!current || current.tenant !== tenant) continue;
         await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
         removed += 1;
+        removedIds.push(job.id);
       } finally { await release(); }
     }
-    if (removed > 0) snapshotCache.delete(this.root);
+    if (removedIds.length > 0) await this.updateIndex((index) => { for (const id of removedIds) delete index.jobs[id]; });
     return removed;
   }
 
@@ -193,35 +217,31 @@ export class FileJobQueue implements DurableJobQueue {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const cutoff = this.now() - retentionDays * 86_400_000;
     let removed = 0;
-    for (const job of await this.list()) {
-      if (!["succeeded", "dead"].includes(job.status) || Date.parse(job.updatedAt) >= cutoff) continue;
+    const expired = Object.values((await this.readIndex()).jobs).filter((job) => ["succeeded", "dead"].includes(job.status) && Date.parse(job.updatedAt) < cutoff);
+    for (const job of expired) {
       await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
       removed += 1;
     }
-    if (removed > 0) snapshotCache.delete(this.root);
+    if (removed > 0) await this.updateIndex((index) => { for (const job of expired) delete index.jobs[job.id]; });
     return removed;
   }
 
   async list(): Promise<JobRecord[]> {
-    const names = await fs.readdir(this.root).catch(() => [] as string[]);
-    const jobs = (await mapLimit(names.filter((item) => /^[a-f0-9-]{36}\.json$/.test(item)), 16, async (name) => {
-      try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8"))); }
-      catch { return null; }
-    })).filter((job): job is JobRecord => Boolean(job));
+    const entries = Object.values((await this.readIndex()).jobs);
+    const jobs = (await mapLimit(entries, 16, (entry) => this.read(entry.id))).filter((job): job is JobRecord => Boolean(job));
     return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
   }
 
   async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
-    const cached = snapshotCache.get(this.root);
-    const allJobs = cached && this.now() - cached.at < SNAPSHOT_TTL_MS
-      ? cached.jobs
-      : await this.list().then((jobs) => { snapshotCache.set(this.root, { at: this.now(), jobs }); return jobs; });
-    const jobs = allJobs.filter((job) => !options.tenant || job.tenant === options.tenant);
+    const entries = Object.values((await this.readIndex()).jobs).filter((job) => !options.tenant || job.tenant === options.tenant);
     const counts: Record<string, number> = {};
-    for (const job of jobs) counts[job.status] = (counts[job.status] ?? 0) + 1;
+    for (const job of entries) counts[job.status] = (counts[job.status] ?? 0) + 1;
+    const limit = Math.max(1, Math.min(500, options.limit ?? 100));
+    const recent = entries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id)).slice(0, limit);
+    const jobs = (await mapLimit(recent, 16, (entry) => this.read(entry.id))).filter((job): job is JobRecord => Boolean(job));
     return {
       counts,
-      jobs: jobs.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id)).slice(0, Math.max(1, Math.min(500, options.limit ?? 100)))
+      jobs
     };
   }
 
@@ -253,13 +273,89 @@ export class FileJobQueue implements DurableJobQueue {
     const temp = `${target}.${process.pid}.${this.now()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(JobSchema.parse(job), null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, target);
-    snapshotCache.delete(this.root);
+    try {
+      await this.updateIndex((index) => { index.jobs[job.id] = toIndexEntry(job); });
+    } catch (error) {
+      initializedIndexes.delete(this.root);
+      throw error;
+    }
   }
 
   private async lock(id: string): Promise<() => Promise<void>> {
     const file = path.join(this.root, `${id}.lock`);
     return acquireFileLock(file);
   }
+
+  private async readIndex(): Promise<JobIndex> {
+    await this.ensureIndex();
+    try {
+      return parseIndex(JSON.parse(await fs.readFile(this.indexPath(), "utf8")));
+    } catch {
+      initializedIndexes.delete(this.root);
+      await this.ensureIndex();
+      return parseIndex(JSON.parse(await fs.readFile(this.indexPath(), "utf8")));
+    }
+  }
+
+  private async ensureIndex(): Promise<void> {
+    if (initializedIndexes.has(this.root)) return;
+    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
+    const release = await acquireFileLock(this.indexLockPath());
+    try {
+      if (initializedIndexes.has(this.root)) return;
+      const names = (await fs.readdir(this.root)).filter((name) => /^[a-f0-9-]{36}\.json$/.test(name));
+      const jobs = (await mapLimit(names, 16, async (name) => {
+        try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8"))); }
+        catch { return null; }
+      })).filter((job): job is JobRecord => Boolean(job));
+      await this.writeIndex({ version: INDEX_VERSION, jobs: Object.fromEntries(jobs.map((job) => [job.id, toIndexEntry(job)])) });
+      initializedIndexes.add(this.root);
+    } finally { await release(); }
+  }
+
+  private async updateIndex(update: (index: JobIndex) => void): Promise<void> {
+    await this.ensureIndex();
+    const release = await acquireFileLock(this.indexLockPath());
+    try {
+      let index: JobIndex;
+      try { index = parseIndex(JSON.parse(await fs.readFile(this.indexPath(), "utf8"))); }
+      catch { index = { version: INDEX_VERSION, jobs: {} }; }
+      update(index);
+      await this.writeIndex(index);
+    } finally { await release(); }
+  }
+
+  private async writeIndex(index: JobIndex): Promise<void> {
+    const target = this.indexPath();
+    const temp = `${target}.${process.pid}.${this.now()}.tmp`;
+    await fs.writeFile(temp, `${JSON.stringify(parseIndex(index), null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(temp, target);
+  }
+
+  private indexPath(): string { return path.join(this.root, "jobs.index.json"); }
+  private indexLockPath(): string { return path.join(this.root, "jobs.index.lock"); }
+}
+
+function toIndexEntry(job: JobRecord): JobIndexEntry {
+  return {
+    id: job.id,
+    type: job.type,
+    tenant: job.tenant,
+    status: job.status,
+    attempts: job.attempts,
+    priority: job.priority,
+    availableAt: job.availableAt,
+    leaseUntil: job.leaseUntil,
+    lockedBy: job.lockedBy,
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt
+  };
+}
+
+function parseIndex(value: unknown): JobIndex {
+  const index = value as Partial<JobIndex>;
+  if (index.version !== INDEX_VERSION || !index.jobs || typeof index.jobs !== "object" || Array.isArray(index.jobs)) throw new Error("Invalid job index");
+  return { version: INDEX_VERSION, jobs: index.jobs as Record<string, JobIndexEntry> };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
@@ -276,21 +372,22 @@ async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Pr
   return results;
 }
 
-export function effectivePriority(job: JobRecord, now = Date.now()): number {
+export function effectivePriority(job: Pick<JobRecord, "priority" | "createdAt">, now = Date.now()): number {
   const waitHours = Math.max(0, (now - Date.parse(job.createdAt)) / 3_600_000);
   return job.priority + Math.min(20, Math.floor(waitHours));
 }
 
-export function heartbeatLease(queue: DurableJobQueue, job: JobRecord, leaseMs: number): () => void {
-  if (!queue.heartbeat || !job.lockedBy) return () => undefined;
+export function heartbeatLease(queue: DurableJobQueue, job: JobRecord, leaseMs: number): () => Promise<void> {
+  if (!queue.heartbeat || !job.lockedBy) return async () => undefined;
   let renewing = false;
+  let pending: Promise<unknown> | null = null;
   const timer = setInterval(() => {
     if (renewing) return;
     renewing = true;
-    void queue.heartbeat!(job.id, job.lockedBy!, leaseMs)
+    pending = queue.heartbeat!(job.id, job.lockedBy!, leaseMs)
       .catch(() => null)
-      .finally(() => { renewing = false; });
+      .finally(() => { renewing = false; pending = null; });
   }, Math.max(25, Math.floor(leaseMs / 3)));
   timer.unref?.();
-  return () => clearInterval(timer);
+  return async () => { clearInterval(timer); await pending; };
 }

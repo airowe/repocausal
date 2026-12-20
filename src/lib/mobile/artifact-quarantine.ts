@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { PostgresCoordination, type PostgresArtifact, type PostgresArtifactMetadata } from "@/lib/persistence/postgres-coordination";
 
 export interface QuarantinedArtifact {
   id: string;
@@ -19,7 +20,8 @@ export interface QuarantinedArtifact {
 export class ArtifactQuarantine {
   constructor(
     private readonly root = process.env.REPOCAUSAL_QUARANTINE_DIR ?? path.join(process.cwd(), ".repocausal", "quarantine"),
-    private readonly maxBytes = Number(process.env.REPOCAUSAL_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024)
+    private readonly maxBytes = Number(process.env.REPOCAUSAL_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024),
+    private readonly shared?: PostgresCoordination
   ) {}
 
   async ingest(input: { content: Buffer | string; filename: string; source: string; mediaType?: string; labels?: Record<string, string> }): Promise<QuarantinedArtifact> {
@@ -28,6 +30,24 @@ export class ArtifactQuarantine {
     const filename = safeFilename(input.filename);
     const digest = sha256(buffer);
     const tenant = input.labels?.tenant ?? "default";
+    const postgres = await this.postgres();
+    if (postgres) {
+      const kind = detectKind(buffer, filename);
+      const metadata = await postgres.putArtifact({
+        tenant,
+        id: digest,
+        filename,
+        bytes: buffer.length,
+        kind,
+        mediaType: input.mediaType ?? mediaTypeFor(kind),
+        source: input.source.slice(0, 500),
+        quarantinedAt: new Date().toISOString(),
+        digest,
+        labels: sanitizeLabels(input.labels),
+        content: buffer
+      });
+      return sharedArtifact(metadata);
+    }
     const directory = path.join(this.scopeRoot(tenant), digest);
     const metadataPath = path.join(directory, "metadata.json");
     const release = await this.lock(path.join(this.scopeRoot(tenant), `.${digest}.lock`));
@@ -61,6 +81,8 @@ export class ArtifactQuarantine {
 
   async list(filter: { labels?: Record<string, string> } = {}): Promise<QuarantinedArtifact[]> {
     const tenant = filter.labels?.tenant ?? "default";
+    const postgres = await this.postgres();
+    if (postgres) return (await postgres.listArtifacts(tenant)).map(sharedArtifact).filter((artifact) => matchesLabels(artifact.labels, filter.labels ?? {}));
     const scope = this.scopeRoot(tenant);
     const names = await fs.readdir(scope).catch(() => [] as string[]);
     const artifacts: QuarantinedArtifact[] = [];
@@ -73,6 +95,11 @@ export class ArtifactQuarantine {
 
   async get(id: string, tenant = "default"): Promise<QuarantinedArtifact | null> {
     if (!/^[a-f0-9]{64}$/.test(id)) return null;
+    const postgres = await this.postgres();
+    if (postgres) {
+      const artifact = await postgres.getArtifact(tenant, id);
+      return artifact ? sharedArtifact(artifact) : null;
+    }
     try {
       return JSON.parse(await fs.readFile(path.join(this.scopeRoot(tenant), id, "metadata.json"), "utf8")) as QuarantinedArtifact;
     } catch (error) {
@@ -84,6 +111,8 @@ export class ArtifactQuarantine {
   async prune(retentionDays: number): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const cutoff = Date.now() - retentionDays * 86_400_000;
+    const postgres = await this.postgres();
+    if (postgres) return postgres.pruneArtifacts(cutoff);
     let removed = 0;
     for (const scope of await this.scopeRoots()) {
       for (const name of (await fs.readdir(scope).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{64}$/.test(item))) {
@@ -99,6 +128,12 @@ export class ArtifactQuarantine {
   }
 
   async readText(id: string, tenant = "default", maxBytes = 64_000): Promise<string | null> {
+    const postgres = await this.postgres();
+    if (postgres) {
+      const artifact = await postgres.getArtifact(tenant, id, true) as PostgresArtifact | null;
+      if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
+      return artifact.content.subarray(0, maxBytes).toString("utf8");
+    }
     const artifact = await this.get(id, tenant);
     if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
     const buffer = await fs.readFile(path.join(this.scopeRoot(tenant), id, artifact.filename));
@@ -106,6 +141,8 @@ export class ArtifactQuarantine {
   }
 
   async exportTenant(tenant: string): Promise<Array<QuarantinedArtifact & { contentBase64: string }>> {
+    const postgres = await this.postgres();
+    if (postgres) return (await postgres.exportArtifacts(tenant)).map((artifact) => ({ ...sharedArtifact(artifact), contentBase64: artifact.content.toString("base64") }));
     const scope = this.scopeRoot(tenant);
     const artifacts: Array<QuarantinedArtifact & { contentBase64: string }> = [];
     for (const name of await this.digestEntries(scope)) {
@@ -119,6 +156,8 @@ export class ArtifactQuarantine {
 
   async deleteTenant(tenant: string): Promise<number> {
     const normalized = tenant.trim() || "default";
+    const postgres = await this.postgres();
+    if (postgres) return postgres.deleteArtifacts(normalized);
     const scope = this.scopeRoot(normalized);
     if (normalized !== "default") {
       const count = (await this.digestEntries(scope)).length;
@@ -151,6 +190,29 @@ export class ArtifactQuarantine {
   private async lock(target: string): Promise<() => Promise<void>> {
     return acquireFileLock(target);
   }
+
+  private async postgres(): Promise<PostgresCoordination | null> {
+    if (this.shared) return this.shared;
+    if (process.env.REPOCAUSAL_ARTIFACT_BACKEND === "file" || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+    const coordination = await PostgresCoordination.fromEnvironment();
+    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    return coordination;
+  }
+}
+
+function sharedArtifact(metadata: PostgresArtifactMetadata): QuarantinedArtifact {
+  return {
+    id: metadata.id,
+    filename: metadata.filename,
+    bytes: metadata.bytes,
+    kind: metadata.kind as QuarantinedArtifact["kind"],
+    mediaType: metadata.mediaType,
+    source: metadata.source,
+    quarantinedAt: metadata.quarantinedAt,
+    executable: false,
+    digest: metadata.digest,
+    labels: metadata.labels
+  };
 }
 
 function safeFilename(value: string): string {
