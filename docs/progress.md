@@ -1258,3 +1258,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a regression that sets CMK, OIDC, SAML and webhook values without mutating `process.env`.
 - Code commit: `cf369d8`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
+
+## Live control-plane contract
+
+- Added an opt-in PostgreSQL integration test covering artifacts, analysis cache, causal memory, evidence ledger, Huse queue state and tenant deletion, queue control, and request-budget reservation.
+- Passed against a disposable local PostgreSQL 13 cluster alongside the live incident-store test.
+- Code commit: `057a104`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 3 opt-in skips.
