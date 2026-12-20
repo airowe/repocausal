@@ -1373,3 +1373,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage is now 83.13% statements, 70.32% branches, 87% functions and 90.04% lines.
 - Code commit: `b042296`.
 - Verification: 277 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## MCP tool coverage
+
+- Added MCP tests for audit export, tenant-scoped causal-memory search and unknown-tool errors.
+- Coverage: 83.12% statements, 70.39% branches, 87.09% functions and 90.04% lines.
+- Code commit: `ebc9613`.
+- Verification: 279 Vitest checks with 3 opt-in skips and pnpm lint passed.
