@@ -1,7 +1,31 @@
 import type { NextConfig } from "next";
 
+const runtimeTraceExcludes = [
+  "./.github/**/*",
+  "./.repocausal/**/*",
+  "./artifacts/**/*",
+  "./benchmarks/**/*",
+  "./deploy/**/*",
+  "./dist/**/*",
+  "./docs/**/*",
+  "./extensions/**/*",
+  "./playwright-report/**/*",
+  "./scripts/**/*",
+  "./test-results/**/*",
+  "./tests/**/*",
+  "./next-env.d.ts",
+  "./pnpm-lock.yaml",
+  "./pnpm-workspace.yaml",
+  "./tsconfig.json",
+  "./tsconfig.tsbuildinfo"
+];
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingExcludes: {
+    "/*": runtimeTraceExcludes,
+    "next-server": runtimeTraceExcludes
+  },
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     root: process.cwd()

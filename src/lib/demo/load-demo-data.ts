@@ -102,7 +102,7 @@ async function loadDemoDatasetUncached(): Promise<DemoDataset> {
 }
 
 async function findCaseDirectory(root: string, caseId: string): Promise<string | null> {
-  const entries = await fs.readdir(path.join(root, "benchmarks"));
+  const entries = await fs.readdir(path.join(root, "benchmarks")).catch(() => [] as string[]);
   const match = entries.find((entry) => entry.startsWith(`${caseId}-`));
   return match ? path.join(root, "benchmarks", match) : null;
 }
