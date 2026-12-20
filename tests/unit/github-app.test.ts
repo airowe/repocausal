@@ -61,4 +61,34 @@ describe("GitHub App authentication", () => {
     expect(result.ok).toBe(true);
     expect(result.url).toBe("https://github.com/acme/repo/pull/9");
   });
+
+  it("reports availability and publishes inline comments and check runs", async () => {
+    const unavailable = new GitHubApiCodeHost(new GitHubAppClient({ appId: "", privateKey: "", fetchImpl: vi.fn() as unknown as typeof fetch }), 7, "acme/repo");
+    expect(await unavailable.availability()).toMatchObject({ available: false, reason: "GitHub App credentials are not configured" });
+
+    const bodies: unknown[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/access_tokens")) return Response.json({ token: "installation-token", expires_at: "2026-12-15T14:00:00Z" });
+      bodies.push(JSON.parse(String(init?.body)));
+      if (String(url).endsWith("/pulls/42/comments")) return Response.json({ id: 5, html_url: "https://github.com/acme/repo/pull/42#discussion_r5" });
+      if (String(url).endsWith("/check-runs")) return Response.json({ id: 6, url: "https://api.github.com/repos/acme/repo/check-runs/6" });
+      return Response.json({}, { status: 404 });
+    }) as unknown as typeof fetch;
+    const host = new GitHubApiCodeHost(new GitHubAppClient({ appId: "12345", privateKey: keys.privateKey, fetchImpl, now: () => Date.parse("2026-12-15T12:30:00Z") }), 7, "acme/repo");
+    expect(await host.availability()).toMatchObject({ available: true });
+    expect(await host.publish({ kind: "inline-comment", repository: "acme/repo", pullNumber: 42, commitId: "abc", path: "src/cache.ts", line: 14, body: "Stale entry" })).toMatchObject({ ok: true, id: "5", url: "https://github.com/acme/repo/pull/42#discussion_r5" });
+    expect(await host.publish({ kind: "check-run", repository: "acme/repo", headSha: "abc", name: "repocausal", conclusion: "success", title: "Verified", summary: "Red to green" })).toMatchObject({ ok: true, id: "6", url: "https://api.github.com/repos/acme/repo/check-runs/6" });
+    expect(bodies).toEqual([
+      { body: "Stale entry", commit_id: "abc", path: "src/cache.ts", line: 14, side: "RIGHT" },
+      { name: "repocausal", head_sha: "abc", status: "completed", conclusion: "success", output: { title: "Verified", summary: "Red to green" } }
+    ]);
+  });
+
+  it("returns a typed publication failure when token exchange fails", async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ message: "unavailable" }, { status: 503 })) as unknown as typeof fetch;
+    const host = new GitHubApiCodeHost(new GitHubAppClient({ appId: "12345", privateKey: keys.privateKey, fetchImpl, now: () => Date.parse("2026-12-15T12:30:00Z") }), 7, "acme/repo");
+    const result = await host.publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "fix", title: "Title", body: "Body" });
+    expect(result).toMatchObject({ ok: false, kind: "pull-request", provider: "github-app", id: null, url: null });
+    expect(result.error).toContain("GitHub API returned 503");
+  });
 });
