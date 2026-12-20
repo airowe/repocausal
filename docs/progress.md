@@ -1350,3 +1350,19 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Current coverage: 82.61% statements, 69.67% branches, 86.64% functions and 89.56% lines.
 - Code commit: `d87785e`.
 - Verification: 272 Vitest checks with 3 opt-in skips, actionlint, pnpm typecheck, pnpm lint, pnpm build and 21 Playwright checks passed.
+
+## Server session boundary
+
+- Treated missing or malformed session configuration as unauthenticated in `getSession` rather than throwing on public pages.
+- Added tests for valid sessions, missing cookies, missing configuration, revocation, login redirects and role rejection.
+- Coverage is now 82.87% statements, 70% branches, 86.82% functions and 89.75% lines.
+- Code commit: `2782768`.
+- Verification: 275 Vitest checks with 3 opt-in skips, pnpm typecheck, pnpm lint, pnpm build and 21 Playwright checks passed.
+
+## Server session boundary
+
+- Treated missing or malformed session configuration as unauthenticated in `getSession` rather than throwing on public pages.
+- Added tests for valid sessions, missing cookies, missing configuration, revocation, login redirects and role rejection.
+- Coverage is now 82.87% statements, 70% branches, 86.82% functions and 89.75% lines.
+- Code commit: `2782768`.
+- Verification: 275 Vitest checks with 3 opt-in skips, pnpm typecheck, pnpm lint, pnpm build and 21 Playwright checks passed.
