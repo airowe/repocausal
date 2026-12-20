@@ -1366,3 +1366,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage is now 82.87% statements, 70% branches, 86.82% functions and 89.75% lines.
 - Code commit: `2782768`.
 - Verification: 275 Vitest checks with 3 opt-in skips, pnpm typecheck, pnpm lint, pnpm build and 21 Playwright checks passed.
+
+## GitHub publication coverage
+
+- Added fake-HTTP tests for GitHub App availability, inline comments, check runs and token-exchange failure.
+- Coverage is now 83.13% statements, 70.32% branches, 87% functions and 90.04% lines.
+- Code commit: `b042296`.
+- Verification: 277 Vitest checks with 3 opt-in skips and pnpm lint passed.
