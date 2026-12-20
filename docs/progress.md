@@ -1241,3 +1241,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Default rendering produced ServiceAccount, PVC, Service and Deployment manifests.
 - Verified the multi-replica guard fails at two replicas and with scalable autoscaling, and renders when `replicaSafety.allowUnsafeMultiReplica=true`.
 - No Kubernetes cluster was available, so installation remains unverified.
+
+## Shared artifacts and persistent queue index
+
+- Moved artifact metadata and content to a tenant-scoped PostgreSQL store when configured, retaining file storage as fallback. PGlite covers tenant separation, concurrent ingestion, export, prune and deletion.
+- Added a crash-recoverable `jobs.index.json` for the file-backed Huse queue. Indexed snapshots, claims and retention no longer require a full directory scan, and heartbeats drain before worker completion.
+- Extended reflow coverage to 320 and 640 CSS pixels, equivalent to 400% and 200% zoom widths.
+- Documented managed PostgreSQL point-in-time recovery requirements and a staged restore-validation checklist.
+- Code commit: `4a27061`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 262 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
+- Remaining: CLI-only test environments on the mounted filesystem, live IdP/device/cluster checks, managed-service PITR exercise and manual screen-reader review.
