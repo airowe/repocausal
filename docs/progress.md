@@ -1200,3 +1200,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - PGlite verifies cache upsert, lookup and listing.
 - Code commit: `b68d9fa`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
+
+## Parallel swarm audit
+
+- Ran security, reliability and product/usability audit lanes in parallel. Reconciled the shared tree and personally audited the security surface after its worker returned unusable output.
+- Added lease heartbeats to file and PostgreSQL Huse queues so long handlers cannot be claimed twice.
+- Added mobile primary navigation with controlled disclosure and Escape dismissal.
+- Replaced the synthetic causal-node button role with a semantic label button.
+- Added a login path to the offline demo plus a 15-minute quickstart.
+- Code commit: `5487b7d`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 254 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
+- Remaining: live PostgreSQL/Helm/IdP/device checks, manual screen-reader review and bounded/incremental Huse stream reads.
