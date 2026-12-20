@@ -1251,3 +1251,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `4a27061`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 262 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
 - Remaining: CLI-only test environments on the mounted filesystem, live IdP/device/cluster checks, managed-service PITR exercise and manual screen-reader review.
+
+## Configuration parity
+
+- OIDC, SAML and customer-key readers now honor the injected runtime environment used by health and readiness.
+- Added a regression that sets CMK, OIDC, SAML and webhook values without mutating `process.env`.
+- Code commit: `cf369d8`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 263 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
