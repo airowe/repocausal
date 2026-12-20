@@ -1211,3 +1211,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `5487b7d`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 254 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
 - Remaining: live PostgreSQL/Helm/IdP/device checks, manual screen-reader review and bounded/incremental Huse stream reads.
+
+## Second parallel swarm
+
+- Ran queue-scale, store-contract and webhook/Helm lanes in parallel. Retried two transport failures and reconciled the shared tree.
+- Added bounded tenant queue snapshots with PostgreSQL status aggregation and a tenant/update index for the Huse SSE stream.
+- Made IncidentStore capabilities explicit, removed inline store casts from inbox/admin/Slack routes and preserved honest `501` behavior for unsupported PostgreSQL operations.
+- Bound webhook replay identity to authenticated source, tenant and raw-body hash instead of unsigned delivery headers.
+- Added a Helm fail-closed guard for multi-replica or scalable autoscaling unless explicitly overridden.
+- Code commit: `6c531d1`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 256 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
+- Remaining: live PostgreSQL/Helm/IdP/device checks, manual screen-reader review and file-backed queue snapshot optimization.
