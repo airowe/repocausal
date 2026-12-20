@@ -1233,3 +1233,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `dfff78a`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 260 Vitest checks with 2 opt-in skips, `pnpm build` and 19 Playwright checks passed.
 - Remaining: Docker/Helm/IdP/device checks, managed PostgreSQL point-in-time recovery, manual screen-reader review and the file queue's TTL-bounded directory scan.
+
+## Helm chart verification
+
+- Downloaded Helm v4.3.3 into `/tmp` without changing the repository or system installation.
+- `helm lint deploy/helm/repocausal` passed with only the optional icon recommendation.
+- Default rendering produced ServiceAccount, PVC, Service and Deployment manifests.
+- Verified the multi-replica guard fails at two replicas and with scalable autoscaling, and renders when `replicaSafety.allowUnsafeMultiReplica=true`.
+- No Kubernetes cluster was available, so installation remains unverified.
