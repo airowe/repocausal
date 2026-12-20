@@ -1288,3 +1288,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Recorded the security/data slice as a swarm gap after two child brief-delivery failures. The security surface was reviewed directly rather than counting a failed worker as a pass.
 - Code commit: `b4cf5e1`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 267 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
+
+## Adaptive job stream and dialog focus
+
+- Added adaptive, abort-aware SSE polling with a five-second idle cap and immediate reset after queue changes.
+- Added SSE reconnect delay and a safe generic stream-error event.
+- Trapped focus in the new-analysis dialog and restored it to the actual opener.
+- Code commit: `28a443c`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 268 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
+- Deployment/external swarm slice missed twice due brief-delivery failure and is recorded as a gap, not a pass.
