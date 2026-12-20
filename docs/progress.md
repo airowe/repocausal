@@ -1156,3 +1156,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `304d137`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 247 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
 - Remaining: live PostgreSQL backup/restore, dependency-aware readiness, shared login throttling, live IdP/Helm/Docker/device verification and formal accessibility.
+
+## Readiness and OIDC proof hardening
+
+- Split liveness from dependency-aware readiness. `/api/health/ready` now checks configuration, PostgreSQL or filesystem store/queue/coordination paths, artifact quarantine and an optional SAML cache with bounded waits. Helm readiness uses the new endpoint.
+- Bounded PostgreSQL connection, query and statement waits with validated environment settings.
+- Moved token-login throttling from an in-memory map to the configured file or PostgreSQL limiter. Forwarded addresses are trusted only when proxy hops are explicitly configured.
+- Hardened OIDC with issuer-pinned discovery, a nonce, JWKS signature validation and ID-token issuer, audience, authorized party, nonce, issue-time and expiry checks.
+- Code commit: `5329ec7`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 251 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
+- Remaining: live OIDC/SAML exchanges, live PostgreSQL backup/restore, Helm installation, Docker/device providers and formal accessibility.
