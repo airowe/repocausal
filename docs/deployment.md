@@ -130,6 +130,23 @@ Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal charac
 
 Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed control plane. The application applies versioned migrations under an advisory lock on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
 
+## PostgreSQL backup and restore
+
+The CLI wraps `pg_dump` and `pg_restore` without placing the connection URL or password in command arguments.
+
+```bash
+REPOCAUSAL_POSTGRES_URL='postgres://…' \
+  pnpm cli postgres backup --out backups/repocausal-2026-12-20.dump
+
+REPOCAUSAL_POSTGRES_URL='postgres://…' \
+  pnpm cli postgres restore backups/repocausal-2026-12-20.dump \
+  --confirm-database repocausal
+```
+
+Backup writes a custom-format archive, a `.sha256` checksum and non-secret JSON metadata with mode `0600`. Restore verifies the checksum and requires `--confirm-database` to match the target database exactly. `pg_restore` runs with `--clean --if-exists --exit-on-error`, so restore is destructive and should first be exercised against a disposable database. The PostgreSQL client tools should match or be newer than the server version.
+
+This tooling is tested with a fake command runner. A live dump and restore require a PostgreSQL server and are not claimed as verified here.
+
 A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
 
 ## Tenant data controls

@@ -66,7 +66,7 @@ export interface CommandResult {
 
 export interface CommandOptions {
   cwd: string;
-  env?: NodeJS.ProcessEnv;
+  env?: Record<string, string | undefined>;
   timeoutMs?: number;
 }
 

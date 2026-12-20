@@ -29,6 +29,7 @@ interface CausalGraphProps {
 type CausalNodeData = {
   node: CausalNode;
   selected: boolean;
+  onSelect: () => void;
 };
 
 type CausalFlowNode = Node<CausalNodeData, "causal">;
@@ -42,7 +43,7 @@ export function CausalGraph({ nodes, edges, selectedNodeId, onSelectNode, reveal
     id: node.id,
     type: "causal",
     position: positions.get(node.id) ?? { x: index * 260, y: 0 },
-    data: { node, selected: node.id === selectedNodeId },
+    data: { node, selected: node.id === selectedNodeId, onSelect: () => onSelectNode?.(node) },
     style: { opacity: visibleIds.has(node.id) ? 1 : 0, transition: "opacity 360ms", pointerEvents: visibleIds.has(node.id) ? "auto" : "none" },
     focusable: visibleIds.has(node.id),
     draggable: false
@@ -95,9 +96,18 @@ export function CausalGraph({ nodes, edges, selectedNodeId, onSelectNode, reveal
 }
 
 function CausalNodeCard({ data }: NodeProps<CausalFlowNode>) {
-  const { node, selected } = data;
+  const { node, selected, onSelect } = data;
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={`Open causal node: ${node.label}`}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       className={cn(
         "w-[230px] rounded-lg border bg-[#0d1117] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition",
         selected ? "border-amber/70 ring-1 ring-amber/20" : "border-line hover:border-line-strong"

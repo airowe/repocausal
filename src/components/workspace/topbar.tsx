@@ -17,8 +17,8 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
           </span>
           <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">RepoCausal</span>
         </Link>
-        <nav className="hidden items-center gap-1 md:flex">
-          <span className="rounded bg-white/[0.045] px-2 py-1 text-[11px] text-ink">Investigation</span>
+        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+          <Link href="/" aria-current="page" className="rounded bg-white/[0.045] px-2 py-1 text-[11px] text-ink">Investigation</Link>
           <Link href="/benchmarks" className="flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-faint transition-colors hover:bg-white/[0.035] hover:text-muted">
             <BarChart3 className="size-3" /> Benchmarks
           </Link>

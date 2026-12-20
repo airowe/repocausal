@@ -10,8 +10,8 @@ const SAFE_VARIABLES = new Set([
   "SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"
 ]);
 
-function providerEnvironment(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const env = { NODE_ENV: process.env.NODE_ENV ?? "development" } as NodeJS.ProcessEnv;
+function providerEnvironment(extra?: Record<string, string | undefined>): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { NODE_ENV: process.env.NODE_ENV ?? "development" };
   for (const [name, value] of Object.entries(process.env)) {
     if (value !== undefined && (SAFE_VARIABLES.has(name) || name.startsWith("LC_"))) env[name] = value;
   }
@@ -24,7 +24,7 @@ export const nodeCommandRunner: CommandRunner = {
     try {
       const result = await execute(executable, args, {
         cwd: options.cwd,
-        env: providerEnvironment(options.env),
+        env: providerEnvironment(options.env) as NodeJS.ProcessEnv,
         timeout: options.timeoutMs ?? 120_000,
         maxBuffer: 1_000_000,
         encoding: "utf8"

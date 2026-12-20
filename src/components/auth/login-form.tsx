@@ -41,7 +41,7 @@ export function LoginForm({ next, oidcEnabled, samlEnabled }: { next: string; oi
           <input type="password" value={token} onChange={(event) => setToken(event.target.value)} required autoComplete="current-password" className="min-w-0 flex-1 bg-transparent text-[12px] text-ink focus:outline-none" />
         </div>
       </label>
-      {error && <div className="mt-3 flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
+      {error && <div role="alert" className="mt-3 flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
       <Button type="submit" variant="amber" className="mt-4 w-full" disabled={loading || !token}>
         {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} Unlock inbox
       </Button>

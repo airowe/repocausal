@@ -388,8 +388,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                   </div>
                 </div>
 
-                {actionError && <div className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
-                {notifyDecision && <div className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[9px] text-muted"><span className="mono uppercase text-amber">{notifyDecision.decision}</span> · sinks {notifyDecision.sinkIds.join(", ") || "none"} · {notifyDecision.reasons.join("; ")}</div>}
+                {actionError && <div role="alert" className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
+                {notifyDecision && <div aria-live="polite" className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[9px] text-muted"><span className="mono uppercase text-amber">{notifyDecision.decision}</span> · sinks {notifyDecision.sinkIds.join(", ") || "none"} · {notifyDecision.reasons.join("; ")}</div>}
                 {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">

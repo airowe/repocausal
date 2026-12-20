@@ -30,6 +30,7 @@ import { symbolicateFlutterStack } from "../src/lib/mobile/flutter-symbolication
 import { ArtifactQuarantine } from "../src/lib/mobile/artifact-quarantine";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
+import { backupPostgres, restorePostgres } from "../src/lib/db/postgres-backup";
 
 const program = new Command()
   .name("repocausal")
@@ -140,6 +141,33 @@ jobs
   .action(async (options: { days: string }) => {
     const removed = await (await getJobQueue()).pruneCompleted(Number(options.days));
     console.log(`Removed ${removed} terminal job(s).`);
+  });
+
+const postgres = program.command("postgres").description("PostgreSQL backup and restore");
+
+postgres
+  .command("backup")
+  .requiredOption("--out <file>", "archive output path")
+  .option("--url-env <name>", "environment variable containing the connection URL", "REPOCAUSAL_POSTGRES_URL")
+  .action(async (options: { out: string; urlEnv: string }) => {
+    const connectionString = process.env[options.urlEnv];
+    if (!connectionString) throw new Error(`${options.urlEnv} is required`);
+    const result = await backupPostgres({ connectionString, outputPath: options.out });
+    console.log(`Backup: ${result.path}`);
+    console.log(`SHA-256: ${result.sha256}`);
+    console.log(`Bytes: ${result.bytes}`);
+  });
+
+postgres
+  .command("restore")
+  .argument("<backup>", "verified pg_dump custom archive")
+  .requiredOption("--confirm-database <name>", "exact target database name")
+  .option("--url-env <name>", "environment variable containing the connection URL", "REPOCAUSAL_POSTGRES_URL")
+  .action(async (backup: string, options: { confirmDatabase: string; urlEnv: string }) => {
+    const connectionString = process.env[options.urlEnv];
+    if (!connectionString) throw new Error(`${options.urlEnv} is required`);
+    const result = await restorePostgres({ backupPath: backup, connectionString, confirmDatabase: options.confirmDatabase });
+    console.log(`Restored ${result.bytes} bytes from verified archive.`);
   });
 
 const memory = program.command("memory").description("Remember and search causal incidents");

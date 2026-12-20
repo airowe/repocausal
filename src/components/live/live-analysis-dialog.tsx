@@ -165,7 +165,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
                 </div>
               </div>
             )}
-            {error && <div className="flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
+            {error && <div role="alert" className="flex items-start gap-2 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] leading-4 text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {error}</div>}
             <div className="flex items-center justify-between border-t border-line pt-3">
               <Badge variant="outline">{offline ? "cache replay" : authorize ? "remote authorized" : "authorization required"}</Badge>
               <div className="flex items-center gap-2">

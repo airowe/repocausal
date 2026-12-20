@@ -154,6 +154,21 @@ button, a, input, textarea, select {
 
 button:not(:disabled) { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; }
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 6px;
+  border: 1px solid var(--color-amber);
+  background: var(--color-panel-raised);
+  padding: 8px 12px;
+  color: var(--color-ink);
+  font-size: 12px;
+  transition: transform 120ms ease;
+}
+.skip-link:focus { transform: translateY(0); }
 @media (max-width: 640px) {
   .react-flow__minimap { display: none; }
 }

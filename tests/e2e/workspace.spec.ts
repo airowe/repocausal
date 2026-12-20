@@ -37,6 +37,19 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await expect(page.getByText(/projected out/)).toBeVisible();
 });
 
+test("keyboard navigation can skip to content and open a causal node", async ({ page }) => {
+  await page.goto("/?case=RC-02&tab=graph");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
+  const node = page.getByRole("button", { name: /Open causal node:/ }).first();
+  await node.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
+});
+
 test("judge mode drives the workspace and can be paused", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Judge mode/i }).first().click();

@@ -35,7 +35,7 @@ export function DependencyExplorer() {
         <div className="flex items-center justify-between"><h2 className="text-[11px] font-medium text-ink">Dependency manifest</h2><Button variant="ghost" size="sm" onClick={() => setManifestText(EXAMPLE)}><RotateCcw /> Reset</Button></div>
         <textarea aria-label="Dependency manifest" value={manifestText} onChange={(event) => setManifestText(event.target.value)} rows={18} className="mono mt-2 w-full resize-y rounded border border-line bg-[#080b0f] p-2 text-[9px] leading-4 text-muted focus:border-line-strong focus:outline-none" />
         <label className="mt-2 block text-[9px] uppercase tracking-[0.08em] text-faint">Tenant filter<input value={tenant} onChange={(event) => setTenant(event.target.value)} className="mt-1 h-8 w-full rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" /></label>
-        {parseError && <div className="mt-2 flex items-start gap-1.5 rounded border border-red/25 bg-red/[0.05] p-2 text-[9px] text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {parseError}</div>}
+        {parseError && <div role="alert" className="mt-2 flex items-start gap-1.5 rounded border border-red/25 bg-red/[0.05] p-2 text-[9px] text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {parseError}</div>}
       </aside>
       <main className="space-y-4">
         <section className="panel rounded-lg p-4">
