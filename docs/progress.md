@@ -1135,3 +1135,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code fixes: commit `276bfdb`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 231 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed. RC-02 CLI red/green verified fail-before/pass-after and local review returned ACCEPT at risk 0/100.
 - Not independently verified here: live PostgreSQL, Helm install, OIDC/SAML IdP exchange, Docker/OCI (daemon unavailable), device clouds, KMS custody, load/soak/chaos and formal accessibility.
+
+## Tenant-bound ingestion and shared coordination
+
+- Bound webhook credentials to tenants with `REPOCAUSAL_TENANT_WEBHOOK_SECRETS`. A tenant credential can address only its own tenant, duplicate secrets fail closed, and deployment-wide secrets resolve only to the configured default tenant.
+- Extended per-store tenant export and deletion across incidents, artifacts, causal memory, team mapping, tenant policy, Huse jobs and queue control. Ledger and short-lived security records are reported as retained with reasons instead of being silently omitted.
+- Added PostgreSQL coordination for revoked sessions, rate windows, webhook replay keys, queue control, the evidence ledger, causal memory and SAML request state. File implementations remain for local use and for stores without PostgreSQL.
+- Added a route authorization matrix test and consolidated loopback-origin validation.
+- Code commit: `d6bb3b1`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 240 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
+- Still unverified here: live PostgreSQL, live OIDC/SAML providers, Helm installation, Docker/OCI while the daemon is unavailable, device clouds, KMS custody, load/soak/chaos and formal accessibility.

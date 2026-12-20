@@ -60,7 +60,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica. RepoCausal still keeps several coordination records on the mounted filesystem, including queue control, SAML request state, the evidence ledger and causal memory. When `REPOCAUSAL_POSTGRES_URL` is configured, revoked sessions, rate-limit windows and webhook replay keys also use PostgreSQL instead of pod-local files.
+The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory and SAML request state use PostgreSQL. Team mapping, tenant policy, the analysis cache, quarantined artifacts, request budgets and test environments still use the mounted filesystem or process-local state.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
