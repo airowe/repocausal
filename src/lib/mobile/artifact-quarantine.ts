@@ -26,7 +26,8 @@ export class ArtifactQuarantine {
     if (buffer.length > this.maxBytes) throw new Error(`Artifact exceeds ${this.maxBytes} bytes`);
     const filename = safeFilename(input.filename);
     const digest = sha256(buffer);
-    const directory = path.join(this.root, digest);
+    const tenant = input.labels?.tenant ?? "default";
+    const directory = path.join(this.scopeRoot(tenant), digest);
     const metadataPath = path.join(directory, "metadata.json");
     try {
       return JSON.parse(await fs.readFile(metadataPath, "utf8")) as QuarantinedArtifact;
@@ -53,19 +54,21 @@ export class ArtifactQuarantine {
   }
 
   async list(filter: { labels?: Record<string, string> } = {}): Promise<QuarantinedArtifact[]> {
-    const names = await fs.readdir(this.root).catch(() => [] as string[]);
+    const tenant = filter.labels?.tenant ?? "default";
+    const scope = this.scopeRoot(tenant);
+    const names = await fs.readdir(scope).catch(() => [] as string[]);
     const artifacts: QuarantinedArtifact[] = [];
     for (const name of names.filter((item) => /^[a-f0-9]{64}$/.test(item))) {
-      const artifact = await this.get(name);
+      const artifact = await this.get(name, tenant);
       if (artifact && matchesLabels(artifact.labels ?? {}, filter.labels ?? {})) artifacts.push(artifact);
     }
     return artifacts.sort((left, right) => right.quarantinedAt.localeCompare(left.quarantinedAt));
   }
 
-  async get(id: string): Promise<QuarantinedArtifact | null> {
+  async get(id: string, tenant = "default"): Promise<QuarantinedArtifact | null> {
     if (!/^[a-f0-9]{64}$/.test(id)) return null;
     try {
-      return JSON.parse(await fs.readFile(path.join(this.root, id, "metadata.json"), "utf8")) as QuarantinedArtifact;
+      return JSON.parse(await fs.readFile(path.join(this.scopeRoot(tenant), id, "metadata.json"), "utf8")) as QuarantinedArtifact;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
@@ -76,19 +79,35 @@ export class ArtifactQuarantine {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const cutoff = Date.now() - retentionDays * 86_400_000;
     let removed = 0;
-    for (const artifact of await this.list()) {
-      if (Date.parse(artifact.quarantinedAt) >= cutoff) continue;
-      await fs.rm(path.join(this.root, artifact.id), { recursive: true, force: true });
-      removed += 1;
+    for (const scope of await this.scopeRoots()) {
+      for (const name of (await fs.readdir(scope).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{64}$/.test(item))) {
+        try {
+          const artifact = JSON.parse(await fs.readFile(path.join(scope, name, "metadata.json"), "utf8")) as QuarantinedArtifact;
+          if (Date.parse(artifact.quarantinedAt) >= cutoff) continue;
+          await fs.rm(path.join(scope, name), { recursive: true, force: true });
+          removed += 1;
+        } catch { /* skip malformed or concurrently removed artifacts */ }
+      }
     }
     return removed;
   }
 
-  async readText(id: string, maxBytes = 64_000): Promise<string | null> {
-    const artifact = await this.get(id);
+  async readText(id: string, tenant = "default", maxBytes = 64_000): Promise<string | null> {
+    const artifact = await this.get(id, tenant);
     if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
-    const buffer = await fs.readFile(path.join(this.root, id, artifact.filename));
+    const buffer = await fs.readFile(path.join(this.scopeRoot(tenant), id, artifact.filename));
     return buffer.subarray(0, maxBytes).toString("utf8");
+  }
+
+  private scopeRoot(tenant: string): string {
+    const normalized = tenant.trim() || "default";
+    return normalized === "default" ? this.root : path.join(this.root, "tenants", sha256(normalized));
+  }
+
+  private async scopeRoots(): Promise<string[]> {
+    const tenants = path.join(this.root, "tenants");
+    const names = await fs.readdir(tenants).catch(() => [] as string[]);
+    return [this.root, ...names.filter((name) => /^[a-f0-9]{64}$/.test(name)).map((name) => path.join(tenants, name))];
   }
 }
 

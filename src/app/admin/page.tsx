@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { TenantDataControls } from "@/components/admin/tenant-data-controls";
 import { TeamMapEditor } from "@/components/admin/team-map-editor";
 import { TenantPolicyEditor } from "@/components/admin/tenant-policy-editor";
-import { loadTeamMap } from "@/lib/auth/team-map";
+import { loadTeamMap, teamMapForTenant } from "@/lib/auth/team-map";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { getQueueControl } from "@/lib/jobs/control";
 import { HuseControl } from "@/components/admin/huse-control";
@@ -34,8 +34,8 @@ export default async function AdminPage() {
   const archives = "listTenantArchives" in store && typeof store.listTenantArchives === "function"
     ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
     : [];
-  const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap(), getTenantPolicy(session.tenant)]);
-  const [jobs, queueControl] = await Promise.all([(await getJobQueue()).list(), getQueueControl()]);
+  const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap().then((map) => teamMapForTenant(map, session.tenant)), getTenantPolicy(session.tenant)]);
+  const [jobs, queueControl] = await Promise.all([(await getJobQueue()).list(), getQueueControl(session.tenant)]);
   const queueCounts = jobs.filter((job) => job.tenant === session.tenant).reduce<Record<string, number>>((counts, job) => { counts[job.status] = (counts[job.status] ?? 0) + 1; return counts; }, {});
   const huseActivity: HuseActivityItem[] = jobs
     .filter((job) => job.tenant === session.tenant)
@@ -124,10 +124,10 @@ export default async function AdminPage() {
 
         <section className="panel rounded-lg p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[12px] font-medium text-ink">SSO posture</h2><div className="flex gap-1"><Badge variant={oidc ? "green" : "outline"}>OIDC {oidc ? "configured" : "off"}</Badge><Badge variant={saml ? "cyan" : "outline"}>SAML metadata {saml ? "configured" : "off"}</Badge></div></div>
-          <p className="mt-2 text-[10px] leading-4 text-faint">OIDC supports PKCE login, group mapping and federated logout. SAML currently publishes service-provider metadata only.</p>
+          <p className="mt-2 text-[10px] leading-4 text-faint">OIDC supports PKCE login, group mapping and federated logout. SAML assertion login requires the IdP SSO URL, signing certificate and issuer identity. A live identity-provider exchange is still an external verification gap.</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {saml && <a href="/api/auth/saml/metadata" className="text-[9px] text-cyan hover:underline">Download SP metadata</a>}
-            <span className="text-[9px] text-amber">SAML assertion login is disabled until signature, audience, recipient, replay and time-window validation are implemented and tested.</span>
+            <span className="text-[9px] text-amber">SAML signature, audience, issuer, replay and time-window checks are delegated to the installed node-saml validation path and covered by unit tests, but have not completed a live IdP login.</span>
           </div>
         </section>
 

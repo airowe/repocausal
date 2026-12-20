@@ -22,8 +22,8 @@ describe("PostgreSQL incident store adapter", () => {
     const store = new PostgresIncidentStore(sql);
     await store.ingest(normalizeIncident("generic", { id: "x", title: "t" }), {}, "acme");
     expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_incidents");
-    expect(sql.calls[0].text).toContain("ON CONFLICT (dedupe_key)");
-    expect(sql.calls[0].values?.[1]).toBe("acme");
+    expect(sql.calls[1].text).toContain("ON CONFLICT (tenant, dedupe_key)");
+    expect(sql.calls[1].values?.[1]).toBe("acme");
   });
 
   it("encrypts sensitive JSONB fields while returning a decrypted incident", async () => {
@@ -32,10 +32,24 @@ describe("PostgreSQL incident store adapter", () => {
     const stored = await store.ingest(normalizeIncident("generic", { id: "sensitive-1", title: "Sensitive title", description: "Sensitive body" }), {}, "acme");
     expect(stored.title).toBe("Sensitive title");
     expect(stored.description).toBe("Sensitive body");
-    const serialized = String(sql.calls[0].values?.[7]);
+    const serialized = String(sql.calls[1].values?.[7]);
     expect(serialized).not.toContain("Sensitive title");
     expect(serialized).not.toContain("Sensitive body");
     expect(serialized).toContain("__repocausal_encrypted");
+  });
+
+  it("reuses a legacy same-tenant identity instead of duplicating it after upgrade", async () => {
+    const legacy = { id: "e".repeat(16), dedupe_key: "f".repeat(64) };
+    const sql = new FakeSql((text, values) => {
+      if (text.includes("SELECT id, dedupe_key")) return [legacy];
+      if (text.includes("INSERT INTO repocausal_incidents")) return [{ document: JSON.parse(String(values?.[7])) }];
+      return [];
+    });
+    const stored = await new PostgresIncidentStore(sql).ingest(normalizeIncident("generic", { id: "legacy", title: "Legacy" }), {}, "acme");
+    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO repocausal_incidents"))!;
+    expect(insert.values?.[0]).toBe(legacy.id);
+    expect(insert.values?.[2]).toBe(legacy.dedupe_key);
+    expect(stored.id).toBe(legacy.id);
   });
 
   it("passes tenant and merge filters to read and update queries", async () => {

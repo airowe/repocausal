@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Profile } from "@node-saml/node-saml";
-import { FileSamlCache, samlIdentity } from "@/lib/auth/saml-session";
+import { FileSamlCache, samlIdentity, samlLoginEnabled } from "@/lib/auth/saml-session";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -26,5 +26,10 @@ describe("SAML session support", () => {
     const profile = { nameID: "ada@example.com", email: "ada@example.com", groups: ["repocausal-admins"], tenant: "acme" } as unknown as Profile;
     expect(samlIdentity(profile, { "repocausal-admins": { role: "admin", tenant: "admin-tenant" } })).toMatchObject({ sub: "ada@example.com", role: "admin", tenant: "admin-tenant", groups: ["repocausal-admins"] });
     expect(samlIdentity({ nameID: "viewer@example.com" } as Profile, {})).toMatchObject({ role: "viewer", tenant: "default" });
+  });
+  it("requires the IdP issuer identity before enabling assertion login", () => {
+    const base = { entityId: "https://sp.example", acsUrl: "https://sp.example/acs", nameIdFormat: "email", idpSsoUrl: "https://idp.example/sso", idpCertificate: "cert", idpEntityId: null };
+    expect(samlLoginEnabled(base)).toBe(false);
+    expect(samlLoginEnabled({ ...base, idpEntityId: "https://idp.example" })).toBe(true);
   });
 });

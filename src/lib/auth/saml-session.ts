@@ -56,8 +56,8 @@ export class FileSamlCache implements CacheProvider {
   private file(key: string): string { return path.join(this.root, `${sha256(key)}.json`); }
 }
 
-export function samlLoginEnabled(config = samlConfigFromEnv()): config is SamlSpConfig & { idpSsoUrl: string; idpCertificate: string } {
-  return Boolean(config?.idpSsoUrl && config.idpCertificate);
+export function samlLoginEnabled(config = samlConfigFromEnv()): config is SamlSpConfig & { idpSsoUrl: string; idpCertificate: string; idpEntityId: string } {
+  return Boolean(config?.idpSsoUrl && config.idpCertificate && config.idpEntityId);
 }
 
 export function samlClientFromEnv(): SAML | null {
@@ -68,6 +68,7 @@ export function samlClientFromEnv(): SAML | null {
     entryPoint: config.idpSsoUrl,
     issuer: config.entityId,
     idpCert: config.idpCertificate,
+    idpIssuer: config.idpEntityId,
     audience: config.entityId,
     identifierFormat: config.nameIdFormat,
     wantAssertionsSigned: true,
@@ -75,6 +76,7 @@ export function samlClientFromEnv(): SAML | null {
     acceptedClockSkewMs: 5_000,
     maxAssertionAgeMs: 5 * 60_000,
     validateInResponseTo: ValidateInResponseTo.always,
+    rejectReplayedAssertions: true,
     requestIdExpirationPeriodMs: 10 * 60_000,
     disableRequestedAuthnContext: true,
     cacheProvider: new FileSamlCache()

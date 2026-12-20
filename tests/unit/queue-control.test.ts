@@ -38,4 +38,16 @@ describe("Huse pause control", () => {
     expect(result.processed).toBe(1);
     expect(processed).toBe(1);
   });
+
+  it("serializes concurrent tenant control updates", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-control-"));
+    tempDirs.push(root);
+    const file = path.join(root, "control.json");
+    await Promise.all([
+      setQueueControl({ paused: true, reason: "acme" }, "acme-admin", "acme", file),
+      setQueueControl({ paused: true, reason: "beta" }, "beta-admin", "beta", file)
+    ]);
+    expect(await getQueueControl("acme", file)).toMatchObject({ paused: true, reason: "acme" });
+    expect(await getQueueControl("beta", file)).toMatchObject({ paused: true, reason: "beta" });
+  });
 });

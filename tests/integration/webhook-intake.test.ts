@@ -26,6 +26,16 @@ afterEach(async () => {
 });
 
 describe("webhook intake", () => {
+  it("keeps identical vendor signals separate across tenants", async () => {
+    const signal = normalizeIncident("generic", { id: "shared-external-id", title: "Shared checkout failure" });
+    const first = await new IncidentInbox().ingest(signal, {}, "acme");
+    const second = await new IncidentInbox().ingest(signal, {}, "beta");
+    expect(first.id).not.toBe(second.id);
+    expect(await new IncidentInbox().get(first.id, "acme")).toMatchObject({ tenant: "acme" });
+    expect(await new IncidentInbox().get(second.id, "beta")).toMatchObject({ tenant: "beta" });
+    expect(await new IncidentInbox().get(first.id, "beta")).toBeNull();
+  });
+
   it("authenticates with the configured shared secret", () => {
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer test-webhook-secret" })).ok).toBe(true);
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer wrong" })).ok).toBe(false);

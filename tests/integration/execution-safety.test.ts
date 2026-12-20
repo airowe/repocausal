@@ -60,8 +60,8 @@ describe("provider readiness", () => {
     expect((await createDefaultGateway(runner).providers()).find((item) => item.id === id)?.available).toBe(false);
   });
 
-  it("does not pass RepoCausal secrets to provider processes", async () => {
-    const names = ["SUBQ_API_KEY", "REPOCAUSAL_WEBHOOK_SECRET"];
+  it("does not pass application or ambient credentials to provider processes", async () => {
+    const names = ["SUBQ_API_KEY", "REPOCAUSAL_WEBHOOK_SECRET", "REPOCAUSAL_SESSION_SECRET", "REPOCAUSAL_CMK", "REPOCAUSAL_POSTGRES_URL", "GITHUB_APP_PRIVATE_KEY", "SLACK_SIGNING_SECRET", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "CUSTOM_PASSWORD"];
     const previous = names.map((name) => process.env[name]);
     names.forEach((name) => { process.env[name] = "sentinel-value"; });
     try {
@@ -69,6 +69,8 @@ describe("provider readiness", () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("PATH=");
       expect(result.stdout).not.toContain("sentinel-value");
+      const explicit = await nodeCommandRunner.run("/usr/bin/env", [], { cwd: process.cwd(), env: { NODE_ENV: "test", EXPLICIT_PROVIDER_VALUE: "visible-to-provider" } });
+      expect(explicit.stdout).toContain("EXPLICIT_PROVIDER_VALUE=visible-to-provider");
     } finally {
       names.forEach((name, index) => { if (previous[index] === undefined) delete process.env[name]; else process.env[name] = previous[index]; });
     }

@@ -1,7 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-export async function authorizedDebugPath(value: string, root = process.env.REPOCAUSAL_ROOT ?? process.cwd()): Promise<string> {
+export async function authorizedDebugPath(value: string, root = process.env.REPOCAUSAL_DEBUG_ROOT ?? process.env.REPOCAUSAL_ROOT): Promise<string> {
+  if (!root?.trim()) throw new Error("REPOCAUSAL_DEBUG_ROOT or REPOCAUSAL_ROOT is required for native symbolication");
   const realRoot = await fs.realpath(/* turbopackIgnore: true */ root);
   const lexical = path.resolve(realRoot, value);
   const lexicalRelative = path.relative(realRoot, lexical);

@@ -23,7 +23,6 @@ export class CausalMemory {
   constructor(private readonly file = process.env.REPOCAUSAL_MEMORY_FILE ?? path.join(process.cwd(), ".repocausal", "memory", "causal-memory.json")) {}
 
   async remember(analysis: IncidentAnalysis, tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
-    const data = await this.load();
     const id = sha256([tenant, analysis.caseId ?? analysis.id, analysis.provenance.responseHash, analysis.rootCause.filePath].join(":")).slice(0, 24);
     const entry: CausalMemoryEntry = {
       id,
@@ -36,8 +35,14 @@ export class CausalMemory {
       evidencePaths: [...new Set(analysis.evidence.map((item) => item.filePath))],
       vector: vector([analysis.title, analysis.summary, analysis.rootCause.title, analysis.rootCause.explanation, ...analysis.evidence.map((item) => item.claim)].join(" "))
     };
-    data.entries = [entry, ...data.entries.filter((item) => item.id !== id)].slice(0, 2_000);
-    await this.save(data);
+    const release = await this.lock();
+    try {
+      const data = await this.load();
+      data.entries = [entry, ...data.entries.filter((item) => item.id !== id)].slice(0, 2_000);
+      await this.save(data);
+    } finally {
+      await release();
+    }
     return entry;
   }
 
@@ -70,6 +75,21 @@ export class CausalMemory {
     const temp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(FileSchema.parse(data), null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, this.file);
+  }
+
+  private async lock(): Promise<() => Promise<void>> {
+    const target = `${this.file}.lock`;
+    await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        const handle = await fs.open(target, "wx", 0o600);
+        return async () => { await handle.close(); await fs.unlink(target).catch(() => undefined); };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    throw new Error("Causal memory is busy");
   }
 }
 

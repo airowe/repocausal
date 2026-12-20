@@ -3,6 +3,7 @@ import path from "node:path";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
+import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 
 
 export interface TenantArchiveSummary {
@@ -34,14 +35,14 @@ export class IncidentInbox implements IncidentStore {
     const incidentsDir = path.join(this.root, "incidents");
     await fs.mkdir(incidentsDir, { recursive: true, mode: 0o700 });
     const rawPayloadHash = sha256(stableStringify(rawPayload));
-    const dedupeKey = sha256([
-      signal.source,
-      signal.externalId,
-      signal.fingerprint ?? "",
-      signal.service ?? "",
-      signal.title
-    ].join("\0"));
-    const id = dedupeKey.slice(0, 16);
+    const legacyDedupeKey = legacyIncidentDedupeKey(signal);
+    const tenantDedupeKey = tenantIncidentDedupeKey(signal, tenant);
+    const tenantId = incidentIdForDedupeKey(tenantDedupeKey);
+    const scopedExisting = await readIncident(path.join(incidentsDir, `${tenantId}.json`), this.cipher);
+    const legacy = scopedExisting ? null : await readIncident(path.join(incidentsDir, `${incidentIdForDedupeKey(legacyDedupeKey)}.json`), this.cipher);
+    const compatibleLegacy = legacy?.tenant === tenant ? legacy : null;
+    const dedupeKey = scopedExisting?.dedupeKey ?? compatibleLegacy?.dedupeKey ?? tenantDedupeKey;
+    const id = scopedExisting?.id ?? compatibleLegacy?.id ?? tenantId;
     const file = path.join(incidentsDir, `${id}.json`);
     const release = await acquireLock(`${file}.lock`);
     try {
@@ -291,9 +292,9 @@ export class IncidentInbox implements IncidentStore {
     return { deleted: incidents.length, archivePath };
   }
 
-  async rotateEncryption(): Promise<number> {
+  async rotateEncryption(tenant?: string): Promise<number> {
     if (!this.cipher) throw new Error("Customer-managed key is not configured");
-    const incidents = await this.list(10_000, { includeMerged: true });
+    const incidents = await this.list(10_000, { includeMerged: true, tenant });
     for (const incident of incidents) {
       await writePrivateJson(path.join(this.root, "incidents", `${incident.id}.json`), incident, this.cipher);
     }

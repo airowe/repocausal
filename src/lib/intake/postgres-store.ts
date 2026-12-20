@@ -4,6 +4,7 @@ import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "
 import { buildTriage, type IncidentStore, type TenantArchiveSummary } from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
 import type { SqlClient } from "@/lib/db/postgres";
+import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 export type { SqlClient, SqlResult } from "@/lib/db/postgres";
 
 export const POSTGRES_SCHEMA = `
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS repocausal_incidents (
 );
 CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_seen ON repocausal_incidents (tenant, last_seen_at DESC);
 CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_status ON repocausal_incidents (tenant, status);
+CREATE UNIQUE INDEX IF NOT EXISTS repocausal_incidents_tenant_dedupe ON repocausal_incidents (tenant, dedupe_key);
 CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
   incident_id text NOT NULL,
   tenant text NOT NULL,
@@ -66,8 +68,17 @@ export class PostgresIncidentStore implements IncidentStore {
 
   async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
     const now = new Date().toISOString();
-    const dedupeKey = sha256([signal.source, signal.externalId, signal.fingerprint ?? "", signal.service ?? "", signal.title].join("\0"));
-    const id = dedupeKey.slice(0, 16);
+    const legacyDedupeKey = legacyIncidentDedupeKey(signal);
+    const tenantDedupeKey = tenantIncidentDedupeKey(signal, tenant);
+    const tenantId = incidentIdForDedupeKey(tenantDedupeKey);
+    const existing = await this.db.query<{ id: string; dedupe_key: string }>(
+      `SELECT id, dedupe_key FROM repocausal_incidents
+       WHERE tenant=$1 AND (dedupe_key=$2 OR dedupe_key=$3 OR id=$4)
+       ORDER BY CASE WHEN dedupe_key=$3 THEN 0 WHEN id=$4 THEN 1 ELSE 2 END LIMIT 1`,
+      [tenant, legacyDedupeKey, tenantDedupeKey, tenantId]
+    );
+    const dedupeKey = existing.rows[0]?.dedupe_key ?? tenantDedupeKey;
+    const id = existing.rows[0]?.id ?? tenantId;
     const rawPayloadHash = sha256(stableStringify(rawPayload));
     const document: StoredIncident = {
       ...signal, id, tenant, dedupeKey,
@@ -81,7 +92,7 @@ export class PostgresIncidentStore implements IncidentStore {
     const result = await this.db.query<{ document: StoredIncident }>(`
       INSERT INTO repocausal_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-      ON CONFLICT (dedupe_key) DO UPDATE SET
+      ON CONFLICT (tenant, dedupe_key) DO UPDATE SET
         last_seen_at = EXCLUDED.last_seen_at,
         source = EXCLUDED.source,
         document = EXCLUDED.document || jsonb_build_object(

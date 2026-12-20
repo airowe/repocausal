@@ -26,7 +26,7 @@ export function TeamMapEditor({ initial }: { initial: TeamMap }) {
   }
   return (
     <section className="panel rounded-lg p-4">
-      <div className="flex items-center justify-between"><div><h2 className="text-[12px] font-medium text-ink">Team map</h2><p className="mt-1 text-[10px] text-faint">Map OIDC group names to roles and optional tenants. The highest matching role wins.</p></div><Button variant="secondary" size="sm" onClick={save} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : message === "Team map saved." ? <Check className="text-green" /> : <Save />} Save</Button></div>
+      <div className="flex items-center justify-between"><div><h2 className="text-[12px] font-medium text-ink">Team map</h2><p className="mt-1 text-[10px] text-faint">Map OIDC or SAML group names to roles in this tenant. Every saved entry must name the current tenant. The highest matching role wins.</p></div><Button variant="secondary" size="sm" onClick={save} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : message === "Team map saved." ? <Check className="text-green" /> : <Save />} Save</Button></div>
       <textarea aria-label="Team map JSON" value={value} onChange={(event) => setValue(event.target.value)} rows={10} className="mono mt-3 w-full resize-y rounded border border-line bg-[#080b0f] p-2 text-[9px] leading-4 text-muted focus:border-line-strong focus:outline-none" />
       {message && <div className={message === "Team map saved." ? "mt-2 text-[9px] text-green" : "mt-2 text-[9px] text-red"}>{message}</div>}
     </section>

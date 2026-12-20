@@ -60,7 +60,11 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to two replicas, a PodDisruptionBudget with one minimum available pod, and zone-aware topology spreading. Horizontal autoscaling is available but off by default.
+The chart defaults to one replica. RepoCausal still keeps several coordination records on the mounted filesystem, including rate-limit windows, webhook replay keys, revoked sessions, queue control, SAML request state, the evidence ledger and causal memory. PostgreSQL currently covers the incident store and Huse jobs only.
+
+Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
+
+After those dependencies are addressed, enable the PDB and topology spreading explicitly.
 
 ```yaml
 autoscaling:
@@ -75,7 +79,7 @@ podDisruptionBudget:
   minAvailable: 1
 ```
 
-For multi-region operation, run independent clusters with a shared PostgreSQL service or region-specific databases and route tenants according to data-residency policy. The chart provides in-cluster resilience; it does not create a global traffic manager.
+For multi-region operation, run independent clusters with a shared PostgreSQL service or region-specific databases and route tenants according to data-residency policy. The chart does not create a global traffic manager, and regional data routing does not make the file-backed coordination stores multi-replica-safe.
 
 ### Persistence
 

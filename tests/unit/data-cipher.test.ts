@@ -75,8 +75,11 @@ describe("customer key rotation", () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rotate-"));
     tempDirs.push(root);
     const stored = await new IncidentInbox(root, oldCipher).ingest(normalizeIncident("generic", { id: "rotate-1", title: "Rotate me" }), {}, "acme");
-    expect(await new IncidentInbox(root, rotated).rotateEncryption()).toBe(1);
+    const other = await new IncidentInbox(root, oldCipher).ingest(normalizeIncident("generic", { id: "rotate-2", title: "Leave me" }), {}, "other");
+    expect(await new IncidentInbox(root, rotated).rotateEncryption("acme")).toBe(1);
     expect((await new IncidentInbox(root, new DataCipher(newKey)).get(stored.id))?.title).toBe("Rotate me");
+    expect((await new IncidentInbox(root, oldCipher).get(other.id))?.title).toBe("Leave me");
+    await expect(new IncidentInbox(root, new DataCipher(newKey)).get(other.id)).rejects.toThrow();
     await expect(new IncidentInbox(root, oldCipher).get(stored.id)).rejects.toThrow();
   });
 });

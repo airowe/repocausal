@@ -40,6 +40,20 @@ describe("mobile artifact quarantine", () => {
     expect(await quarantine.list()).toHaveLength(1);
   });
 
+  it("keeps identical artifact bytes isolated between tenants", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    tempDirs.push(root);
+    const quarantine = new ArtifactQuarantine(root);
+    const acme = await quarantine.ingest({ content: "shared bytes", filename: "acme.log", source: "acme-provider", labels: { tenant: "acme", kind: "logs" } });
+    const beta = await quarantine.ingest({ content: "shared bytes", filename: "beta.log", source: "beta-provider", labels: { tenant: "beta", kind: "logs" } });
+    expect(acme.id).toBe(beta.id);
+    expect((await quarantine.get(acme.id, "acme"))?.source).toBe("acme-provider");
+    expect((await quarantine.get(acme.id, "beta"))?.source).toBe("beta-provider");
+    expect(await quarantine.list({ labels: { tenant: "acme" } })).toHaveLength(1);
+    expect(await quarantine.readText(acme.id, "beta")).toBe("shared bytes");
+    expect(await quarantine.list({ labels: { tenant: "gamma" } })).toHaveLength(0);
+  });
+
   it("rejects oversized artifacts", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
     tempDirs.push(root);

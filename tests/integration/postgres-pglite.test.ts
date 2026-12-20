@@ -19,6 +19,11 @@ describe("embedded PostgreSQL incident store", () => {
       const stored = await store.ingest(normalizeIncident("generic", { id: "pg-1", title: "Embedded PostgreSQL incident" }), {}, tenant);
       expect((await store.get(stored.id, tenant))?.title).toBe("Embedded PostgreSQL incident");
       expect(await store.get(stored.id, "other")).toBeNull();
+      const otherTenant = `${tenant}-other`;
+      const other = await store.ingest(normalizeIncident("generic", { id: "pg-1", title: "Embedded PostgreSQL incident" }), {}, otherTenant);
+      expect(other.id).not.toBe(stored.id);
+      expect((await store.get(other.id, otherTenant))?.tenant).toBe(otherTenant);
+      expect(await store.get(stored.id, otherTenant)).toBeNull();
       expect((await store.updateStatus(stored.id, "triaged", "pglite", tenant))?.status).toBe("triaged");
       expect(await store.exportTenant(tenant)).toHaveLength(1);
       const deleted = await store.deleteTenant(tenant, "pglite");

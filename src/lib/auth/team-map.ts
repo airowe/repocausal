@@ -9,6 +9,22 @@ export const TeamMapSchema = z.record(z.string(), z.object({
 }));
 export type TeamMap = z.infer<typeof TeamMapSchema>;
 
+export function teamMapForTenant(map: TeamMap, tenant: string): TeamMap {
+  return Object.fromEntries(Object.entries(map).filter(([, entry]) => entry.tenant === tenant));
+}
+
+export function replaceTenantTeamMap(existing: TeamMap, tenant: string, submitted: unknown): TeamMap {
+  if (!tenant.trim()) throw new Error("Tenant is required");
+  const scoped = TeamMapSchema.parse(submitted);
+  for (const [group, entry] of Object.entries(scoped)) {
+    if (entry.tenant !== tenant) throw new Error(`Group ${group} must target the current tenant`);
+    const current = existing[group];
+    if (current && current.tenant !== tenant) throw new Error(`Group ${group} is managed by another tenant`);
+  }
+  const preserved = Object.fromEntries(Object.entries(existing).filter(([, entry]) => entry.tenant !== tenant));
+  return TeamMapSchema.parse({ ...preserved, ...scoped });
+}
+
 export async function loadTeamMap(root = process.cwd()): Promise<TeamMap> {
   if (process.env.REPOCAUSAL_TEAM_MAP) return TeamMapSchema.parse(JSON.parse(process.env.REPOCAUSAL_TEAM_MAP));
   try { return TeamMapSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "team-map.json"), "utf8"))); }
@@ -16,6 +32,7 @@ export async function loadTeamMap(root = process.cwd()): Promise<TeamMap> {
 }
 
 export async function saveTeamMap(value: unknown, root = process.cwd()): Promise<TeamMap> {
+  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP and cannot be edited here");
   const map = TeamMapSchema.parse(value);
   const target = path.join(root, "data", "team-map.json");
   await fs.mkdir(path.dirname(target), { recursive: true });

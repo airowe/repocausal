@@ -52,11 +52,11 @@ export async function POST(request: Request) {
     const signal = normalizeIncident("crashlytics", payload);
     const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     const quarantine = new ArtifactQuarantine();
-    const artifacts = [await quarantine.ingest({ content: JSON.stringify(signal), filename: `crash-${stored.id}-signal.json`, source: "mobile-crash", mediaType: "application/json" })];
+    const artifacts = [await quarantine.ingest({ content: JSON.stringify(signal), filename: `crash-${stored.id}-signal.json`, source: "mobile-crash", mediaType: "application/json", labels: { tenant: stored.tenant, kind: "crash-signal" } })];
     for (const artifact of parsed.data.artifacts ?? []) {
       const content = Buffer.from(artifact.contentBase64, "base64");
       if (content.length > MAX_ARTIFACT_BYTES) throw new Error(`Artifact ${artifact.filename} exceeds the limit`);
-      artifacts.push(await quarantine.ingest({ content, filename: artifact.filename, source: "mobile-crash" }));
+      artifacts.push(await quarantine.ingest({ content, filename: artifact.filename, source: "mobile-crash", labels: { tenant: stored.tenant, kind: "crash-artifact" } }));
     }
     const platform = crashPlatform(signal.platform);
     const debugArtifacts = (await quarantine.list({ labels: { tenant: stored.tenant, platform: stored.platform } }))
@@ -64,8 +64,8 @@ export async function POST(request: Request) {
     const proguardArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "proguard");
     const sourceMapArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "hermes-map") ?? debugArtifacts.find((artifact) => artifact.labels.kind === "source-map");
     const [proguardMapping, sourceMap] = await Promise.all([
-      proguardArtifact ? quarantine.readText(proguardArtifact.id) : Promise.resolve(null),
-      sourceMapArtifact ? quarantine.readText(sourceMapArtifact.id) : Promise.resolve(null)
+      proguardArtifact ? quarantine.readText(proguardArtifact.id, stored.tenant) : Promise.resolve(null),
+      sourceMapArtifact ? quarantine.readText(sourceMapArtifact.id, stored.tenant) : Promise.resolve(null)
     ]);
     const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform, proguardMapping: proguardMapping ?? undefined, sourceMap: sourceMap ?? undefined });
     const artifactKinds = [...new Set(debugArtifacts.map((artifact) => artifact.labels.kind).filter(Boolean))];
