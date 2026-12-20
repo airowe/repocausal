@@ -1184,3 +1184,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added `repocausal postgres prune` for expired revocations, rate windows, webhook replay keys and SAML state, with PGlite count coverage.
 - Code commit: `a8645f2`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
+
+## Authenticated accessibility and setup checklist
+
+- Extended axe coverage to the authenticated inbox, admin console and patch, context, comparison and review workspace tabs.
+- Fixed the patch diff region's label, keyboard focus and line-number contrast.
+- Added a first-run admin checklist for access, intake, metadata, encryption, SSO, retention, metrics, execution and replica posture.
+- Code commit: `4064cd8`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
