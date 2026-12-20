@@ -1,4 +1,14 @@
 import { test, expect, type Download } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("primary pages have no serious accessibility violations", async ({ page }) => {
+  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) {
+    await page.goto(path);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
+    expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${path} has serious accessibility violations`).toEqual([]);
+  }
+});
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
   await page.goto("/");

@@ -35,7 +35,7 @@ export function BenchmarkComparison({ report, className, incidents, onOpenIncide
   ] as const;
 
   return (
-    <div className={cn("h-full overflow-auto p-4", className)}>
+    <div role="region" aria-label="Benchmark comparison results" tabIndex={0} className={cn("h-full overflow-auto p-4", className)}>
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -121,7 +121,7 @@ export function BenchmarkComparison({ report, className, incidents, onOpenIncide
             <h3 className="text-[12px] font-medium text-ink">Per-case results</h3>
             <span className="mono text-[9px] text-faint">{report.cases.join(" · ")}</span>
           </div>
-          <div className="overflow-auto">
+          <div role="region" aria-label="Per-case benchmark metrics" tabIndex={0} className="overflow-auto">
             <table className="w-full min-w-[720px] text-left text-[10px]">
               <thead className="bg-panel-raised text-faint">
                 <tr>

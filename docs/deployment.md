@@ -147,6 +147,8 @@ Backup writes a custom-format archive, a `.sha256` checksum and non-secret JSON 
 
 This tooling is tested with a fake command runner. A live dump and restore require a PostgreSQL server and are not claimed as verified here.
 
+Expired revocations, rate windows, webhook replay keys and SAML state can be removed from the shared coordination tables with `pnpm cli postgres prune`. Schedule it at an interval shorter than the audit-retention requirement for the deployment.
+
 A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
 
 ## Tenant data controls

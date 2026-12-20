@@ -253,6 +253,17 @@ export class PostgresCoordination {
     return row && new Date(row.expires_at).getTime() > this.now() ? row.value : null;
   }
 
+  async pruneExpired(): Promise<{ revokedSessions: number; rateLimits: number; webhookReplays: number; samlCache: number }> {
+    const now = Math.floor(this.now() / 1000);
+    const [revoked, rates, replays, saml] = await Promise.all([
+      this.db.query<{ token_hash: string }>("DELETE FROM repocausal_revoked_sessions WHERE expires_at <= to_timestamp($1) RETURNING token_hash", [now]),
+      this.db.query<{ key: string }>("DELETE FROM repocausal_rate_limits WHERE reset_at <= to_timestamp($1) RETURNING key", [now]),
+      this.db.query<{ key: string }>("DELETE FROM repocausal_webhook_replays WHERE expires_at <= to_timestamp($1) RETURNING key", [now]),
+      this.db.query<{ key: string }>("DELETE FROM repocausal_saml_cache WHERE expires_at <= to_timestamp($1) RETURNING key", [now])
+    ]);
+    return { revokedSessions: revoked.rows.length, rateLimits: rates.rows.length, webhookReplays: replays.rows.length, samlCache: saml.rows.length };
+  }
+
   async getConfiguration(scope: string): Promise<unknown | null> {
     const result = await this.db.query<{ document: unknown }>("SELECT document FROM repocausal_configuration WHERE scope=$1", [scope]);
     return result.rows[0]?.document ?? null;

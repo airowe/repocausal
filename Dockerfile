@@ -1,14 +1,29 @@
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim AS dependencies
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY --chown=node:node . .
-RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV REPOCAUSAL_INBOX_DIR=/app/.repocausal/inbox
+
+FROM node:24-bookworm-slim AS builder
+WORKDIR /app
+RUN corepack enable
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY . .
 RUN pnpm build
-ENV NODE_ENV=production
+
+FROM node:24-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000 \
+    REPOCAUSAL_INBOX_DIR=/app/.repocausal/inbox
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/data ./data
+COPY --from=builder --chown=node:node /app/benchmarks ./benchmarks
+RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
 USER node
 EXPOSE 3000
-CMD ["node","node_modules/next/dist/bin/next","start","--hostname","0.0.0.0"]
+CMD ["node","server.js"]

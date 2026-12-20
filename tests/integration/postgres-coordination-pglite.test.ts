@@ -61,6 +61,10 @@ describe("embedded PostgreSQL coordination state", () => {
       expect(await coordination.reserveRequest(38, 36)).toBe(37);
       expect(await coordination.reserveRequest(38, 36)).toBe(38);
       await expect(coordination.reserveRequest(38, 36)).rejects.toThrow("38");
+
+      await coordination.saveSamlCache("expiring", "value", now + 60_000);
+      now += 10_000_000;
+      expect(await coordination.pruneExpired()).toEqual({ revokedSessions: 1, rateLimits: 1, webhookReplays: 1, samlCache: 1 });
     } finally {
       await db.close();
     }

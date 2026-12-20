@@ -31,6 +31,7 @@ import { ArtifactQuarantine } from "../src/lib/mobile/artifact-quarantine";
 import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
 import { backupPostgres, restorePostgres } from "../src/lib/db/postgres-backup";
+import { PostgresCoordination } from "../src/lib/persistence/postgres-coordination";
 
 const program = new Command()
   .name("repocausal")
@@ -168,6 +169,16 @@ postgres
     if (!connectionString) throw new Error(`${options.urlEnv} is required`);
     const result = await restorePostgres({ backupPath: backup, connectionString, confirmDatabase: options.confirmDatabase });
     console.log(`Restored ${result.bytes} bytes from verified archive.`);
+  });
+
+postgres
+  .command("prune")
+  .description("remove expired revocations, rate windows, replay keys and SAML state from PostgreSQL")
+  .action(async () => {
+    const coordination = await PostgresCoordination.fromEnvironment();
+    if (!coordination) throw new Error("REPOCAUSAL_POSTGRES_URL is required");
+    await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    console.log(JSON.stringify(await coordination.pruneExpired(), null, 2));
   });
 
 const memory = program.command("memory").description("Remember and search causal incidents");
