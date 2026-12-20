@@ -73,6 +73,22 @@ describe("durable investigation queue", () => {
     expect((await new FileJobQueue(root).list()).map((item) => item.id)).toEqual([job.id]);
     await fs.rm(path.join(root, "jobs.index.json"));
     expect((await new FileJobQueue(root).list()).map((item) => item.id)).toEqual([job.id]);
+    await fs.writeFile(path.join(root, "jobs.index.json"), JSON.stringify({ version: 1, jobs: { broken: {} } }), { mode: 0o600 });
+    expect((await new FileJobQueue(root).list()).map((item) => item.id)).toEqual([job.id]);
+  });
+
+  it("keeps a durable job when an index write fails and rebuilds later", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    await queue.enqueue({ type: "first", tenant: "acme", payload: {} });
+    const indexPath = path.join(root, "jobs.index.json");
+    await fs.rm(indexPath);
+    await fs.mkdir(indexPath);
+    const second = await queue.enqueue({ type: "second", tenant: "acme", payload: {} });
+    expect(await queue.get(second.id)).toMatchObject({ id: second.id, type: "second" });
+    await fs.rm(indexPath, { recursive: true, force: true });
+    expect((await new FileJobQueue(root).list()).map((job) => job.id)).toContain(second.id);
   });
 
   it("claims the highest-priority eligible job first", async () => {

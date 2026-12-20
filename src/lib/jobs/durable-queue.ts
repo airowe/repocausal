@@ -70,6 +70,14 @@ interface JobIndex {
   jobs: Record<string, JobIndexEntry>;
 }
 
+const JobIndexSchema = z.object({
+  version: z.literal(INDEX_VERSION),
+  jobs: z.record(z.string(), JobSchema.pick({
+    id: true, type: true, tenant: true, status: true, attempts: true, priority: true,
+    availableAt: true, leaseUntil: true, lockedBy: true, createdAt: true, updatedAt: true
+  }))
+});
+
 export class FileJobQueue implements DurableJobQueue {
   constructor(
     private readonly root = process.env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"),
@@ -275,9 +283,11 @@ export class FileJobQueue implements DurableJobQueue {
     await fs.rename(temp, target);
     try {
       await this.updateIndex((index) => { index.jobs[job.id] = toIndexEntry(job); });
-    } catch (error) {
+    } catch {
       initializedIndexes.delete(this.root);
-      throw error;
+      // The job file is authoritative and already durable. Rebuild if possible,
+      // but do not report enqueue failure after the job exists on disk.
+      await this.ensureIndex().catch(() => undefined);
     }
   }
 
@@ -303,12 +313,7 @@ export class FileJobQueue implements DurableJobQueue {
     const release = await acquireFileLock(this.indexLockPath());
     try {
       if (initializedIndexes.has(this.root)) return;
-      const names = (await fs.readdir(this.root)).filter((name) => /^[a-f0-9-]{36}\.json$/.test(name));
-      const jobs = (await mapLimit(names, 16, async (name) => {
-        try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8"))); }
-        catch { return null; }
-      })).filter((job): job is JobRecord => Boolean(job));
-      await this.writeIndex({ version: INDEX_VERSION, jobs: Object.fromEntries(jobs.map((job) => [job.id, toIndexEntry(job)])) });
+      await this.writeIndex(await this.buildIndex());
       initializedIndexes.add(this.root);
     } finally { await release(); }
   }
@@ -319,7 +324,7 @@ export class FileJobQueue implements DurableJobQueue {
     try {
       let index: JobIndex;
       try { index = parseIndex(JSON.parse(await fs.readFile(this.indexPath(), "utf8"))); }
-      catch { index = { version: INDEX_VERSION, jobs: {} }; }
+      catch { index = await this.buildIndex(); }
       update(index);
       await this.writeIndex(index);
     } finally { await release(); }
@@ -330,6 +335,15 @@ export class FileJobQueue implements DurableJobQueue {
     const temp = `${target}.${process.pid}.${this.now()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(parseIndex(index), null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, target);
+  }
+
+  private async buildIndex(): Promise<JobIndex> {
+    const names = (await fs.readdir(this.root)).filter((name) => /^[a-f0-9-]{36}\.json$/.test(name));
+    const jobs = (await mapLimit(names, 16, async (name) => {
+      try { return JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8"))); }
+      catch { return null; }
+    })).filter((job): job is JobRecord => Boolean(job));
+    return { version: INDEX_VERSION, jobs: Object.fromEntries(jobs.map((job) => [job.id, toIndexEntry(job)])) };
   }
 
   private indexPath(): string { return path.join(this.root, "jobs.index.json"); }
@@ -353,9 +367,9 @@ function toIndexEntry(job: JobRecord): JobIndexEntry {
 }
 
 function parseIndex(value: unknown): JobIndex {
-  const index = value as Partial<JobIndex>;
-  if (index.version !== INDEX_VERSION || !index.jobs || typeof index.jobs !== "object" || Array.isArray(index.jobs)) throw new Error("Invalid job index");
-  return { version: INDEX_VERSION, jobs: index.jobs as Record<string, JobIndexEntry> };
+  const parsed = JobIndexSchema.safeParse(value);
+  if (!parsed.success) throw new Error("Invalid job index");
+  return parsed.data;
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
