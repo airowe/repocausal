@@ -1166,3 +1166,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `5329ec7`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 251 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
 - Remaining: live OIDC/SAML exchanges, live PostgreSQL backup/restore, Helm installation, Docker/device providers and formal accessibility.
+
+## PostgreSQL recovery and accessibility
+
+- Added `repocausal postgres backup` and `repocausal postgres restore`. The tools pass connection values through environment variables, write private checksummed custom archives and require an exact target database confirmation before destructive restore.
+- Added fake-runner coverage for backup metadata, wrong-target rejection and tamper detection. A live dump/restore still requires PostgreSQL client tools and a disposable server.
+- Added a skip link, primary navigation semantics, alert/live regions and keyboard activation for causal graph nodes.
+- Added Playwright coverage for keyboard skip and graph-node activation.
+- Code commit: `31f59d4`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 17 Playwright checks passed.
