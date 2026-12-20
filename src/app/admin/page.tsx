@@ -20,6 +20,7 @@ import { HuseApprovals, type HuseApproval } from "@/components/admin/huse-approv
 import { HuseActivity, type HuseActivityItem } from "@/components/admin/huse-activity";
 import { getTenantPolicy } from "@/lib/tenants/policy";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
+import { SetupChecklist, type SetupCheck } from "@/components/admin/setup-checklist";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,17 @@ export default async function AdminPage() {
   const webhook = Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET);
   const retention = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   const readyProviders = providers.filter((provider) => provider.available).length;
+  const setupChecks: SetupCheck[] = [
+    { label: "Access control", detail: "An admin session, role check and signed session secret are active.", status: "ready" },
+    { label: "Intake credentials", detail: webhook ? "Webhook credentials are configured." : "Configure a tenant-bound or deployment webhook credential before sending incidents.", status: webhook ? "ready" : "recommended" },
+    { label: "Durable metadata", detail: postgres ? "PostgreSQL backs incidents and shared coordination." : "Filesystem mode is suitable for one replica only.", status: postgres ? "ready" : "recommended" },
+    { label: "Customer encryption", detail: cmk ? "A customer-managed key is loaded." : "Add a customer-managed key if incident content must be encrypted at rest.", status: cmk ? "ready" : "recommended" },
+    { label: "Single sign-on", detail: oidc || Boolean(saml) ? "OIDC or SAML configuration is present." : "Token login works. Configure SSO for managed identities.", status: oidc || Boolean(saml) ? "ready" : "recommended" },
+    { label: "Retention", detail: retention >= 1 ? `${retention}-day inbox retention is configured.` : "Set tenant or environment retention before collecting production incidents.", status: retention >= 1 ? "ready" : "recommended" },
+    { label: "Metrics", detail: process.env.REPOCAUSAL_METRICS_TOKEN ? "The Prometheus bearer token is configured." : "Add a metrics token to scrape queue, incident and provider gauges.", status: process.env.REPOCAUSAL_METRICS_TOKEN ? "ready" : "recommended" },
+    { label: "Execution provider", detail: readyProviders > 0 ? `${readyProviders} provider(s) report available.` : "No execution provider is available in this environment.", status: readyProviders > 0 ? "ready" : "recommended" },
+    { label: "Replica posture", detail: postgres ? "Keep one replica until the remaining file-backed stores are shared or excluded." : "Use one replica. File-backed replay, session and inbox state cannot coordinate across pods.", status: "recommended" }
+  ];
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -87,6 +99,8 @@ export default async function AdminPage() {
           <Card icon={<LockKeyhole />} label="Air-gapped" value={isAirGapped() ? "Enforced" : "Off"} detail={isAirGapped() ? "external providers blocked" : "external providers require consent"} good={isAirGapped()} />
           <Card icon={<ShieldCheck />} label="Audit" value={`${auditEntries.length}`} detail={retention >= 1 ? `${retention}-day inbox retention` : "retention not configured"} good={auditEntries.length > 0} />
         </div>
+
+        <SetupChecklist checks={setupChecks} />
 
         <section className="panel rounded-lg p-4">
           <div className="flex items-center justify-between"><h2 className="text-[12px] font-medium text-ink">Execution providers</h2><Link href="/connect" className="text-[10px] text-cyan hover:underline">Repository connection</Link></div>

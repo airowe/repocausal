@@ -10,7 +10,7 @@ interface DiffRow {
 export function DiffViewer({ diff, className }: { diff: string; className?: string }) {
   const rows = buildRows(diff);
   return (
-    <div className={cn("overflow-auto rounded-md border border-line bg-[#080b0f]", className)}>
+    <div role="region" aria-label="Proposed patch diff" tabIndex={0} className={cn("overflow-auto rounded-md border border-line bg-[#080b0f]", className)}>
       <div className="sticky top-0 z-10 flex h-9 items-center justify-between border-b border-line bg-panel px-3">
         <span className="mono text-[11px] text-muted">proposed.patch</span>
         <span className="mono text-[10px] text-faint">{rows.filter((row) => row.kind === "add" || row.kind === "remove").length} changed lines</span>
@@ -26,8 +26,8 @@ export function DiffViewer({ diff, className }: { diff: string; className?: stri
               row.kind === "header" && "bg-white/[0.025] text-faint"
             )}
           >
-            <span className="select-none pr-2 text-right text-[10px] text-faint/70">{row.oldNumber ?? ""}</span>
-            <span className="select-none pr-2 text-right text-[10px] text-faint/70">{row.newNumber ?? ""}</span>
+            <span className="select-none pr-2 text-right text-[10px] text-faint">{row.oldNumber ?? ""}</span>
+            <span className="select-none pr-2 text-right text-[10px] text-faint">{row.newNumber ?? ""}</span>
             <span className={cn("whitespace-pre pr-5 text-[#c7ced9]", row.kind === "add" && "text-green", row.kind === "remove" && "text-red", row.kind === "header" && "text-faint")}>{row.line || " "}</span>
           </div>
         ))}

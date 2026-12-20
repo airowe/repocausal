@@ -1,14 +1,21 @@
-import { test, expect, type Download } from "@playwright/test";
+import { test, expect, type Download, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 test("primary pages have no serious accessibility violations", async ({ page }) => {
-  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) {
-    await page.goto(path);
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
-    expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${path} has serious accessibility violations`).toEqual([]);
-  }
+  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) await expectNoSeriousViolations(page, path);
+  await page.goto("/login");
+  await page.getByLabel("Access token").fill("test-inbox-token");
+  await page.getByRole("button", { name: "Unlock inbox" }).click();
+  await expect(page).toHaveURL(/\/inbox/);
+  for (const path of ["/inbox", "/admin", "/?case=RC-02&tab=patch", "/?case=RC-02&tab=context", "/?case=RC-02&tab=compare", "/?case=RC-02&tab=review"]) await expectNoSeriousViolations(page, path);
 });
+
+async function expectNoSeriousViolations(page: Page, path: string) {
+  await page.goto(path);
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
+  expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${path} has serious accessibility violations`).toEqual([]);
+}
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
   await page.goto("/");
@@ -241,6 +248,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await expect(page.getByText("1 signals")).toBeVisible();
     await page.goto("/admin");
     await expect(page.getByText("Tenant administration")).toBeVisible();
+    await expect(page.getByText("First-run checklist")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse queue control" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse approvals" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse activity" })).toBeVisible();
