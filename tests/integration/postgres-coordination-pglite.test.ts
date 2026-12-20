@@ -48,6 +48,12 @@ describe("embedded PostgreSQL coordination state", () => {
       expect(await coordination.deleteCausalMemory("acme")).toBe(1);
       expect(await coordination.listCausalMemory("beta")).toHaveLength(1);
 
+      const cacheKey = "a".repeat(64);
+      await coordination.putAnalysisCache(cacheKey, new Date(now).toISOString(), { cacheKey, value: "first" });
+      await coordination.putAnalysisCache(cacheKey, new Date(now + 1).toISOString(), { cacheKey, value: "updated" });
+      expect(await coordination.getAnalysisCache(cacheKey)).toEqual({ cacheKey, value: "updated" });
+      expect(await coordination.listAnalysisCache()).toHaveLength(1);
+
       expect(await coordination.saveSamlCache("request-1", "value", now + 60_000)).toBe(true);
       expect(await coordination.saveSamlCache("request-1", "other", now + 60_000)).toBe(false);
       expect(await coordination.getSamlCache("request-1")).toBe("value");

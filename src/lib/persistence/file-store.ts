@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { IncidentAnalysis, ModelAnalysis, Usage } from "@/lib/contracts";
+import { PostgresCoordination } from "./postgres-coordination";
 
 export interface CachedAnalysisRecord {
   cacheKey: string;
@@ -15,7 +16,13 @@ export interface CachedAnalysisRecord {
   incident: IncidentAnalysis | null;
 }
 
-export class FileAnalysisCache {
+export interface AnalysisCache {
+  get(key: string): Promise<CachedAnalysisRecord | null>;
+  set(record: CachedAnalysisRecord): Promise<void>;
+  list(): Promise<CachedAnalysisRecord[]>;
+}
+
+export class FileAnalysisCache implements AnalysisCache {
   constructor(private readonly root = path.join(process.cwd(), ".repocausal", "cache", "analyses")) {}
 
   async get(key: string): Promise<CachedAnalysisRecord | null> {
@@ -53,9 +60,36 @@ export class FileAnalysisCache {
   }
 
   private pathFor(key: string): string {
-    if (!/^[a-f0-9]{64}$/.test(key)) throw new Error("Invalid analysis cache key");
+    assertCacheKey(key);
     return path.join(this.root, `${key}.json`);
   }
+}
+
+export class PostgresAnalysisCache implements AnalysisCache {
+  constructor(private readonly coordination: PostgresCoordination) {}
+
+  async get(key: string): Promise<CachedAnalysisRecord | null> {
+    assertCacheKey(key);
+    const record = await this.coordination.getAnalysisCache(key) as CachedAnalysisRecord | null;
+    return record?.cacheKey === key ? record : null;
+  }
+
+  async set(record: CachedAnalysisRecord): Promise<void> {
+    assertCacheKey(record.cacheKey);
+    await this.coordination.putAnalysisCache(record.cacheKey, record.createdAt, record);
+  }
+
+  async list(): Promise<CachedAnalysisRecord[]> {
+    return (await this.coordination.listAnalysisCache() as CachedAnalysisRecord[]).sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+}
+
+export async function getAnalysisCache(): Promise<AnalysisCache> {
+  if (!process.env.REPOCAUSAL_POSTGRES_URL || process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR) return new FileAnalysisCache(process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR);
+  const coordination = await PostgresCoordination.fromEnvironment();
+  if (!coordination) return new FileAnalysisCache();
+  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return new PostgresAnalysisCache(coordination);
 }
 
 export async function writeJsonFile(target: string, value: unknown): Promise<void> {
@@ -71,4 +105,8 @@ export async function readJsonFile<T>(target: string): Promise<T> {
 
 function isNotFound(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "ENOENT");
+}
+
+function assertCacheKey(key: string): void {
+  if (!/^[a-f0-9]{64}$/.test(key)) throw new Error("Invalid analysis cache key");
 }

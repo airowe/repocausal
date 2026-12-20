@@ -3,7 +3,7 @@ import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VER
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
-import { FileAnalysisCache } from "@/lib/persistence/file-store";
+import { getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
 import { analyzeWithSavant, type SavantResult } from "./savant-client";
 import { verifyModelAnalysis } from "./verify-analysis";
 import { verifyPatch } from "./verify-patch";
@@ -20,7 +20,7 @@ export interface AnalyzeRepositoryOptions {
   contextWindowTokens?: number;
   retrievalFileLimit?: number;
   omitPaths?: string[];
-  cache?: FileAnalysisCache;
+  cache?: AnalysisCache;
   savant?: (input: Parameters<typeof analyzeWithSavant>[0]) => Promise<SavantResult>;
   verifyPatchResult?: boolean;
   onProgress?: (event: AnalysisProgress) => void;
@@ -62,7 +62,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     promptVersion: PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION
   }));
-  const cache = options.cache ?? new FileAnalysisCache();
+  const cache = options.cache ?? await getAnalysisCache();
   progress("cache-check", "Checking the analysis cache");
   const cached = await cache.get(cacheKey);
   if (cached?.incident) {

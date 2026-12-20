@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS repocausal_request_budget (
   reserved_at timestamptz NOT NULL,
   owner text NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repocausal_analysis_cache (
+  cache_key text PRIMARY KEY,
+  created_at timestamptz NOT NULL,
+  record jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS repocausal_analysis_cache_created ON repocausal_analysis_cache (created_at DESC);
 `;
 
 const migrated = new Set<string>();
@@ -298,6 +304,24 @@ export class PostgresCoordination {
       await client.query("INSERT INTO repocausal_request_budget (slot,reserved_at,owner) VALUES ($1,now(),$2)", [slot, `${process.pid}@${process.env.HOSTNAME ?? "local"}`]);
       return slot;
     });
+  }
+
+  async getAnalysisCache(key: string): Promise<unknown | null> {
+    const result = await this.db.query<{ record: unknown }>("SELECT record FROM repocausal_analysis_cache WHERE cache_key=$1", [key]);
+    return result.rows[0]?.record ?? null;
+  }
+
+  async putAnalysisCache(key: string, createdAt: string, record: unknown): Promise<void> {
+    await this.db.query(
+      `INSERT INTO repocausal_analysis_cache (cache_key,created_at,record) VALUES ($1,$2::timestamptz,$3::jsonb)
+       ON CONFLICT (cache_key) DO UPDATE SET created_at=EXCLUDED.created_at, record=EXCLUDED.record`,
+      [key, createdAt, JSON.stringify(record)]
+    );
+  }
+
+  async listAnalysisCache(): Promise<unknown[]> {
+    const result = await this.db.query<{ record: unknown }>("SELECT record FROM repocausal_analysis_cache ORDER BY created_at DESC");
+    return result.rows.map((row) => row.record);
   }
 
   private async transaction<T>(operation: (client: SqlClient) => Promise<T>): Promise<T> {
