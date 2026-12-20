@@ -32,9 +32,7 @@ export default async function AdminPage() {
     collectAuditEntries(),
     store.list(1_000, { tenant: session.tenant })
   ]);
-  const archives = "listTenantArchives" in store && typeof store.listTenantArchives === "function"
-    ? await (store as { listTenantArchives: (tenant: string) => Promise<Array<{ id: string; archivedAt: string; documentCount: number }>> }).listTenantArchives(session.tenant)
-    : [];
+  const archives = await store.listTenantArchives(session.tenant);
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap().then((map) => teamMapForTenant(map, session.tenant)), getTenantPolicy(session.tenant)]);
   const [jobs, queueControl] = await Promise.all([(await getJobQueue()).list(), getQueueControl(session.tenant)]);
   const queueCounts = jobs.filter((job) => job.tenant === session.tenant).reduce<Record<string, number>>((counts, job) => { counts[job.status] = (counts[job.status] ?? 0) + 1; return counts; }, {});

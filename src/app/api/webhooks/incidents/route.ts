@@ -6,6 +6,7 @@ import { getIncidentStore } from "@/lib/intake/store-factory";
 import { loadServiceMap, resolveRepositoryHint } from "@/lib/intake/service-map";
 import { createReplayGuard } from "@/lib/intake/replay-guard";
 import { apiErrorResponse } from "@/lib/http/api-error";
+import { sha256 } from "@/lib/hash";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,13 +26,10 @@ export async function POST(request: Request) {
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
   const authorization = verifyWebhookAuthorization(request.headers, raw);
   if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
-  const deliveryKey = request.headers.get("x-github-delivery")
-    ?? request.headers.get("x-repocausal-delivery")
-    ?? (request.headers.get("request-id") ? `sentry:${request.headers.get("request-id")}` : null);
-  if (deliveryKey) {
-    const replay = await (await createReplayGuard()).checkAndRemember(`${authorization.source}:${deliveryKey}`);
-    if (replay.duplicate) return NextResponse.json({ error: "Duplicate webhook delivery.", expiresAt: replay.expiresAt }, { status: 409 });
-  }
+  // Delivery headers are not covered by vendor HMACs. Key on the authenticated tenant and exact body so a
+  // caller cannot bypass replay protection by changing a header.
+  const replay = await (await createReplayGuard()).checkAndRemember(`${authorization.source}:${authorization.tenant}:body:${sha256(raw)}`);
+  if (replay.duplicate) return NextResponse.json({ error: "Duplicate webhook delivery.", expiresAt: replay.expiresAt }, { status: 409 });
   let payload: unknown;
   try {
     payload = JSON.parse(raw);

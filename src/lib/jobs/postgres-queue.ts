@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SqlClient } from "@/lib/intake/postgres-store";
-import { heartbeatLease, JobSchema, type DurableJobQueue, type JobRecord, type WorkerOptions } from "./durable-queue";
+import { heartbeatLease, JobSchema, type DurableJobQueue, type JobQueueSnapshot, type JobRecord, type WorkerOptions } from "./durable-queue";
 import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_JOB_SCHEMA = `
@@ -35,7 +35,10 @@ export class PostgresJobQueue implements DurableJobQueue {
   constructor(private readonly db: SqlClient) {}
 
   async migrate(): Promise<void> {
-    await runMigrations(this.db, "repocausal-jobs", [{ version: "001-initial", statements: POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }]);
+    await runMigrations(this.db, "repocausal-jobs", [
+      { version: "001-initial", statements: POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
+      { version: "002-stream-index", statements: ["CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant_updated ON repocausal_jobs (tenant, updated_at DESC);"] }
+    ]);
   }
 
   async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {
@@ -50,6 +53,18 @@ export class PostgresJobQueue implements DurableJobQueue {
   async list(): Promise<JobRecord[]> {
     const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs ORDER BY created_at, id");
     return result.rows.map(rowToJob);
+  }
+
+  async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
+    const limit = Math.max(1, Math.min(500, options.limit ?? 100));
+    const [counts, jobs] = await Promise.all([
+      this.db.query<{ status: string; count: number }>("SELECT status, count(*)::int AS count FROM repocausal_jobs WHERE ($1::text IS NULL OR tenant=$1) GROUP BY status", [options.tenant ?? null]),
+      this.db.query<JobRow>("SELECT * FROM repocausal_jobs WHERE ($1::text IS NULL OR tenant=$1) ORDER BY updated_at DESC, id LIMIT $2", [options.tenant ?? null, limit])
+    ]);
+    return {
+      counts: Object.fromEntries(counts.rows.map((row) => [row.status, Number(row.count)])),
+      jobs: jobs.rows.map(rowToJob)
+    };
   }
 
   async get(id: string): Promise<JobRecord | null> {

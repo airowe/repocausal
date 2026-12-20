@@ -1,5 +1,11 @@
 RepoCausal is installed.
 
+{{- if .Values.replicaSafety.allowUnsafeMultiReplica }}
+
+WARNING: unsafe multi-replica mode is enabled. Confirm that every file-backed store is on a
+multi-instance-safe backend before relying on session revocation, replay protection or rate limits.
+{{- end }}
+
 Health check:
   kubectl port-forward svc/{{ include "repocausal.fullname" . }} 3000:{{ .Values.service.port }}
 

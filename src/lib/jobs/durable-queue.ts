@@ -23,9 +23,15 @@ export const JobSchema = z.object({
 });
 export type JobRecord = z.infer<typeof JobSchema>;
 
+export interface JobQueueSnapshot {
+  counts: Record<string, number>;
+  jobs: JobRecord[];
+}
+
 export interface DurableJobQueue {
   enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord>;
   list(): Promise<JobRecord[]>;
+  snapshot(options?: { tenant?: string; limit?: number }): Promise<JobQueueSnapshot>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
   heartbeat?(id: string, workerId: string, leaseMs?: number): Promise<JobRecord | null>;
@@ -198,6 +204,16 @@ export class FileJobQueue implements DurableJobQueue {
       try { jobs.push(JobSchema.parse(JSON.parse(await fs.readFile(path.join(this.root, name), "utf8")))); } catch { /* ignore torn temp files */ }
     }
     return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+  }
+
+  async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
+    const jobs = (await this.list()).filter((job) => !options.tenant || job.tenant === options.tenant);
+    const counts: Record<string, number> = {};
+    for (const job of jobs) counts[job.status] = (counts[job.status] ?? 0) + 1;
+    return {
+      counts,
+      jobs: jobs.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id)).slice(0, Math.max(1, Math.min(500, options.limit ?? 100)))
+    };
   }
 
   async get(id: string): Promise<JobRecord | null> { return this.read(id); }

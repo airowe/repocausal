@@ -15,7 +15,7 @@ describe("job event stream", () => {
     const queue = new FileJobQueue(root);
     await queue.enqueue({ type: "one", tenant: "acme", payload: {} });
     await queue.enqueue({ type: "two", tenant: "other", payload: {} });
-    const snapshot = jobSnapshot(await queue.list(), "acme");
+    const snapshot = jobSnapshot(await queue.snapshot({ tenant: "acme" }));
     expect(snapshot.jobs).toHaveLength(1);
     expect(snapshot.counts.queued).toBe(1);
     const sse = formatSseEvent({ event: "jobs", id: "1", data: snapshot });
@@ -33,5 +33,19 @@ describe("job event stream", () => {
     for await (const event of jobEventStream({ queue, tenant: "acme", intervalMs: 1, maxEvents: 1 })) events.push(event);
     expect(events).toHaveLength(1);
     expect(events[0]).toContain('"queued":1');
+  });
+
+  it("uses the bounded queue snapshot instead of listing every job", async () => {
+    let calls = 0;
+    const queue = {
+      snapshot: async () => {
+        calls += 1;
+        return { counts: { running: 2 }, jobs: [] };
+      }
+    };
+    const events: string[] = [];
+    for await (const event of jobEventStream({ queue, tenant: "acme", intervalMs: 1, maxEvents: 1 })) events.push(event);
+    expect(calls).toBe(1);
+    expect(events[0]).toContain('"running":2');
   });
 });

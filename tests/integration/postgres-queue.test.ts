@@ -42,6 +42,15 @@ describe("PostgreSQL job queue", () => {
     expect(sql.calls[0].values).toEqual([30]);
   });
 
+  it("builds a tenant-scoped snapshot with SQL counts and a bounded recent list", async () => {
+    const sql = new FakeSql((text) => text.includes("GROUP BY status") ? [{ status: "queued", count: 3 }, { status: "running", count: 1 }] : text.includes("ORDER BY updated_at DESC") ? [row] : []);
+    const snapshot = await new PostgresJobQueue(sql).snapshot({ tenant: "acme", limit: 25 });
+    expect(snapshot.counts).toEqual({ queued: 3, running: 1 });
+    expect(snapshot.jobs).toHaveLength(1);
+    expect(sql.calls[0].values).toEqual(["acme"]);
+    expect(sql.calls[1].values).toEqual(["acme", 25]);
+  });
+
   it("keeps retry and dead-letter policy in SQL", async () => {
     const sql = new FakeSql(() => [{ ...row, status: "dead", last_error: "boom" }]);
     const failed = await new PostgresJobQueue(sql).fail(row.id, "worker", "boom");

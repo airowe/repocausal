@@ -1,4 +1,4 @@
-import type { DurableJobQueue, JobRecord } from "./durable-queue";
+import type { DurableJobQueue, JobQueueSnapshot, JobRecord } from "./durable-queue";
 
 export interface JobStreamSnapshot {
   sequence: number;
@@ -7,14 +7,11 @@ export interface JobStreamSnapshot {
   jobs: Array<{ id: string; type: string; status: JobRecord["status"]; attempts: number; tenant: string; updatedAt: string }>;
 }
 
-export function jobSnapshot(jobs: JobRecord[], tenant?: string): Omit<JobStreamSnapshot, "sequence"> {
-  const filtered = tenant ? jobs.filter((job) => job.tenant === tenant) : jobs;
-  const counts: Record<string, number> = {};
-  for (const job of filtered) counts[job.status] = (counts[job.status] ?? 0) + 1;
+export function jobSnapshot(snapshot: JobQueueSnapshot): Omit<JobStreamSnapshot, "sequence"> {
   return {
     at: new Date().toISOString(),
-    counts,
-    jobs: filtered.slice(0, 100).map((job) => ({ id: job.id, type: job.type, status: job.status, attempts: job.attempts, tenant: job.tenant, updatedAt: job.updatedAt }))
+    counts: Object.fromEntries(Object.entries(snapshot.counts).sort(([left], [right]) => left.localeCompare(right))),
+    jobs: snapshot.jobs.map((job) => ({ id: job.id, type: job.type, status: job.status, attempts: job.attempts, tenant: job.tenant, updatedAt: job.updatedAt }))
   };
 }
 
@@ -23,7 +20,7 @@ export function formatSseEvent(input: { event: string; data: unknown; id?: strin
 }
 
 export async function* jobEventStream(input: {
-  queue: Pick<DurableJobQueue, "list">;
+  queue: Pick<DurableJobQueue, "snapshot">;
   tenant?: string;
   intervalMs?: number;
   heartbeatMs?: number;
@@ -38,7 +35,7 @@ export async function* jobEventStream(input: {
   let sequence = 0;
   let emitted = 0;
   while (!input.signal?.aborted && emitted < maxEvents) {
-    const snapshot = jobSnapshot(await input.queue.list(), input.tenant);
+    const snapshot = jobSnapshot(await input.queue.snapshot({ tenant: input.tenant, limit: 100 }));
     const digest = JSON.stringify({ counts: snapshot.counts, jobs: snapshot.jobs.map((job) => [job.id, job.status, job.attempts]) });
     if (digest !== previous) {
       previous = digest;

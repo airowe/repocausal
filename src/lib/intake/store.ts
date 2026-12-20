@@ -13,6 +13,16 @@ export interface TenantArchiveSummary {
   documentCount: number;
 }
 
+export interface TenantDeletionResult {
+  deleted: number;
+  archivePath: string | null;
+}
+
+export interface TenantRestoreResult {
+  restored: number;
+  skipped: number;
+}
+
 export interface IncidentStore {
   ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
   list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
@@ -21,6 +31,17 @@ export interface IncidentStore {
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
   prune(retentionDays: number, tenant?: string): Promise<number>;
   pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number>;
+  exportTenant(tenant: string): Promise<StoredIncident[]>;
+  deleteTenant(tenant: string, actor: string): Promise<TenantDeletionResult>;
+  listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]>;
+  getTenantArchive(id: string, tenant: string): Promise<unknown | null>;
+  restoreTenantArchive(id: string, tenant: string, actor: string): Promise<TenantRestoreResult | null>;
+  split?(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  updateSeverity?(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  updateTags?(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  assign?(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  addNote?(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  rotateEncryption?(tenant?: string): Promise<number>;
 }
 
 export class IncidentInbox implements IncidentStore {

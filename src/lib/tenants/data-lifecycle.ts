@@ -47,7 +47,7 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
   const memory = options.memory ?? new CausalMemory();
   const ledger = options.ledger ?? new EvidenceLedger();
   const [incidents, artifacts, memories, ledgerEntries, teamMap, policy, jobs, queueControl] = await Promise.all([
-    optionalCall<unknown[]>(store, "exportTenant", tenant),
+    store.exportTenant(tenant),
     quarantine.exportTenant(tenant),
     memory.list(tenant),
     ledger.read().then((entries) => entries.filter((entry) => entry.tenant === tenant)),
@@ -61,7 +61,7 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
     tenant,
     exportedAt: new Date().toISOString(),
     stores: {
-      incidents: incidents.supported ? { status: "exported", records: incidents.value.length, data: incidents.value } : { status: "unsupported", records: 0, detail: incidents.detail },
+      incidents: { status: "exported", records: incidents.length, data: incidents },
       artifacts: { status: "exported", records: artifacts.length, data: artifacts },
       causalMemory: { status: "exported", records: memories.length, data: memories },
       evidenceLedger: { status: "exported", records: ledgerEntries.length, data: ledgerEntries },
@@ -88,7 +88,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   const stores: Record<string, StoreOutcome> = {};
 
   const incident = await attempt(async () => {
-    const result = await requiredCall<{ deleted: number; archivePath: string | null }>(store, "deleteTenant", tenant, actor);
+    const result = await store.deleteTenant(tenant, actor);
     return { status: "deleted" as const, records: result.deleted, archivePath: result.archivePath };
   });
   stores.incidents = incident.ok ? incident.value : { status: "failed", records: 0, detail: incident.error };
@@ -127,18 +127,6 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
     archivePath: incident.ok ? incident.value.archivePath : null,
     stores
   };
-}
-
-async function optionalCall<T>(target: object, name: string, ...args: unknown[]): Promise<{ supported: true; value: T } | { supported: false; detail: string }> {
-  const fn = (target as Record<string, unknown>)[name];
-  if (typeof fn !== "function") return { supported: false, detail: `${name} is unavailable for this store` };
-  return { supported: true, value: await fn.apply(target, args) as T };
-}
-
-async function requiredCall<T>(target: object, name: string, ...args: unknown[]): Promise<T> {
-  const value = await optionalCall<T>(target, name, ...args);
-  if (!value.supported) throw new Error(value.detail);
-  return value.value;
 }
 
 async function attempt<T>(operation: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {

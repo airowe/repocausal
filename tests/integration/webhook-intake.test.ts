@@ -10,18 +10,22 @@ import { normalizeIncident } from "@/lib/intake/normalize";
 let root = "";
 let previousSecret: string | undefined;
 let previousInbox: string | undefined;
+let previousReplay: string | undefined;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-inbox-"));
   previousSecret = process.env.REPOCAUSAL_WEBHOOK_SECRET;
   previousInbox = process.env.REPOCAUSAL_INBOX_DIR;
+  previousReplay = process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR;
   process.env.REPOCAUSAL_WEBHOOK_SECRET = "test-webhook-secret";
   process.env.REPOCAUSAL_INBOX_DIR = root;
+  process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
 });
 
 afterEach(async () => {
   if (previousSecret === undefined) delete process.env.REPOCAUSAL_WEBHOOK_SECRET; else process.env.REPOCAUSAL_WEBHOOK_SECRET = previousSecret;
   if (previousInbox === undefined) delete process.env.REPOCAUSAL_INBOX_DIR; else process.env.REPOCAUSAL_INBOX_DIR = previousInbox;
+  if (previousReplay === undefined) delete process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR; else process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = previousReplay;
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -67,10 +71,17 @@ describe("webhook intake", () => {
       headers: { "content-type": "application/json", "x-repocausal-secret": "test-webhook-secret" },
       body: JSON.stringify(payload)
     }));
-    expect(second.status).toBe(200);
-    const secondBody = await second.json() as { incidentId: string; occurrences: number };
-    expect(secondBody.incidentId).toBe(firstBody.incidentId);
-    expect(secondBody.occurrences).toBe(2);
+    expect(second.status).toBe(409);
+
+    const repeat = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      body: JSON.stringify({ ...payload, occurredAt: new Date().toISOString() })
+    }));
+    expect(repeat.status).toBe(200);
+    const repeatBody = await repeat.json() as { incidentId: string; occurrences: number };
+    expect(repeatBody.incidentId).toBe(firstBody.incidentId);
+    expect(repeatBody.occurrences).toBe(2);
 
     const stored = await new IncidentInbox().get(firstBody.incidentId);
     expect(stored?.platform).toBe("ios");

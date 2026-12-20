@@ -211,11 +211,12 @@ test("incident inbox requires login and supports the incident lifecycle", async 
   const inboxDir = ".repocausal/e2e-inbox";
   const fsp = await import("node:fs/promises");
   await fsp.rm(inboxDir, { recursive: true, force: true });
+  const externalId = `e2e-incident-${Date.now()}`;
   try {
     const ingested = await request.post("/api/webhooks/incidents?source=generic", {
       headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
       data: {
-        id: "e2e-incident-1",
+        id: externalId,
         title: "Checkout crash after update",
         description: "The checkout screen crashed after the latest release.",
         severity: "high",
@@ -230,11 +231,20 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     const duplicate = await request.post("/api/webhooks/incidents?source=generic", {
       headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
       data: {
-        id: "e2e-incident-1", title: "Checkout crash after update", description: "The checkout screen crashed after the latest release.",
+        id: externalId, title: "Checkout crash after update", description: "The checkout screen crashed after the latest release.",
         severity: "high", service: "checkout", repository: "mobile/checkout", platform: "ios", stack_trace: "at CheckoutView.render(CheckoutView.swift:42)"
       }
     });
-    expect(duplicate.status()).toBe(200);
+    expect(duplicate.status()).toBe(409);
+    const repeated = await request.post("/api/webhooks/incidents?source=generic", {
+      headers: { "content-type": "application/json", authorization: "Bearer test-webhook-secret" },
+      data: {
+        id: externalId, title: "Checkout crash after update", description: "The checkout screen crashed after the latest release.",
+        severity: "high", service: "checkout", repository: "mobile/checkout", platform: "ios", stack_trace: "at CheckoutView.render(CheckoutView.swift:42)",
+        occurredAt: new Date().toISOString()
+      }
+    });
+    expect(repeated.status()).toBe(200);
 
     await page.goto("/inbox");
     await expect(page).toHaveURL(/\/login/);
