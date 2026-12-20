@@ -1145,3 +1145,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `d6bb3b1`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 240 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
 - Still unverified here: live PostgreSQL, live OIDC/SAML providers, Helm installation, Docker/OCI while the daemon is unavailable, device clouds, KMS custody, load/soak/chaos and formal accessibility.
+
+## Migration and shared-state hardening
+
+- Added versioned PostgreSQL migrations with a namespace/version table and `pg_advisory_xact_lock` held on one transaction-scoped connection.
+- Moved team mapping, tenant policy and Savant request-budget reservations to PostgreSQL when configured, retaining file fallbacks for local use.
+- Replaced ad hoc exclusive lock files with a shared owner-token lock that records expiry, reclaims stale owners and cannot delete a replacement owner's lock.
+- Serialized concurrent artifact quarantine writes for the same tenant and digest.
+- Added a typed public API error boundary that returns only explicit public errors or Zod issues and logs internal error classes without their messages.
+- Code commit: `304d137`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 247 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed.
+- Remaining: live PostgreSQL backup/restore, dependency-aware readiness, shared login throttling, live IdP/Helm/Docker/device verification and formal accessibility.

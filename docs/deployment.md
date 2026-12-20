@@ -60,7 +60,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory and SAML request state use PostgreSQL. Team mapping, tenant policy, the analysis cache, quarantined artifacts, request budgets and test environments still use the mounted filesystem or process-local state.
+The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy and the Savant request budget use PostgreSQL. The analysis cache, quarantined artifacts and test environments still use the mounted filesystem.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
@@ -126,7 +126,7 @@ Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal charac
 
 ## PostgreSQL metadata store
 
-Set `REPOCAUSAL_POSTGRES_URL` to activate PostgreSQL-backed incident storage, Huse jobs, session revocation, rate limits and webhook replay protection. The application creates each schema on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
+Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed control plane. The application applies versioned migrations under an advisory lock on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
 
 A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
 
