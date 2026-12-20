@@ -1305,3 +1305,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Confirmed local Markdown links resolve and `git diff --check` passes.
 - Code/docs commit: `97ccc09`.
 - The accessibility coverage retry failed twice and is recorded as a swarm gap. Existing axe, structural, keyboard, reflow and dialog-focus coverage remains green.
+
+## Offline Kubernetes manifest validation
+
+- Downloaded temporary kubectl v1.38.0 and kubeconform v0.8.0 into `/tmp` without changing the repository or system installation.
+- kubectl client dry-run still requires API discovery, so offline schema validation used kubeconform.
+- Validated Helm-rendered manifests: default 4/4, governance 8/8, explicitly scaled 5/5, and ServiceMonitor 4 valid with 1 CRD schema skipped.
+- Live cluster installation remains blocked because no Kubernetes context exists.
