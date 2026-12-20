@@ -19,7 +19,10 @@ export async function getPostgresPool(url = process.env.REPOCAUSAL_POSTGRES_URL)
   const { Pool: PgPool } = await import("pg");
   const pool = new PgPool({
     connectionString: url,
-    max: Number(process.env.REPOCAUSAL_POSTGRES_POOL_SIZE ?? 10)
+    max: positiveSetting("REPOCAUSAL_POSTGRES_POOL_SIZE", 10),
+    connectionTimeoutMillis: positiveSetting("REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS", 5_000),
+    query_timeout: positiveSetting("REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS", 10_000),
+    statement_timeout: positiveSetting("REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS", 10_000)
   });
   pools.set(url, pool);
   return pool;
@@ -58,4 +61,9 @@ export async function closePostgresPool(url: string): Promise<void> {
 export async function closeAllPostgresPools(): Promise<void> {
   await Promise.all([...pools.values()].map((pool) => pool.end()));
   pools.clear();
+}
+
+function positiveSetting(name: string, fallback: number): number {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildOidcLogoutUrl, completeOidcLogin, createOidcAuthorization, discoverOidc, mapOidcUser, oidcConfigFromEnv, type OidcConfig, type OidcDiscovery } from "@/lib/auth/oidc";
+import { createPublicKey, createSign, generateKeyPairSync } from "node:crypto";
+import { buildOidcLogoutUrl, completeOidcLogin, createOidcAuthorization, discoverOidc, mapOidcUser, oidcConfigFromEnv, validateOidcIdToken, type OidcConfig, type OidcDiscovery } from "@/lib/auth/oidc";
 
 const previous = { ...process.env };
 beforeEach(() => {
@@ -13,7 +14,19 @@ beforeEach(() => {
 });
 afterEach(() => { process.env = { ...previous }; });
 
-const discovery: OidcDiscovery = { issuer: "https://id.example", authorization_endpoint: "https://id.example/auth", token_endpoint: "https://id.example/token", userinfo_endpoint: "https://id.example/userinfo", end_session_endpoint: "https://id.example/logout" };
+const discovery: OidcDiscovery = { issuer: "https://id.example", authorization_endpoint: "https://id.example/auth", token_endpoint: "https://id.example/token", userinfo_endpoint: "https://id.example/userinfo", jwks_uri: "https://id.example/jwks", end_session_endpoint: "https://id.example/logout" };
+const keys = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+const publicJwk = { ...createPublicKey(keys.publicKey).export({ format: "jwk" }), kid: "test-key", alg: "RS256", use: "sig" };
+
+function signedIdToken(nonce: string, claims: Record<string, unknown> = {}): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-key", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ iss: "https://id.example", aud: "client", sub: "u1", exp: now + 300, iat: now, nonce, ...claims })).toString("base64url");
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${payload}`);
+  signer.end();
+  return `${header}.${payload}.${signer.sign(keys.privateKey).toString("base64url")}`;
+}
 
 describe("OIDC SSO", () => {
   it("builds a PKCE authorization URL and maps identity groups to roles and tenant", () => {
@@ -41,8 +54,9 @@ describe("OIDC SSO", () => {
       if (String(url) === discovery.token_endpoint) {
         expect(String(init?.body)).toContain("code_verifier=verifier");
         expect(String(init?.body)).toContain("client_secret=client-secret");
-        return Response.json({ access_token: "access" });
+        return Response.json({ access_token: "access", id_token: signedIdToken("nonce") });
       }
+      if (String(url) === discovery.jwks_uri) return Response.json({ keys: [publicJwk] });
       if (String(url) === discovery.userinfo_endpoint) {
         expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer access");
         return Response.json({ sub: "u1", groups: ["repocausal-admins"], organization: "acme" });
@@ -50,7 +64,10 @@ describe("OIDC SSO", () => {
       return Response.json({}, { status: 404 });
     }) as unknown as typeof fetch;
     expect((await discoverOidc(config, fetchImpl)).token_endpoint).toBe(discovery.token_endpoint);
-    const identity = await completeOidcLogin({ code: "code", verifier: "verifier", discovery, config, fetchImpl });
+    const identity = await completeOidcLogin({ code: "code", verifier: "verifier", nonce: "nonce", discovery, config, fetchImpl });
     expect(identity).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
+    const jwksFetch = fetchImpl;
+    await expect(validateOidcIdToken({ idToken: signedIdToken("wrong"), discovery, config, nonce: "nonce", fetchImpl: jwksFetch })).rejects.toThrow("nonce");
+    await expect(validateOidcIdToken({ idToken: signedIdToken("nonce", { aud: "other" }), discovery, config, nonce: "nonce", fetchImpl: jwksFetch })).rejects.toThrow("audience");
   });
 });

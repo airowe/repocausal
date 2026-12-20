@@ -14,7 +14,7 @@ const policies: RoutePolicy[] = [
   { name: "metrics API", matches: (file) => file === "src/app/api/metrics/route.ts", required: ["REPOCAUSAL_METRICS_TOKEN"] },
   { name: "local analysis API", matches: (file) => file.startsWith("src/app/api/analyze/"), required: ["REPOCAUSAL_ROOT", "isLoopbackOrigin"] },
   { name: "auth API", matches: (file) => file.startsWith("src/app/api/auth/"), required: [] },
-  { name: "health API", matches: (file) => file === "src/app/api/health/route.ts", required: [] }
+  { name: "health API", matches: (file) => file.startsWith("src/app/api/health/"), required: [] }
 ];
 
 describe("route authorization matrix", () => {

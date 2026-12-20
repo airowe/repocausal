@@ -42,8 +42,7 @@ class PostgresRateLimiter implements RateLimiter {
 export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
   const limit = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
   if (!Number.isFinite(limit) || limit <= 0) return null;
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-  const result = await (await configuredRateLimiter()).check(`${scope}:${ip}`, limit, 60_000);
+  const result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
   if (result.allowed) return null;
   return Response.json({ error: "Rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
 }
@@ -53,9 +52,21 @@ export async function enforceTenantRateLimit(tenant: string, scope: string): Pro
   const fallback = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
   const limit = policy.webhookRateLimitPerMinute ?? fallback;
   if (!Number.isFinite(limit) || limit <= 0) return null;
-  const result = await (await configuredRateLimiter()).check(`${scope}:tenant:${tenant}`, limit, 60_000);
+  const result = await checkRateLimit(`${scope}:tenant:${tenant}`, limit, 60_000);
   if (result.allowed) return null;
   return Response.json({ error: "Tenant rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
+}
+
+export async function checkRateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  return (await configuredRateLimiter()).check(key, limit, windowMs);
+}
+
+export function clientAddress(request: Request, env: Record<string, string | undefined> = process.env): string {
+  const hops = Number(env.REPOCAUSAL_TRUSTED_PROXY_HOPS ?? 0);
+  if (!Number.isInteger(hops) || hops < 1) return "direct";
+  const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  if (forwarded.length >= hops) return forwarded[forwarded.length - hops];
+  return request.headers.get("x-real-ip")?.trim() || "direct";
 }
 
 async function configuredRateLimiter(): Promise<RateLimiter> {

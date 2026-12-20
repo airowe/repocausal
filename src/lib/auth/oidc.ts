@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createPublicKey, createVerify, randomBytes, type JsonWebKey } from "node:crypto";
 import type { Role } from "./session";
 
 export interface OidcConfig {
@@ -18,6 +18,7 @@ export interface OidcDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
   userinfo_endpoint: string;
+  jwks_uri: string | null;
   end_session_endpoint: string | null;
   issuer: string;
 }
@@ -56,7 +57,9 @@ export async function discoverOidc(config: OidcConfig, fetchImpl: typeof fetch =
   if (!response.ok) throw new Error(`OIDC discovery returned ${response.status}`);
   const value = await response.json() as Partial<OidcDiscovery>;
   if (!value.authorization_endpoint || !value.token_endpoint || !value.userinfo_endpoint) throw new Error("OIDC discovery is missing required endpoints");
-  return { issuer: value.issuer ?? config.issuer, authorization_endpoint: value.authorization_endpoint, token_endpoint: value.token_endpoint, userinfo_endpoint: value.userinfo_endpoint, end_session_endpoint: typeof (value as Record<string, unknown>).end_session_endpoint === "string" ? String((value as Record<string, unknown>).end_session_endpoint) : null };
+  const issuer = (value.issuer ?? config.issuer).replace(/\/$/, "");
+  if (issuer !== config.issuer) throw new Error("OIDC discovery issuer does not match configuration");
+  return { issuer, authorization_endpoint: value.authorization_endpoint, token_endpoint: value.token_endpoint, userinfo_endpoint: value.userinfo_endpoint, jwks_uri: typeof (value as Record<string, unknown>).jwks_uri === "string" ? String((value as Record<string, unknown>).jwks_uri) : null, end_session_endpoint: typeof (value as Record<string, unknown>).end_session_endpoint === "string" ? String((value as Record<string, unknown>).end_session_endpoint) : null };
 }
 
 export function buildOidcLogoutUrl(config: OidcConfig, discovery: OidcDiscovery, postLogoutRedirectUri: string): string | null {
@@ -67,9 +70,10 @@ export function buildOidcLogoutUrl(config: OidcConfig, discovery: OidcDiscovery,
   return url.toString();
 }
 
-export function createOidcAuthorization(input: { discovery: OidcDiscovery; config: OidcConfig }): { url: string; state: string; verifier: string } {
+export function createOidcAuthorization(input: { discovery: OidcDiscovery; config: OidcConfig }): { url: string; state: string; verifier: string; nonce: string } {
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
+  const nonce = randomBytes(24).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   const url = new URL(input.discovery.authorization_endpoint);
   url.searchParams.set("response_type", "code");
@@ -77,12 +81,13 @@ export function createOidcAuthorization(input: { discovery: OidcDiscovery; confi
   url.searchParams.set("redirect_uri", input.config.redirectUri);
   url.searchParams.set("scope", input.config.scopes);
   url.searchParams.set("state", state);
+  url.searchParams.set("nonce", nonce);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
-  return { url: url.toString(), state, verifier };
+  return { url: url.toString(), state, verifier, nonce };
 }
 
-export async function completeOidcLogin(input: { code: string; verifier: string; discovery: OidcDiscovery; config: OidcConfig; fetchImpl?: typeof fetch }): Promise<OidcIdentity> {
+export async function completeOidcLogin(input: { code: string; verifier: string; nonce: string; discovery: OidcDiscovery; config: OidcConfig; fetchImpl?: typeof fetch; now?: number }): Promise<OidcIdentity> {
   const fetchImpl = input.fetchImpl ?? fetch;
   const tokenResponse = await fetchImpl(input.discovery.token_endpoint, {
     method: "POST",
@@ -98,11 +103,46 @@ export async function completeOidcLogin(input: { code: string; verifier: string;
     signal: AbortSignal.timeout(10_000)
   });
   if (!tokenResponse.ok) throw new Error(`OIDC token exchange returned ${tokenResponse.status}`);
-  const token = await tokenResponse.json() as { access_token?: string };
+  const token = await tokenResponse.json() as { access_token?: string; id_token?: string };
   if (!token.access_token) throw new Error("OIDC token response did not include an access token");
+  if (!token.id_token) throw new Error("OIDC token response did not include an ID token");
+  await validateOidcIdToken({ idToken: token.id_token, discovery: input.discovery, config: input.config, nonce: input.nonce, fetchImpl, now: input.now });
   const userResponse = await fetchImpl(input.discovery.userinfo_endpoint, { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10_000) });
   if (!userResponse.ok) throw new Error(`OIDC userinfo returned ${userResponse.status}`);
   return mapOidcUser(await userResponse.json() as Record<string, unknown>, input.config);
+}
+
+export async function validateOidcIdToken(input: { idToken: string; discovery: OidcDiscovery; config: OidcConfig; nonce: string; fetchImpl?: typeof fetch; now?: number }): Promise<Record<string, unknown>> {
+  if (!input.discovery.jwks_uri) throw new Error("OIDC discovery does not provide a JWKS endpoint");
+  const [headerPart, payloadPart, signaturePart, extra] = input.idToken.split(".");
+  if (!headerPart || !payloadPart || !signaturePart || extra) throw new Error("OIDC ID token is malformed");
+  const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8")) as { alg?: string; kid?: string };
+  const claims = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8")) as Record<string, unknown>;
+  if (header.alg !== "RS256" && header.alg !== "ES256") throw new Error("OIDC ID token algorithm is not supported");
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const jwks = await fetchImpl(input.discovery.jwks_uri, { signal: AbortSignal.timeout(10_000) });
+  if (!jwks.ok) throw new Error(`OIDC JWKS returned ${jwks.status}`);
+  const keys = ((await jwks.json()) as { keys?: JsonWebKey[] }).keys ?? [];
+  const jwk = keys.find((key) => (key as JsonWebKey & { kid?: string }).kid === header.kid) ?? keys[0];
+  if (!jwk) throw new Error("OIDC JWKS did not contain a signing key");
+  const key = createPublicKey({ key: jwk, format: "jwk" });
+  const verifier = createVerify("sha256");
+  verifier.update(`${headerPart}.${payloadPart}`);
+  verifier.end();
+  const signature = Buffer.from(signaturePart, "base64url");
+  const valid = header.alg === "ES256"
+    ? verifier.verify({ key, dsaEncoding: "ieee-p1363" }, signature)
+    : verifier.verify(key, signature);
+  if (!valid) throw new Error("OIDC ID token signature is invalid");
+  const now = Math.floor((input.now ?? Date.now()) / 1000);
+  const audience = Array.isArray(claims.aud) ? claims.aud.map(String) : typeof claims.aud === "string" ? [claims.aud] : [];
+  if (claims.iss !== input.config.issuer) throw new Error("OIDC ID token issuer is invalid");
+  if (!audience.includes(input.config.clientId)) throw new Error("OIDC ID token audience is invalid");
+  if (typeof claims.azp === "string" && claims.azp !== input.config.clientId) throw new Error("OIDC ID token authorized party is invalid");
+  if (typeof claims.exp !== "number" || claims.exp <= now - 30) throw new Error("OIDC ID token is expired");
+  if (typeof claims.iat !== "number" || claims.iat > now + 60) throw new Error("OIDC ID token issue time is invalid");
+  if (claims.nonce !== input.nonce) throw new Error("OIDC ID token nonce is invalid");
+  return claims;
 }
 
 export function mapOidcUser(user: Record<string, unknown>, config: OidcConfig): OidcIdentity {

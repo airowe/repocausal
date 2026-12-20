@@ -103,7 +103,9 @@ persistence:
 
 ### Health
 
-Both probes use `GET /api/health`. A successful response returns `{"status":"ok",...}` without exposing credentials.
+Liveness uses `GET /api/health` and reports process posture without touching data stores. Readiness uses `GET /api/health/ready` and returns `503` unless configuration, the incident store, the Huse queue and artifact quarantine are available. In PostgreSQL mode one bounded `SELECT 1` validates the shared database for the store, queue and coordination records. In filesystem mode each configured state directory must be readable and writable. Readiness responses contain check names, status and duration, never connection strings or credentials.
+
+PostgreSQL connection and query waits are bounded by `REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS` and `REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS`.
 
 ## Audit export
 

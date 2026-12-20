@@ -1,0 +1,96 @@
+import { constants, promises as fs } from "node:fs";
+import path from "node:path";
+import { oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { samlConfigFromEnv } from "@/lib/auth/saml";
+import { getSqlClient } from "@/lib/db/postgres";
+import { DataCipher } from "@/lib/security/data-cipher";
+import { isAirGapped } from "@/lib/runtime/policy";
+import { regionSettings } from "@/lib/runtime/regions";
+
+export interface ReadinessCheck {
+  name: string;
+  status: "ok" | "error";
+  durationMs: number;
+}
+
+export interface ReadinessSnapshot {
+  ready: boolean;
+  checks: ReadinessCheck[];
+}
+
+export function deploymentPosture(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  let region: ReturnType<typeof regionSettings> | null = null;
+  let customerKeyConfigured = false;
+  let oidc = false;
+  let saml = false;
+  try { region = regionSettings(undefined); } catch { /* readiness reports invalid configuration */ }
+  try { customerKeyConfigured = Boolean(DataCipher.fromEnvironment()); } catch { /* readiness reports invalid configuration */ }
+  try { oidc = Boolean(oidcConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
+  try { saml = Boolean(samlConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
+  return {
+    version: "0.1.0",
+    at: new Date().toISOString(),
+    subqConfigured: Boolean(env.SUBQ_API_KEY),
+    savantModel: env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4",
+    metadataStore: env.REPOCAUSAL_POSTGRES_URL ? "postgres" : "filesystem",
+    region: region?.region ?? "invalid",
+    regionLabel: region?.label ?? null,
+    airGapped: isAirGapped(),
+    customerKeyConfigured,
+    sso: { oidc, samlMetadata: saml },
+    webhookConfigured: Boolean(env.REPOCAUSAL_WEBHOOK_SECRET || env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET || env.REPOCAUSAL_SENTRY_CLIENT_SECRET)
+  };
+}
+
+export async function readinessSnapshot(env: NodeJS.ProcessEnv = process.env): Promise<ReadinessSnapshot> {
+  const checks: ReadinessCheck[] = [];
+  checks.push(await measure("configuration", async () => {
+    regionSettings(undefined);
+    if (env.REPOCAUSAL_CMK || env.REPOCAUSAL_CMK_FILE) DataCipher.fromEnvironment();
+    oidcConfigFromEnv();
+    samlConfigFromEnv();
+  }));
+
+  const postgresUrl = env.REPOCAUSAL_POSTGRES_URL;
+  if (postgresUrl) {
+    const database = await measure("postgres", () => checkPostgres(postgresUrl));
+    checks.push({ ...database, name: "incident-store" }, { ...database, name: "job-queue" }, { ...database, name: "coordination-store" });
+  } else {
+    checks.push(await measure("incident-store", () => writableDirectory(env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox"))));
+    checks.push(await measure("job-queue", () => writableDirectory(env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"))));
+  }
+  checks.push(await measure("artifact-quarantine", () => writableDirectory(env.REPOCAUSAL_QUARANTINE_DIR ?? path.join(process.cwd(), ".repocausal", "quarantine"))));
+  if (!postgresUrl && env.REPOCAUSAL_SAML_CACHE_DIR) checks.push(await measure("saml-cache", () => writableDirectory(env.REPOCAUSAL_SAML_CACHE_DIR!)));
+  return { ready: checks.every((check) => check.status === "ok"), checks };
+}
+
+async function checkPostgres(url: string): Promise<void> {
+  const client = await withTimeout(getSqlClient(url), 2_500);
+  if (!client) throw new Error("PostgreSQL client unavailable");
+  await withTimeout(client.query("SELECT 1"), 2_500);
+}
+
+async function writableDirectory(directory: string): Promise<void> {
+  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+  await fs.access(directory, constants.R_OK | constants.W_OK);
+}
+
+async function measure(name: string, operation: () => Promise<unknown>): Promise<ReadinessCheck> {
+  const started = Date.now();
+  try {
+    await operation();
+    return { name, status: "ok", durationMs: Date.now() - started };
+  } catch {
+    return { name, status: "error", durationMs: Date.now() - started };
+  }
+}
+
+function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Readiness check timed out")), timeoutMs);
+    operation.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); }
+    );
+  });
+}
