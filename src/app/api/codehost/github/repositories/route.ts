@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
 import { GitHubAppClient } from "@/lib/codehost/github-app";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,5 @@ export async function GET() {
       });
     }
     return NextResponse.json({ configured: true, installations: result });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "GitHub App request failed." }, { status: 502 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 502, code: "GITHUB_APP_REQUEST_FAILED", message: "GitHub App request failed." }); }
 }

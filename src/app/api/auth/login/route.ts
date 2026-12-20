@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateAccessToken, createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import { isSameOrigin } from "@/lib/http/same-origin";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,5 @@ export async function POST(request: Request) {
       maxAge: SESSION_TTL_SECONDS
     });
     return response;
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Session configuration failed." }, { status: 503 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 503, code: "SESSION_CONFIGURATION_FAILED", message: "Session configuration failed." }); }
 }

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
-import { loadTeamMap, replaceTenantTeamMap, saveTeamMap, teamMapForTenant } from "@/lib/auth/team-map";
+import { loadTeamMap, teamMapForTenant, updateTenantTeamMap } from "@/lib/auth/team-map";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { recordAdminChange } from "@/lib/audit/admin-audit";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,10 +22,9 @@ export async function PUT(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   try {
-    const saved = await saveTeamMap(replaceTenantTeamMap(await loadTeamMap(), session.tenant, await request.json()));
-    const teamMap = teamMapForTenant(saved, session.tenant);
+    const { teamMap } = await updateTenantTeamMap(session.tenant, await request.json());
     const audit = await recordAdminChange({ kind: "team-map-update", actor: session.sub, tenant: session.tenant, subject: "team-map", payload: teamMap });
     return NextResponse.json({ teamMap, audit });
   }
-  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid team map." }, { status: 400 }); }
+  catch (error) { return apiErrorResponse(error, { status: 400, code: "TEAM_MAP_UPDATE_FAILED", message: "Team map could not be updated." }); }
 }

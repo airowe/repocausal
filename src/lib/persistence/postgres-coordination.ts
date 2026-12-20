@@ -1,5 +1,6 @@
 import { getSqlClient, type SqlClient } from "@/lib/db/postgres";
 import { sha256, stableStringify } from "@/lib/hash";
+import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_COORDINATION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS repocausal_revoked_sessions (
@@ -53,6 +54,16 @@ CREATE TABLE IF NOT EXISTS repocausal_saml_cache (
   expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS repocausal_saml_cache_expiry ON repocausal_saml_cache (expires_at);
+CREATE TABLE IF NOT EXISTS repocausal_configuration (
+  scope text PRIMARY KEY,
+  document jsonb NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS repocausal_request_budget (
+  slot integer PRIMARY KEY,
+  reserved_at timestamptz NOT NULL,
+  owner text NOT NULL
+);
 `;
 
 const migrated = new Set<string>();
@@ -82,7 +93,7 @@ export class PostgresCoordination {
   async migrate(url?: string): Promise<void> {
     const key = url ?? "default";
     if (migrated.has(key)) return;
-    for (const statement of POSTGRES_COORDINATION_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean)) await this.db.query(`${statement};`);
+    await runMigrations(this.db, "repocausal-coordination", [{ version: "001-initial", statements: POSTGRES_COORDINATION_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }]);
     migrated.add(key);
   }
 
@@ -240,6 +251,55 @@ export class PostgresCoordination {
     const result = await this.db.query<{ value: string; expires_at: string | Date }>("DELETE FROM repocausal_saml_cache WHERE key=$1 RETURNING value, expires_at", [key]);
     const row = result.rows[0];
     return row && new Date(row.expires_at).getTime() > this.now() ? row.value : null;
+  }
+
+  async getConfiguration(scope: string): Promise<unknown | null> {
+    const result = await this.db.query<{ document: unknown }>("SELECT document FROM repocausal_configuration WHERE scope=$1", [scope]);
+    return result.rows[0]?.document ?? null;
+  }
+
+  async updateConfiguration<T>(scope: string, initial: T, update: (current: T) => T): Promise<T> {
+    return this.transaction(async (client) => {
+      await client.query("INSERT INTO repocausal_configuration (scope,document,updated_at) VALUES ($1,$2::jsonb,now()) ON CONFLICT (scope) DO NOTHING", [scope, JSON.stringify(initial)]);
+      const result = await client.query<{ document: T }>("SELECT document FROM repocausal_configuration WHERE scope=$1 FOR UPDATE", [scope]);
+      const next = update(result.rows[0].document);
+      await client.query("UPDATE repocausal_configuration SET document=$2::jsonb, updated_at=now() WHERE scope=$1", [scope, JSON.stringify(next)]);
+      return next;
+    });
+  }
+
+  async reserveRequest(ceiling: number, usedSeed: number): Promise<number> {
+    if (!Number.isInteger(ceiling) || ceiling < 1) throw new Error("Request ceiling must be a positive integer");
+    return this.transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [BigInt(`0x${sha256("request-budget").slice(0, 15)}`).toString()]);
+      const count = await client.query<{ count: number }>("SELECT count(*)::int AS count FROM repocausal_request_budget");
+      if (Number(count.rows[0]?.count ?? 0) === 0 && usedSeed > 0) {
+        await client.query("INSERT INTO repocausal_request_budget (slot,reserved_at,owner) SELECT value, now(), 'ledger-seed' FROM generate_series(1,$1) AS value ON CONFLICT DO NOTHING", [Math.min(ceiling, usedSeed)]);
+      }
+      const free = await client.query<{ slot: number }>(
+        `SELECT candidate.slot FROM generate_series(1,$1) AS candidate(slot)
+         WHERE NOT EXISTS (SELECT 1 FROM repocausal_request_budget AS reserved WHERE reserved.slot=candidate.slot)
+         ORDER BY candidate.slot LIMIT 1`,
+        [ceiling]
+      );
+      const slot = free.rows[0]?.slot;
+      if (!slot) throw new Error(`Configured limit of ${ceiling} Savant attempts reached`);
+      await client.query("INSERT INTO repocausal_request_budget (slot,reserved_at,owner) VALUES ($1,now(),$2)", [slot, `${process.pid}@${process.env.HOSTNAME ?? "local"}`]);
+      return slot;
+    });
+  }
+
+  private async transaction<T>(operation: (client: SqlClient) => Promise<T>): Promise<T> {
+    if (this.db.transaction) return this.db.transaction(operation);
+    await this.db.query("BEGIN");
+    try {
+      const result = await operation(this.db);
+      await this.db.query("COMMIT");
+      return result;
+    } catch (error) {
+      await this.db.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    }
   }
 }
 

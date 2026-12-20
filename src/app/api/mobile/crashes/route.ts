@@ -9,6 +9,7 @@ import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
+import { apiErrorResponse, publicError } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     const artifacts = [await quarantine.ingest({ content: JSON.stringify(signal), filename: `crash-${stored.id}-signal.json`, source: "mobile-crash", mediaType: "application/json", labels: { tenant: stored.tenant, kind: "crash-signal" } })];
     for (const artifact of parsed.data.artifacts ?? []) {
       const content = Buffer.from(artifact.contentBase64, "base64");
-      if (content.length > MAX_ARTIFACT_BYTES) throw new Error(`Artifact ${artifact.filename} exceeds the limit`);
+      if (content.length > MAX_ARTIFACT_BYTES) throw publicError(413, "ARTIFACT_TOO_LARGE", `Artifact ${artifact.filename} exceeds the limit.`);
       artifacts.push(await quarantine.ingest({ content, filename: artifact.filename, source: "mobile-crash", labels: { tenant: stored.tenant, kind: "crash-artifact" } }));
     }
     const platform = crashPlatform(signal.platform);
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     let appleSymbols = null;
     let flutterSymbols = null;
     if (platform === "ios" && (parsed.data.symbol_binary || parsed.data.load_address || parsed.data.architecture)) {
-      if (!parsed.data.symbol_binary || !parsed.data.load_address || !parsed.data.architecture) throw new Error("iOS native symbolication requires symbol_binary, load_address and architecture together");
+      if (!parsed.data.symbol_binary || !parsed.data.load_address || !parsed.data.architecture) throw publicError(400, "IOS_SYMBOL_INPUT_REQUIRED", "iOS native symbolication requires symbol_binary, load_address and architecture together.");
       const addresses = symbolication.frames.flatMap((frame) => frame.address ? [frame.address] : []);
       if (addresses.length > 0) appleSymbols = await symbolicateAppleAddresses({ binaryPath: await authorizedDebugPath(parsed.data.symbol_binary), architecture: parsed.data.architecture, loadAddress: parsed.data.load_address, addresses });
     }
@@ -91,9 +92,7 @@ export async function POST(request: Request) {
       flutterSymbols,
       symbolication: { platform: symbolication.platform, frames: symbolication.frames, requirements, resolvedCount: symbolication.resolvedCount }
     }, { status: 202 });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Crash ingestion failed." }, { status: 422 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 422, code: "CRASH_INGESTION_FAILED", message: "Crash payload could not be processed." }); }
 }
 
 function artifactKind(requirement: string, platform: CrashPlatform): string {

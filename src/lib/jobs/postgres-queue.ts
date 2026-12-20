@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SqlClient } from "@/lib/intake/postgres-store";
 import { JobSchema, type DurableJobQueue, type JobRecord, type WorkerOptions } from "./durable-queue";
+import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_JOB_SCHEMA = `
 CREATE TABLE IF NOT EXISTS repocausal_jobs (
@@ -34,9 +35,7 @@ export class PostgresJobQueue implements DurableJobQueue {
   constructor(private readonly db: SqlClient) {}
 
   async migrate(): Promise<void> {
-    for (const statement of POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean)) {
-      await this.db.query(`${statement};`);
-    }
+    await runMigrations(this.db, "repocausal-jobs", [{ version: "001-initial", statements: POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }]);
   }
 
   async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {

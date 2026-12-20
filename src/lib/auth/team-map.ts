@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { ROLES, type Role } from "./session";
 
 export const TeamMapSchema = z.record(z.string(), z.object({
@@ -8,6 +9,7 @@ export const TeamMapSchema = z.record(z.string(), z.object({
   tenant: z.string().min(1).optional()
 }));
 export type TeamMap = z.infer<typeof TeamMapSchema>;
+const CONFIG_SCOPE = "team-map";
 
 export function teamMapForTenant(map: TeamMap, tenant: string): TeamMap {
   return Object.fromEntries(Object.entries(map).filter(([, entry]) => entry.tenant === tenant));
@@ -27,27 +29,38 @@ export function replaceTenantTeamMap(existing: TeamMap, tenant: string, submitte
 
 export async function loadTeamMap(root = process.cwd()): Promise<TeamMap> {
   if (process.env.REPOCAUSAL_TEAM_MAP) return TeamMapSchema.parse(JSON.parse(process.env.REPOCAUSAL_TEAM_MAP));
-  try { return TeamMapSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "team-map.json"), "utf8"))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+  const postgres = await postgresTeamMap(root);
+  if (postgres) return TeamMapSchema.parse(await postgres.getConfiguration(CONFIG_SCOPE) ?? {});
+  return loadFileTeamMap(root);
 }
 
 export async function saveTeamMap(value: unknown, root = process.cwd()): Promise<TeamMap> {
   if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP and cannot be edited here");
   const map = TeamMapSchema.parse(value);
-  const target = path.join(root, "data", "team-map.json");
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  const temp = `${target}.${process.pid}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 });
-  await fs.rename(temp, target);
+  const postgres = await postgresTeamMap(root);
+  if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, () => map));
+  await writeFileTeamMap(map, root);
   return map;
 }
 
+export async function updateTenantTeamMap(tenant: string, submitted: unknown, root = process.cwd()): Promise<{ teamMap: TeamMap; previousEntries: number }> {
+  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP and cannot be edited here");
+  let previousEntries = 0;
+  const map = await mutateTeamMap(root, (current) => {
+    previousEntries = Object.keys(teamMapForTenant(current, tenant)).length;
+    return replaceTenantTeamMap(current, tenant, submitted);
+  });
+  return { teamMap: teamMapForTenant(map, tenant), previousEntries };
+}
+
 export async function deleteTenantTeamMap(tenant: string, root = process.cwd()): Promise<number> {
-  const existing = await loadTeamMap(root);
-  const scoped = teamMapForTenant(existing, tenant);
-  const count = Object.keys(scoped).length;
-  if (count > 0) await saveTeamMap(replaceTenantTeamMap(existing, tenant, {}), root);
-  return count;
+  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP");
+  let removed = 0;
+  await mutateTeamMap(root, (current) => {
+    removed = Object.keys(teamMapForTenant(current, tenant)).length;
+    return replaceTenantTeamMap(current, tenant, {});
+  });
+  return removed;
 }
 
 export function applyTeamMap<T extends { role: Role; tenant: string; groups: string[] }>(identity: T, map: TeamMap): T {
@@ -56,4 +69,32 @@ export function applyTeamMap<T extends { role: Role; tenant: string; groups: str
   const rank = (role: Role) => ROLES.indexOf(role);
   const best = matches.sort((left, right) => rank(right.role) - rank(left.role))[0];
   return { ...identity, role: best.role, tenant: best.tenant ?? identity.tenant };
+}
+
+async function mutateTeamMap(root: string, update: (current: TeamMap) => TeamMap): Promise<TeamMap> {
+  const postgres = await postgresTeamMap(root);
+  if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, (current) => update(TeamMapSchema.parse(current))));
+  const next = update(await loadFileTeamMap(root));
+  await writeFileTeamMap(next, root);
+  return next;
+}
+
+async function loadFileTeamMap(root: string): Promise<TeamMap> {
+  try { return TeamMapSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "team-map.json"), "utf8"))); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+}
+
+async function writeFileTeamMap(map: TeamMap, root: string): Promise<void> {
+  const target = path.join(root, "data", "team-map.json");
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(temp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 });
+  await fs.rename(temp, target);
+}
+
+async function postgresTeamMap(root: string): Promise<PostgresCoordination | null> {
+  if (root !== process.cwd() || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+  const postgres = await PostgresCoordination.fromEnvironment();
+  if (postgres) await postgres.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return postgres;
 }

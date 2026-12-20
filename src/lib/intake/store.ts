@@ -4,6 +4,7 @@ import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 
 export interface TenantArchiveSummary {
@@ -44,7 +45,7 @@ export class IncidentInbox implements IncidentStore {
     const dedupeKey = scopedExisting?.dedupeKey ?? compatibleLegacy?.dedupeKey ?? tenantDedupeKey;
     const id = scopedExisting?.id ?? compatibleLegacy?.id ?? tenantId;
     const file = path.join(incidentsDir, `${id}.json`);
-    const release = await acquireLock(`${file}.lock`);
+    const release = await acquireFileLock(`${file}.lock`);
     try {
       const now = new Date().toISOString();
       const existing = await readIncident(file, this.cipher);
@@ -121,7 +122,7 @@ export class IncidentInbox implements IncidentStore {
   async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
-    const release = await acquireLock(`${file}.lock`);
+    const release = await acquireFileLock(`${file}.lock`);
     try {
       const incident = await readIncident(file, this.cipher);
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
@@ -142,7 +143,7 @@ export class IncidentInbox implements IncidentStore {
     const files = [path.join(this.root, "incidents", `${sourceId}.json`), path.join(this.root, "incidents", `${targetId}.json`)].sort();
     const releases: Array<() => Promise<void>> = [];
     try {
-      for (const file of files) releases.push(await acquireLock(`${file}.lock`));
+      for (const file of files) releases.push(await acquireFileLock(`${file}.lock`));
       const source = await readIncident(files.find((file) => file.includes(sourceId))!, this.cipher);
       const target = await readIncident(files.find((file) => file.includes(targetId))!, this.cipher);
       if (!source || !target || source.mergedInto || (tenant && (source.tenant !== tenant || target.tenant !== tenant))) return null;
@@ -172,7 +173,7 @@ export class IncidentInbox implements IncidentStore {
   async split(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id) || eventIds.length === 0) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
-    const release = await acquireLock(`${file}.lock`);
+    const release = await acquireFileLock(`${file}.lock`);
     try {
       const source = await readIncident(file, this.cipher);
       if (!source || (tenant && source.tenant !== tenant)) return null;
@@ -240,7 +241,7 @@ export class IncidentInbox implements IncidentStore {
   private async mutateIncident(id: string, tenant: string | undefined, change: (incident: StoredIncident) => StoredIncident): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
-    const release = await acquireLock(`${file}.lock`);
+    const release = await acquireFileLock(`${file}.lock`);
     try {
       const incident = await readIncident(file, this.cipher);
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
@@ -416,22 +417,6 @@ async function writePrivateJson(file: string, value: unknown, cipher: DataCipher
   const content = cipher ? cipher.encrypt(serialized, path.basename(file)) : serialized;
   await fs.writeFile(temp, `${content}\n`, { mode: 0o600 });
   await fs.rename(temp, file);
-}
-
-async function acquireLock(lockFile: string): Promise<() => Promise<void>> {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    try {
-      const handle = await fs.open(lockFile, "wx", 0o600);
-      return async () => {
-        await handle.close();
-        await fs.unlink(lockFile).catch(() => undefined);
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  }
-  throw new Error("Incident inbox is busy");
 }
 
 function dedupeLinks(links: StoredIncident["links"]): StoredIncident["links"] {

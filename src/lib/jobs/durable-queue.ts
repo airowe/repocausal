@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 export const JobSchema = z.object({
   id: z.string(),
@@ -225,17 +226,7 @@ export class FileJobQueue implements DurableJobQueue {
 
   private async lock(id: string): Promise<() => Promise<void>> {
     const file = path.join(this.root, `${id}.lock`);
-    await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        const handle = await fs.open(file, "wx", 0o600);
-        return async () => { await handle.close(); await fs.unlink(file).catch(() => undefined); };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-    }
-    throw new Error("Job lock timeout");
+    return acquireFileLock(file);
   }
 }
 

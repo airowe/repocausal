@@ -5,6 +5,7 @@ import { buildTriage, type IncidentStore, type TenantArchiveSummary } from "./st
 import { DataCipher } from "@/lib/security/data-cipher";
 import type { SqlClient } from "@/lib/db/postgres";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
+import { runMigrations } from "@/lib/db/migrations";
 export type { SqlClient, SqlResult } from "@/lib/db/postgres";
 
 export const POSTGRES_SCHEMA = `
@@ -61,9 +62,7 @@ export class PostgresIncidentStore implements IncidentStore {
   ) {}
 
   async migrate(): Promise<void> {
-    for (const statement of POSTGRES_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean)) {
-      await this.db.query(`${statement};`);
-    }
+    await runMigrations(this.db, "repocausal-incidents", [{ version: "001-initial", statements: sqlStatements(POSTGRES_SCHEMA) }]);
   }
 
   async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
@@ -238,6 +237,10 @@ export class PostgresIncidentStore implements IncidentStore {
       ) SELECT count(*)::int AS count FROM deleted`, [retentionDays, `retention:${retentionDays}d`, tenant ?? null]);
     return Number(result.rows[0]?.count ?? 0);
   }
+}
+
+function sqlStatements(schema: string): string[] {
+  return schema.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`);
 }
 
 function mapSensitive(document: StoredIncident, transform: (path: string, value: string) => string): StoredIncident {

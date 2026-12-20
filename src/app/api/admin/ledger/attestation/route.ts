@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/server";
 import { hasRole } from "@/lib/auth/session";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,5 @@ export async function GET() {
   try {
     const attestation = await new EvidenceLedger().exportAttestation({ privateKey, signer: session.sub });
     return new NextResponse(JSON.stringify(attestation, null, 2), { headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="repocausal-evidence-attestation.json"' } });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Attestation failed." }, { status: 409 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 409, code: "ATTESTATION_FAILED", message: "Evidence attestation could not be created." }); }
 }

@@ -4,6 +4,7 @@ import { sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { z } from "zod";
 import { sha256, stableStringify } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 export const EvidenceLedgerEntrySchema = z.object({
   sequence: z.number().int().positive(),
@@ -121,16 +122,7 @@ export class EvidenceLedger {
 
   private async lock(): Promise<() => Promise<void>> {
     const lockFile = `${this.file}.lock`;
-    for (let attempt = 0; attempt < 80; attempt += 1) {
-      try {
-        const handle = await fs.open(lockFile, "wx", 0o600);
-        return async () => { await handle.close(); await fs.unlink(lockFile).catch(() => undefined); };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-    }
-    throw new Error("Evidence ledger is busy");
+    return acquireFileLock(lockFile);
   }
 
   private async postgres(): Promise<PostgresCoordination | null> {

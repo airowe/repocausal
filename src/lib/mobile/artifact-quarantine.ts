@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 export interface QuarantinedArtifact {
   id: string;
@@ -29,28 +30,33 @@ export class ArtifactQuarantine {
     const tenant = input.labels?.tenant ?? "default";
     const directory = path.join(this.scopeRoot(tenant), digest);
     const metadataPath = path.join(directory, "metadata.json");
+    const release = await this.lock(path.join(this.scopeRoot(tenant), `.${digest}.lock`));
     try {
-      return JSON.parse(await fs.readFile(metadataPath, "utf8")) as QuarantinedArtifact;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      try {
+        return JSON.parse(await fs.readFile(metadataPath, "utf8")) as QuarantinedArtifact;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      const kind = detectKind(buffer, filename);
+      const artifact: QuarantinedArtifact = {
+        id: digest,
+        filename,
+        bytes: buffer.length,
+        kind,
+        mediaType: input.mediaType ?? mediaTypeFor(kind),
+        source: input.source.slice(0, 500),
+        quarantinedAt: new Date().toISOString(),
+        executable: false,
+        digest,
+        labels: sanitizeLabels(input.labels)
+      };
+      await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+      await fs.writeFile(path.join(directory, filename), buffer, { mode: 0o600 });
+      await fs.writeFile(metadataPath, `${JSON.stringify(artifact, null, 2)}\n`, { mode: 0o600 });
+      return artifact;
+    } finally {
+      await release();
     }
-    const kind = detectKind(buffer, filename);
-    const artifact: QuarantinedArtifact = {
-      id: digest,
-      filename,
-      bytes: buffer.length,
-      kind,
-      mediaType: input.mediaType ?? mediaTypeFor(kind),
-      source: input.source.slice(0, 500),
-      quarantinedAt: new Date().toISOString(),
-      executable: false,
-      digest,
-      labels: sanitizeLabels(input.labels)
-    };
-    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
-    await fs.writeFile(path.join(directory, filename), buffer, { mode: 0o600 });
-    await fs.writeFile(metadataPath, `${JSON.stringify(artifact, null, 2)}\n`, { mode: 0o600 });
-    return artifact;
   }
 
   async list(filter: { labels?: Record<string, string> } = {}): Promise<QuarantinedArtifact[]> {
@@ -140,6 +146,10 @@ export class ArtifactQuarantine {
 
   private async digestEntries(scope: string): Promise<string[]> {
     return (await fs.readdir(scope).catch(() => [] as string[])).filter((name) => /^[a-f0-9]{64}$/.test(name));
+  }
+
+  private async lock(target: string): Promise<() => Promise<void>> {
+    return acquireFileLock(target);
   }
 }
 

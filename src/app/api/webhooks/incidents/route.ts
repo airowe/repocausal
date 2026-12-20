@@ -5,6 +5,7 @@ import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { loadServiceMap, resolveRepositoryHint } from "@/lib/intake/service-map";
 import { createReplayGuard } from "@/lib/intake/replay-guard";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,7 +55,5 @@ export async function POST(request: Request) {
       triage: stored.triage,
       inboxUrl: `/inbox?incident=${stored.id}`
     }, { status: stored.occurrences > 1 ? 200 : 202 });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Webhook normalization failed." }, { status: 422 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 422, code: "WEBHOOK_INTAKE_FAILED", message: "Webhook payload could not be processed." }); }
 }

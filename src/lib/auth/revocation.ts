@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 const RevocationSchema = z.object({ version: z.literal(1), entries: z.record(z.string(), z.number()) });
 const file = () => process.env.REPOCAUSAL_SESSION_REVOCATION_FILE ?? path.join(process.cwd(), ".repocausal", "auth", "revoked-sessions.json");
@@ -15,7 +16,7 @@ export async function revokeSession(token: string, expiresAt: number, tenant = "
   }
   const target = file();
   await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  const release = await lock(`${target}.lock`);
+  const release = await acquireFileLock(`${target}.lock`);
   try {
     const data = await load();
     data.entries[sha256(token)] = expiresAt;
@@ -38,7 +39,7 @@ export async function pruneRevokedSessions(): Promise<number> {
   const postgres = await postgresCoordination();
   if (postgres) return postgres.pruneRevokedSessions();
   const target = file();
-  const release = await lock(`${target}.lock`);
+  const release = await acquireFileLock(`${target}.lock`);
   try {
     const data = await load();
     const now = Math.floor(Date.now() / 1000);
@@ -62,18 +63,4 @@ async function postgresCoordination(): Promise<PostgresCoordination | null> {
 async function load(): Promise<z.infer<typeof RevocationSchema>> {
   try { return RevocationSchema.parse(JSON.parse(await fs.readFile(/* turbopackIgnore: true */ file(), "utf8"))); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, entries: {} }; throw error; }
-}
-
-async function lock(target: string): Promise<() => Promise<void>> {
-  await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      const handle = await fs.open(target, "wx", 0o600);
-      return async () => { await handle.close(); await fs.unlink(target).catch(() => undefined); };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-  throw new Error("Session revocation lock timeout");
 }

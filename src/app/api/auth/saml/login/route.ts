@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { samlClientFromEnv } from "@/lib/auth/saml-session";
 import { samlConfigFromEnv } from "@/lib/auth/saml";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,5 @@ export async function GET(request: Request): Promise<Response> {
     const response = NextResponse.redirect(url);
     response.cookies.set("repocausal_saml_next", next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
     return response;
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "SAML request failed." }, { status: 502 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 502, code: "SAML_LOGIN_FAILED", message: "SAML login could not be started." }); }
 }

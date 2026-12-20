@@ -3,6 +3,7 @@ import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { getTenantPolicy } from "@/lib/tenants/policy";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 export interface RateLimitResult { allowed: boolean; remaining: number; resetAt: number; limit: number }
 export interface RateLimiter { check(key: string, limit?: number, windowMs?: number): Promise<RateLimitResult> }
@@ -14,7 +15,7 @@ export class FileRateLimiter {
     if (!key.trim()) throw new Error("Rate-limit key is required");
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     const file = path.join(this.root, `${sha256(key)}.json`);
-    const release = await this.lock(file);
+    const release = await acquireFileLock(`${file}.lock`, { pollMs: 10 });
     try {
       const now = this.now();
       let record = { count: 0, resetAt: now + windowMs };
@@ -29,19 +30,6 @@ export class FileRateLimiter {
     } finally { await release(); }
   }
 
-  private async lock(file: string): Promise<() => Promise<void>> {
-    const lock = `${file}.lock`;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        const handle = await fs.open(lock, "wx", 0o600);
-        return async () => { await handle.close(); await fs.unlink(lock).catch(() => undefined); };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-    }
-    throw new Error("Rate-limit lock timeout");
-  }
 }
 
 class PostgresRateLimiter implements RateLimiter {

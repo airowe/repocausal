@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { completeOidcLogin, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import { applyTeamMap, loadTeamMap } from "@/lib/auth/team-map";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,5 @@ export async function GET(request: NextRequest): Promise<Response> {
     response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
     for (const name of ["repocausal_oidc_state", "repocausal_oidc_verifier", "repocausal_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });
     return response;
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "OIDC callback failed." }, { status: 502 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 502, code: "OIDC_CALLBACK_FAILED", message: "OIDC login could not be completed." }); }
 }

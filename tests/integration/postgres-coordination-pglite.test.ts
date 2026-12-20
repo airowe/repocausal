@@ -53,6 +53,14 @@ describe("embedded PostgreSQL coordination state", () => {
       expect(await coordination.getSamlCache("request-1")).toBe("value");
       expect(await coordination.consumeSamlCache("request-1")).toBe("value");
       expect(await coordination.consumeSamlCache("request-1")).toBeNull();
+
+      await coordination.updateConfiguration<Record<string, string>>("team-map", {}, (current) => ({ ...current, "acme-admins": "admin" }));
+      await coordination.updateConfiguration<Record<string, string>>("team-map", {}, (current) => ({ ...current, "beta-viewers": "viewer" }));
+      expect(await coordination.getConfiguration("team-map")).toEqual({ "acme-admins": "admin", "beta-viewers": "viewer" });
+
+      expect(await coordination.reserveRequest(38, 36)).toBe(37);
+      expect(await coordination.reserveRequest(38, 36)).toBe(38);
+      await expect(coordination.reserveRequest(38, 36)).rejects.toThrow("38");
     } finally {
       await db.close();
     }

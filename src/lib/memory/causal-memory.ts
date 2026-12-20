@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 const EntrySchema = z.object({
   id: z.string(),
@@ -117,17 +118,7 @@ export class CausalMemory {
 
   private async lock(): Promise<() => Promise<void>> {
     const target = `${this.file}.lock`;
-    await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        const handle = await fs.open(target, "wx", 0o600);
-        return async () => { await handle.close(); await fs.unlink(target).catch(() => undefined); };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-    }
-    throw new Error("Causal memory is busy");
+    return acquireFileLock(target);
   }
 }
 

@@ -103,7 +103,7 @@ export async function POST(request: Request) {
     const signal = incidentFromSlack({ ...command, text: intent.text });
     const stored = await (await getIncidentStore(tenant)).ingest(signal, { slack: command }, tenant);
     return NextResponse.json(slackAcknowledgement({ incidentId: stored.id, title: stored.title, tenant, url: new URL(`/?intake=${stored.id}`, request.url).toString() }));
-  } catch (error) {
-    return NextResponse.json({ response_type: "ephemeral", text: error instanceof Error ? error.message : "RCA request failed." }, { status: 400 });
+  } catch {
+    return NextResponse.json({ response_type: "ephemeral", text: "RCA request failed. Check the queue and incident logs.", code: "SLACK_COMMAND_FAILED" }, { status: 400 });
   }
 }

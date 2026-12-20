@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import { samlClientFromEnv, samlIdentity } from "@/lib/auth/saml-session";
 import { loadTeamMap } from "@/lib/auth/team-map";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,5 @@ export async function POST(request: NextRequest): Promise<Response> {
     redirect.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
     redirect.cookies.set("repocausal_saml_next", "", { path: "/", maxAge: 0 });
     return redirect;
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "SAML assertion validation failed." }, { status: 401 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 401, code: "SAML_ASSERTION_INVALID", message: "SAML assertion validation failed." }); }
 }

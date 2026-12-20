@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 const ControlEntrySchema = z.object({
   paused: z.boolean(),
@@ -32,7 +33,7 @@ export async function setQueueControl(input: { paused: boolean; reason?: string 
   const postgres = await postgresControl(file);
   if (postgres) return postgres.setQueueControl(controlScope(tenant), input, actor);
   const target = targetFile(file);
-  const release = await lock(target);
+  const release = await acquireFileLock(`${target}.lock`);
   try {
     const current = await load(target);
     const next = current && "paused" in current
@@ -54,7 +55,7 @@ export async function deleteQueueControlTenant(tenant: string, file?: string): P
   const postgres = await postgresControl(file);
   if (postgres) return postgres.deleteQueueControl(controlScope(tenant));
   const target = targetFile(file);
-  const release = await lock(target);
+  const release = await acquireFileLock(`${target}.lock`);
   try {
     const current = await load(target);
     if (!current || "paused" in current || !Object.hasOwn(current.tenants, tenant)) return false;
@@ -89,19 +90,4 @@ async function load(file: string): Promise<(z.infer<typeof FileSchema>) | (Queue
     if (parsed && typeof parsed === "object" && "paused" in parsed) return ControlEntrySchema.parse(parsed);
     return FileSchema.parse(parsed);
   } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
-}
-
-async function lock(file: string): Promise<() => Promise<void>> {
-  const target = `${file}.lock`;
-  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      const handle = await fs.open(target, "wx", 0o600);
-      return async () => { await handle.close(); await fs.unlink(target).catch(() => undefined); };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-  }
-  throw new Error("Huse queue control is busy");
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createOidcAuthorization, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { apiErrorResponse } from "@/lib/http/api-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,5 @@ export async function GET(request: Request): Promise<Response> {
     response.cookies.set("repocausal_oidc_verifier", flow.verifier, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
     response.cookies.set("repocausal_oidc_next", next, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
     return response;
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "OIDC start failed." }, { status: 502 });
-  }
+  } catch (error) { return apiErrorResponse(error, { status: 502, code: "OIDC_START_FAILED", message: "OIDC login could not be started." }); }
 }

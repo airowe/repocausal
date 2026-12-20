@@ -54,6 +54,15 @@ describe("mobile artifact quarantine", () => {
     expect(await quarantine.list({ labels: { tenant: "gamma" } })).toHaveLength(0);
   });
 
+  it("serializes concurrent writes for the same tenant and digest", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    tempDirs.push(root);
+    const quarantine = new ArtifactQuarantine(root);
+    const results = await Promise.all(Array.from({ length: 6 }, (_, index) => quarantine.ingest({ content: "concurrent", filename: `artifact-${index}.log`, source: `source-${index}`, labels: { tenant: "acme" } })));
+    expect(new Set(results.map((item) => item.filename)).size).toBe(1);
+    expect(await quarantine.list({ labels: { tenant: "acme" } })).toHaveLength(1);
+  });
+
   it("rejects oversized artifacts", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
     tempDirs.push(root);

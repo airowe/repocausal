@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { NotificationPolicySchema } from "@/lib/notifications/policy";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 export const TenantPolicySchema = z.object({
   region: z.string().min(1).max(120).optional(),
@@ -15,10 +16,12 @@ export const TenantPolicySchema = z.object({
 });
 export type TenantPolicy = z.infer<typeof TenantPolicySchema>;
 const PoliciesSchema = z.record(z.string(), TenantPolicySchema);
+const CONFIG_SCOPE = "tenant-policies";
 
 export async function loadTenantPolicies(root = process.cwd()): Promise<Record<string, TenantPolicy>> {
-  try { return PoliciesSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "tenant-policies.json"), "utf8"))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+  const postgres = await postgresPolicies(root);
+  if (postgres) return PoliciesSchema.parse(await postgres.getConfiguration(CONFIG_SCOPE) ?? {});
+  return loadFilePolicies(root);
 }
 
 export async function getTenantPolicy(tenant: string, root = process.cwd()): Promise<TenantPolicy> {
@@ -27,25 +30,43 @@ export async function getTenantPolicy(tenant: string, root = process.cwd()): Pro
 
 export async function saveTenantPolicy(tenant: string, value: unknown, actor: string, root = process.cwd()): Promise<TenantPolicy> {
   if (!tenant.trim()) throw new Error("Tenant is required");
-  const policies = await loadTenantPolicies(root);
   const policy = TenantPolicySchema.parse({ ...TenantPolicySchema.parse(value), updatedAt: new Date().toISOString(), updatedBy: actor });
-  policies[tenant] = policy;
-  const target = path.join(root, "data", "tenant-policies.json");
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  const temp = `${target}.${process.pid}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(policies, null, 2)}\n`, { mode: 0o600 });
-  await fs.rename(temp, target);
+  await mutatePolicies(root, (policies) => ({ ...policies, [tenant]: policy }));
   return policy;
 }
 
 export async function deleteTenantPolicy(tenant: string, root = process.cwd()): Promise<boolean> {
-  const policies = await loadTenantPolicies(root);
-  if (!Object.hasOwn(policies, tenant)) return false;
-  delete policies[tenant];
+  let removed = false;
+  await mutatePolicies(root, (policies) => {
+    if (!Object.hasOwn(policies, tenant)) return policies;
+    removed = true;
+    const next = { ...policies };
+    delete next[tenant];
+    return next;
+  });
+  return removed;
+}
+
+async function mutatePolicies(root: string, update: (policies: Record<string, TenantPolicy>) => Record<string, TenantPolicy>): Promise<Record<string, TenantPolicy>> {
+  const postgres = await postgresPolicies(root);
+  if (postgres) return PoliciesSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, (current) => update(PoliciesSchema.parse(current))));
+  const next = update(await loadFilePolicies(root));
   const target = path.join(root, "data", "tenant-policies.json");
   await fs.mkdir(path.dirname(target), { recursive: true });
   const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(policies, null, 2)}\n`, { mode: 0o600 });
+  await fs.writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
   await fs.rename(temp, target);
-  return true;
+  return next;
+}
+
+async function loadFilePolicies(root: string): Promise<Record<string, TenantPolicy>> {
+  try { return PoliciesSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "tenant-policies.json"), "utf8"))); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+}
+
+async function postgresPolicies(root: string): Promise<PostgresCoordination | null> {
+  if (root !== process.cwd() || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+  const postgres = await PostgresCoordination.fromEnvironment();
+  if (postgres) await postgres.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return postgres;
 }
