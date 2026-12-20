@@ -1280,3 +1280,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `49f433b`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 266 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
 - Live IdP, Kubernetes, Docker/device execution and manual screen-reader checks remain external.
+
+## Final swarm reconciliation
+
+- Rechecked indexed retention candidates under the authoritative job lock before deletion, preserving jobs requeued after stale index metadata.
+- Added outside-pointer dismissal to mobile navigation and restored focus to the toggle after Escape.
+- Recorded the security/data slice as a swarm gap after two child brief-delivery failures. The security surface was reviewed directly rather than counting a failed worker as a pass.
+- Code commit: `b4cf5e1`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 267 Vitest checks with 3 opt-in skips, `pnpm build` and 20 Playwright checks passed.
