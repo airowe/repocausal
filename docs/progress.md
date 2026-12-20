@@ -1123,3 +1123,15 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Reused one pool per connection URL across incident storage and Huse jobs.
 - Added pool identity, facade and lifecycle coverage.
 - Preserved the existing Postgres store type re-exports for compatibility.
+
+## Full-tree audit, December 19, 2026
+
+- Audited architecture, security, reliability, testing, usability, product fit and the solo workflow. Full report: [audit-2026-12-19](audit-2026-12-19.md).
+- Fixed tenant-wide incident identity collisions in file and PostgreSQL stores while preserving legacy same-tenant records. Added a composite tenant/dedupe PostgreSQL index.
+- Scoped team-map administration, artifact quarantine metadata and customer-key rotation to the active tenant.
+- Replaced inherited subprocess credentials with a default-deny environment allowlist, required an explicit mobile debug root, and strengthened SAML issuer, assertion replay and logout revocation behavior.
+- Changed the Helm default to one replica and merged pod annotations. Multi-replica deployment remains blocked on shared implementations for revocation, replay, rate limits, queue control, SAML state, the evidence ledger and causal memory.
+- Serialized causal-memory and Huse queue-control writes. Recorded remaining gaps for tenant data deletion, webhook tenant binding, migrations, backup/restore, stale locks and route authorization coverage.
+- Code fixes: commit `276bfdb`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 231 Vitest checks with 2 opt-in skips, `pnpm build` and 16 Playwright checks passed. RC-02 CLI red/green verified fail-before/pass-after and local review returned ACCEPT at risk 0/100.
+- Not independently verified here: live PostgreSQL, Helm install, OIDC/SAML IdP exchange, Docker/OCI (daemon unavailable), device clouds, KMS custody, load/soak/chaos and formal accessibility.
