@@ -1192,3 +1192,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a first-run admin checklist for access, intake, metadata, encryption, SSO, retention, metrics, execution and replica posture.
 - Code commit: `4064cd8`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
+
+## Shared analysis cache
+
+- Added a common analysis-cache interface with file and PostgreSQL implementations.
+- PostgreSQL now backs the serving cache when configured, while explicit replay and local cache directories keep the file implementation.
+- PGlite verifies cache upsert, lookup and listing.
+- Code commit: `b68d9fa`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
