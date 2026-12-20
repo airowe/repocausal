@@ -32,23 +32,23 @@ export interface OidcIdentity {
   groups: string[];
 }
 
-export function oidcConfigFromEnv(): OidcConfig | null {
-  const issuer = process.env.REPOCAUSAL_OIDC_ISSUER;
-  const clientId = process.env.REPOCAUSAL_OIDC_CLIENT_ID;
-  const clientSecret = process.env.REPOCAUSAL_OIDC_CLIENT_SECRET;
-  const redirectUri = process.env.REPOCAUSAL_OIDC_REDIRECT_URI;
+export function oidcConfigFromEnv(env: Record<string, string | undefined> = process.env): OidcConfig | null {
+  const issuer = env.REPOCAUSAL_OIDC_ISSUER;
+  const clientId = env.REPOCAUSAL_OIDC_CLIENT_ID;
+  const clientSecret = env.REPOCAUSAL_OIDC_CLIENT_SECRET;
+  const redirectUri = env.REPOCAUSAL_OIDC_REDIRECT_URI;
   if (!issuer || !clientId || !clientSecret || !redirectUri) return null;
   return {
     issuer: issuer.replace(/\/$/, ""),
     clientId,
     clientSecret,
     redirectUri,
-    scopes: process.env.REPOCAUSAL_OIDC_SCOPES ?? "openid email profile",
-    groupClaim: process.env.REPOCAUSAL_OIDC_GROUP_CLAIM ?? "groups",
-    adminGroup: process.env.REPOCAUSAL_OIDC_ADMIN_GROUP ?? null,
-    responderGroup: process.env.REPOCAUSAL_OIDC_RESPONDER_GROUP ?? null,
-    tenantClaim: process.env.REPOCAUSAL_OIDC_TENANT_CLAIM ?? "tenant",
-    defaultTenant: process.env.REPOCAUSAL_TENANT_ID ?? "default"
+    scopes: env.REPOCAUSAL_OIDC_SCOPES ?? "openid email profile",
+    groupClaim: env.REPOCAUSAL_OIDC_GROUP_CLAIM ?? "groups",
+    adminGroup: env.REPOCAUSAL_OIDC_ADMIN_GROUP ?? null,
+    responderGroup: env.REPOCAUSAL_OIDC_RESPONDER_GROUP ?? null,
+    tenantClaim: env.REPOCAUSAL_OIDC_TENANT_CLAIM ?? "tenant",
+    defaultTenant: env.REPOCAUSAL_TENANT_ID ?? "default"
   };
 }
 

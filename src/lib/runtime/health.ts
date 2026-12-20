@@ -25,9 +25,9 @@ export function deploymentPosture(env: RuntimeEnvironment = runtimeEnvironment()
   let oidc = false;
   let saml = false;
   try { region = regionSettings(undefined, undefined, env); } catch { /* readiness reports invalid configuration */ }
-  try { customerKeyConfigured = Boolean(DataCipher.fromEnvironment()); } catch { /* readiness reports invalid configuration */ }
-  try { oidc = Boolean(oidcConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
-  try { saml = Boolean(samlConfigFromEnv()); } catch { /* readiness reports invalid configuration */ }
+  try { customerKeyConfigured = Boolean(DataCipher.fromEnvironment(env)); } catch { /* readiness reports invalid configuration */ }
+  try { oidc = Boolean(oidcConfigFromEnv(env)); } catch { /* readiness reports invalid configuration */ }
+  try { saml = Boolean(samlConfigFromEnv(env)); } catch { /* readiness reports invalid configuration */ }
   return {
     version: "0.1.0",
     at: new Date().toISOString(),
@@ -47,9 +47,9 @@ export async function readinessSnapshot(env: RuntimeEnvironment = runtimeEnviron
   const checks: ReadinessCheck[] = [];
   checks.push(await measure("configuration", async () => {
     regionSettings(undefined, undefined, env);
-    if (env.REPOCAUSAL_CMK || env.REPOCAUSAL_CMK_FILE) DataCipher.fromEnvironment();
-    oidcConfigFromEnv();
-    samlConfigFromEnv();
+    if (env.REPOCAUSAL_CMK || env.REPOCAUSAL_CMK_FILE) DataCipher.fromEnvironment(env);
+    oidcConfigFromEnv(env);
+    samlConfigFromEnv(env);
   }));
 
   const postgresUrl = env.REPOCAUSAL_POSTGRES_URL;

@@ -17,9 +17,9 @@ export class DataCipher {
     if (this.keys.length === 0 || this.keys.some((item) => item.length !== 32)) throw new Error("Customer-managed keys must be exactly 32 bytes");
   }
 
-  static fromEnvironment(): DataCipher | null {
-    const value = process.env.REPOCAUSAL_CMK
-      ?? (process.env.REPOCAUSAL_CMK_FILE ? readFileSync(process.env.REPOCAUSAL_CMK_FILE, "utf8") : null);
+  static fromEnvironment(env: Record<string, string | undefined> = process.env): DataCipher | null {
+    const value = env.REPOCAUSAL_CMK
+      ?? (env.REPOCAUSAL_CMK_FILE ? readFileSync(env.REPOCAUSAL_CMK_FILE, "utf8") : null);
     if (!value) return null;
     return new DataCipher(value.split(",").map(parseKey).filter((item) => item.length > 0));
   }
