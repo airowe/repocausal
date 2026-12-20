@@ -14,7 +14,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary"],
-      include: ["src/lib/**/*.ts"]
+      include: ["src/lib/**/*.ts"],
+      thresholds: {
+        statements: 80,
+        branches: 65,
+        functions: 85,
+        lines: 88
+      }
     }
   }
 });
