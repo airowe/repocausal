@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import type { SqlClient } from "@/lib/db/postgres";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+
+describe("embedded PostgreSQL coordination state", () => {
+  it("serializes revocations, rate windows and webhook replay keys", async () => {
+    const db = new PGlite();
+    const client: SqlClient = { query: async (text, values) => { const result = await db.query(text, values); return { rows: result.rows as never, rowCount: result.affectedRows ?? null }; } };
+    let now = Date.parse("2026-12-19T12:00:00Z");
+    const coordination = new PostgresCoordination(client, () => now);
+    try {
+      await coordination.migrate(`coordination-${process.pid}`);
+      await coordination.revokeSession("a".repeat(64), "acme", Math.floor(now / 1000) + 60);
+      expect(await coordination.isSessionRevoked("a".repeat(64))).toBe(true);
+      await coordination.revokeSession("b".repeat(64), "beta", Math.floor(now / 1000) - 1);
+      expect(await coordination.pruneRevokedSessions()).toBe(1);
+
+      expect(await coordination.checkRateLimit("webhook:acme", 2, 1_000)).toMatchObject({ allowed: true, remaining: 1 });
+      expect(await coordination.checkRateLimit("webhook:acme", 2, 1_000)).toMatchObject({ allowed: true, remaining: 0 });
+      expect(await coordination.checkRateLimit("webhook:acme", 2, 1_000)).toMatchObject({ allowed: false, remaining: 0 });
+      now += 1_001;
+      expect(await coordination.checkRateLimit("webhook:acme", 2, 1_000)).toMatchObject({ allowed: true, remaining: 1 });
+
+      expect((await coordination.checkAndRememberReplay("delivery", 1_000)).duplicate).toBe(false);
+      expect((await coordination.checkAndRememberReplay("delivery", 1_000)).duplicate).toBe(true);
+      now += 1_001;
+      expect((await coordination.checkAndRememberReplay("delivery", 1_000)).duplicate).toBe(false);
+
+      expect(await coordination.getQueueControl("acme")).toBeNull();
+      await coordination.setQueueControl("acme", { paused: true, reason: "maintenance" }, "admin");
+      expect(await coordination.getQueueControl("acme")).toMatchObject({ paused: true, reason: "maintenance", actor: "admin" });
+      await coordination.setQueueControl("beta", { paused: true }, "admin");
+      expect(await coordination.deleteQueueControl("acme")).toBe(true);
+      expect(await coordination.getQueueControl("acme")).toBeNull();
+      expect((await coordination.getQueueControl("beta"))?.paused).toBe(true);
+
+      await Promise.all(Array.from({ length: 5 }, (_, index) => coordination.appendEvidence({ kind: "review", actor: "admin", tenant: index % 2 ? "acme" : "beta", subject: `incident-${index}`, payload: { index } })));
+      const ledger = await coordination.readEvidence();
+      expect(ledger).toHaveLength(5);
+      expect(ledger.map((entry) => entry.sequence)).toEqual([1, 2, 3, 4, 5]);
+      for (let index = 1; index < ledger.length; index += 1) expect(ledger[index].previousHash).toBe(ledger[index - 1].entryHash);
+
+      await coordination.putCausalMemory({ id: "memory-1", tenant: "acme", rememberedAt: new Date(now).toISOString(), document: { title: "first" } });
+      await coordination.putCausalMemory({ id: "memory-1", tenant: "acme", rememberedAt: new Date(now + 1).toISOString(), document: { title: "updated" } });
+      await coordination.putCausalMemory({ id: "memory-2", tenant: "beta", rememberedAt: new Date(now).toISOString(), document: { title: "other" } });
+      expect(await coordination.listCausalMemory("acme")).toMatchObject([{ id: "memory-1", document: { title: "updated" } }]);
+      expect(await coordination.deleteCausalMemory("acme")).toBe(1);
+      expect(await coordination.listCausalMemory("beta")).toHaveLength(1);
+
+      expect(await coordination.saveSamlCache("request-1", "value", now + 60_000)).toBe(true);
+      expect(await coordination.saveSamlCache("request-1", "other", now + 60_000)).toBe(false);
+      expect(await coordination.getSamlCache("request-1")).toBe("value");
+      expect(await coordination.consumeSamlCache("request-1")).toBe("value");
+      expect(await coordination.consumeSamlCache("request-1")).toBeNull();
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+});

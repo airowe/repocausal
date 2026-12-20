@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const parsed = CrashSchema.safeParse(payload);
   if (!parsed.success) return NextResponse.json({ error: "Invalid crash payload.", issues: parsed.error.issues }, { status: 400 });
   try {
-    const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
+    const tenant = authorization.tenant;
     const tenantLimited = await enforceTenantRateLimit(tenant, "mobile-crashes");
     if (tenantLimited) return tenantLimited;
     const signal = normalizeIncident("crashlytics", payload);

@@ -5,6 +5,7 @@ import { sha256 } from "@/lib/hash";
 import { ROLES, type Role } from "./session";
 import { samlConfigFromEnv, type SamlSpConfig } from "./saml";
 import { applyTeamMap, type TeamMap } from "./team-map";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 export interface SamlIdentity { sub: string; email: string | null; name: string | null; role: Role; tenant: string; groups: string[] }
 
@@ -56,6 +57,40 @@ export class FileSamlCache implements CacheProvider {
   private file(key: string): string { return path.join(this.root, `${sha256(key)}.json`); }
 }
 
+export class PostgresSamlCache implements CacheProvider {
+  constructor(private readonly store: () => Promise<PostgresCoordination | null> = defaultSamlStore) {}
+
+  async saveAsync(key: string, value: string): Promise<CacheItem | null> {
+    const store = await this.requiredStore();
+    const createdAt = Date.now();
+    return await store.saveSamlCache(key, value, createdAt + 3_600_000) ? { value, createdAt } : null;
+  }
+
+  async getAsync(key: string): Promise<string | null> {
+    return (await this.requiredStore()).getSamlCache(key);
+  }
+
+  async removeAsync(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    await (await this.requiredStore()).removeSamlCache(key);
+    return key;
+  }
+
+  async consumeAsync(key: string): Promise<string | null> {
+    return (await this.requiredStore()).consumeSamlCache(key);
+  }
+
+  async saveIfAbsentAsync(key: string, value: string, expiresAtMs: number): Promise<boolean> {
+    return (await this.requiredStore()).saveSamlCache(key, value, expiresAtMs);
+  }
+
+  private async requiredStore(): Promise<PostgresCoordination> {
+    const store = await this.store();
+    if (!store) throw new Error("PostgreSQL is not configured for SAML state");
+    return store;
+  }
+}
+
 export function samlLoginEnabled(config = samlConfigFromEnv()): config is SamlSpConfig & { idpSsoUrl: string; idpCertificate: string; idpEntityId: string } {
   return Boolean(config?.idpSsoUrl && config.idpCertificate && config.idpEntityId);
 }
@@ -79,7 +114,7 @@ export function samlClientFromEnv(): SAML | null {
     rejectReplayedAssertions: true,
     requestIdExpirationPeriodMs: 10 * 60_000,
     disableRequestedAuthnContext: true,
-    cacheProvider: new FileSamlCache()
+    cacheProvider: process.env.REPOCAUSAL_POSTGRES_URL && !process.env.REPOCAUSAL_SAML_CACHE_DIR ? new PostgresSamlCache() : new FileSamlCache()
   });
 }
 
@@ -99,3 +134,9 @@ export function samlIdentity(profile: Profile, teamMap: TeamMap = {}): SamlIdent
 }
 
 export function roleRank(role: Role): number { return ROLES.indexOf(role); }
+
+async function defaultSamlStore(): Promise<PostgresCoordination | null> {
+  const store = await PostgresCoordination.fromEnvironment();
+  if (store) await store.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return store;
+}

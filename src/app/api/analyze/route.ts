@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AnalysisRequestSchema } from "@/lib/contracts";
 import { analyzeRepository } from "@/lib/analysis/analysis-service";
+import { isLoopbackOrigin } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +17,8 @@ const RequestSchema = AnalysisRequestSchema.extend({
 });
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
   const allowed = process.env.REPOCAUSAL_ROOT;
-  if (!allowed || !origin || !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-      new URL(origin).host !== request.headers.get("host") ||
+  if (!allowed || !isLoopbackOrigin(request) ||
       !request.headers.get("content-type")?.startsWith("application/json")) {
     return NextResponse.json({ error: "Local analysis requires a loopback origin and REPOCAUSAL_ROOT." }, { status: 403 });
   }

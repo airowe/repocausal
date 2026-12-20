@@ -4,7 +4,7 @@ import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { loadServiceMap, resolveRepositoryHint } from "@/lib/intake/service-map";
-import { FileReplayGuard } from "@/lib/intake/replay-guard";
+import { createReplayGuard } from "@/lib/intake/replay-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     ?? request.headers.get("x-repocausal-delivery")
     ?? (request.headers.get("request-id") ? `sentry:${request.headers.get("request-id")}` : null);
   if (deliveryKey) {
-    const replay = await new FileReplayGuard().checkAndRemember(`${authorization.source}:${deliveryKey}`);
+    const replay = await (await createReplayGuard()).checkAndRemember(`${authorization.source}:${deliveryKey}`);
     if (replay.duplicate) return NextResponse.json({ error: "Duplicate webhook delivery.", expiresAt: replay.expiresAt }, { status: 409 });
   }
   let payload: unknown;
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-repocausal-source");
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
-    const tenant = request.headers.get("x-repocausal-tenant") ?? "default";
+    const tenant = authorization.tenant;
     const tenantLimited = await enforceTenantRateLimit(tenant, "incidents");
     if (tenantLimited) return tenantLimited;
     const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);

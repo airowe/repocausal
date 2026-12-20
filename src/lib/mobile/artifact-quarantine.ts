@@ -99,6 +99,34 @@ export class ArtifactQuarantine {
     return buffer.subarray(0, maxBytes).toString("utf8");
   }
 
+  async exportTenant(tenant: string): Promise<Array<QuarantinedArtifact & { contentBase64: string }>> {
+    const scope = this.scopeRoot(tenant);
+    const artifacts: Array<QuarantinedArtifact & { contentBase64: string }> = [];
+    for (const name of await this.digestEntries(scope)) {
+      const artifact = await this.get(name, tenant);
+      if (!artifact) continue;
+      const content = await fs.readFile(path.join(scope, name, artifact.filename)).catch(() => null);
+      artifacts.push({ ...artifact, contentBase64: (content ?? Buffer.alloc(0)).toString("base64") });
+    }
+    return artifacts;
+  }
+
+  async deleteTenant(tenant: string): Promise<number> {
+    const normalized = tenant.trim() || "default";
+    const scope = this.scopeRoot(normalized);
+    if (normalized !== "default") {
+      const count = (await this.digestEntries(scope)).length;
+      await fs.rm(scope, { recursive: true, force: true });
+      return count;
+    }
+    let removed = 0;
+    for (const name of await this.digestEntries(scope)) {
+      await fs.rm(path.join(scope, name), { recursive: true, force: true });
+      removed += 1;
+    }
+    return removed;
+  }
+
   private scopeRoot(tenant: string): string {
     const normalized = tenant.trim() || "default";
     return normalized === "default" ? this.root : path.join(this.root, "tenants", sha256(normalized));
@@ -108,6 +136,10 @@ export class ArtifactQuarantine {
     const tenants = path.join(this.root, "tenants");
     const names = await fs.readdir(tenants).catch(() => [] as string[]);
     return [this.root, ...names.filter((name) => /^[a-f0-9]{64}$/.test(name)).map((name) => path.join(tenants, name))];
+  }
+
+  private async digestEntries(scope: string): Promise<string[]> {
+    return (await fs.readdir(scope).catch(() => [] as string[])).filter((name) => /^[a-f0-9]{64}$/.test(name));
   }
 }
 

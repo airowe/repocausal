@@ -42,6 +42,14 @@ export async function saveTeamMap(value: unknown, root = process.cwd()): Promise
   return map;
 }
 
+export async function deleteTenantTeamMap(tenant: string, root = process.cwd()): Promise<number> {
+  const existing = await loadTeamMap(root);
+  const scoped = teamMapForTenant(existing, tenant);
+  const count = Object.keys(scoped).length;
+  if (count > 0) await saveTeamMap(replaceTenantTeamMap(existing, tenant, {}), root);
+  return count;
+}
+
 export function applyTeamMap<T extends { role: Role; tenant: string; groups: string[] }>(identity: T, map: TeamMap): T {
   const matches = identity.groups.flatMap((group) => map[group] ? [{ group, ...map[group] }] : []);
   if (matches.length === 0) return identity;

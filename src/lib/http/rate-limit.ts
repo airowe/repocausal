@@ -2,8 +2,10 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { getTenantPolicy } from "@/lib/tenants/policy";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 export interface RateLimitResult { allowed: boolean; remaining: number; resetAt: number; limit: number }
+export interface RateLimiter { check(key: string, limit?: number, windowMs?: number): Promise<RateLimitResult> }
 
 export class FileRateLimiter {
   constructor(private readonly root = process.env.REPOCAUSAL_RATE_LIMIT_DIR ?? path.join(process.cwd(), ".repocausal", "rate-limits"), private readonly now: () => number = Date.now) {}
@@ -42,11 +44,18 @@ export class FileRateLimiter {
   }
 }
 
+class PostgresRateLimiter implements RateLimiter {
+  constructor(private readonly coordination: PostgresCoordination) {}
+  check(key: string, limit = 120, windowMs = 60_000): Promise<RateLimitResult> {
+    return this.coordination.checkRateLimit(key, limit, windowMs);
+  }
+}
+
 export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
   const limit = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
   if (!Number.isFinite(limit) || limit <= 0) return null;
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-  const result = await new FileRateLimiter().check(`${scope}:${ip}`, limit, 60_000);
+  const result = await (await configuredRateLimiter()).check(`${scope}:${ip}`, limit, 60_000);
   if (result.allowed) return null;
   return Response.json({ error: "Rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
 }
@@ -56,7 +65,15 @@ export async function enforceTenantRateLimit(tenant: string, scope: string): Pro
   const fallback = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
   const limit = policy.webhookRateLimitPerMinute ?? fallback;
   if (!Number.isFinite(limit) || limit <= 0) return null;
-  const result = await new FileRateLimiter().check(`${scope}:tenant:${tenant}`, limit, 60_000);
+  const result = await (await configuredRateLimiter()).check(`${scope}:tenant:${tenant}`, limit, 60_000);
   if (result.allowed) return null;
   return Response.json({ error: "Tenant rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
+}
+
+async function configuredRateLimiter(): Promise<RateLimiter> {
+  if (!process.env.REPOCAUSAL_POSTGRES_URL) return new FileRateLimiter();
+  const coordination = await PostgresCoordination.fromEnvironment();
+  if (!coordination) return new FileRateLimiter();
+  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return new PostgresRateLimiter(coordination);
 }

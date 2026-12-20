@@ -37,3 +37,15 @@ export async function saveTenantPolicy(tenant: string, value: unknown, actor: st
   await fs.rename(temp, target);
   return policy;
 }
+
+export async function deleteTenantPolicy(tenant: string, root = process.cwd()): Promise<boolean> {
+  const policies = await loadTenantPolicies(root);
+  if (!Object.hasOwn(policies, tenant)) return false;
+  delete policies[tenant];
+  const target = path.join(root, "data", "tenant-policies.json");
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(temp, `${JSON.stringify(policies, null, 2)}\n`, { mode: 0o600 });
+  await fs.rename(temp, target);
+  return true;
+}

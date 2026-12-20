@@ -3,6 +3,7 @@ import path from "node:path";
 import { sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { z } from "zod";
 import { sha256, stableStringify } from "@/lib/hash";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 export const EvidenceLedgerEntrySchema = z.object({
   sequence: z.number().int().positive(),
@@ -33,9 +34,17 @@ export const LedgerAttestationSchema = z.object({
 export type LedgerAttestation = z.infer<typeof LedgerAttestationSchema>;
 
 export class EvidenceLedger {
-  constructor(private readonly file = process.env.REPOCAUSAL_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".repocausal", "audit", "evidence-ledger.jsonl")) {}
+  private readonly file: string;
+  private readonly preferPostgres: boolean;
+
+  constructor(file?: string) {
+    this.file = file ?? process.env.REPOCAUSAL_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".repocausal", "audit", "evidence-ledger.jsonl");
+    this.preferPostgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL) && !file && !process.env.REPOCAUSAL_EVIDENCE_LEDGER;
+  }
 
   async append(input: { kind: string; actor: string; tenant: string; subject: string; payload: unknown }): Promise<EvidenceLedgerEntry> {
+    const postgres = await this.postgres();
+    if (postgres) return EvidenceLedgerEntrySchema.parse(await postgres.appendEvidence(input));
     await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const release = await this.lock();
     try {
@@ -62,6 +71,8 @@ export class EvidenceLedger {
   }
 
   async read(): Promise<EvidenceLedgerEntry[]> {
+    const postgres = await this.postgres();
+    if (postgres) return (await postgres.readEvidence()).map((entry) => EvidenceLedgerEntrySchema.parse(entry));
     const content = await fs.readFile(this.file, "utf8").catch((error) => {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
       throw error;
@@ -120,6 +131,13 @@ export class EvidenceLedger {
       }
     }
     throw new Error("Evidence ledger is busy");
+  }
+
+  private async postgres(): Promise<PostgresCoordination | null> {
+    if (!this.preferPostgres) return null;
+    const coordination = await PostgresCoordination.fromEnvironment();
+    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    return coordination;
   }
 }
 

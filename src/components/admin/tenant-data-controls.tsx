@@ -15,9 +15,11 @@ export function TenantDataControls({ tenant, archives, keyCount, ledger, canAtte
     setMessage(null);
     try {
       const response = await fetch("/api/admin/tenant/delete", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: confirmation }) });
-      const body = await response.json() as { deleted?: number; archivePath?: string | null; error?: string };
+      const body = await response.json() as { deleted?: number; archivePath?: string | null; stores?: Record<string, { status: string }>; error?: string };
       if (!response.ok) throw new Error(body.error ?? `Delete failed with ${response.status}`);
-      setMessage(`Deleted ${body.deleted ?? 0} incident(s). Archive: ${body.archivePath ?? "none"}`);
+      const retained = Object.values(body.stores ?? {}).filter((item) => item.status === "retained").length;
+      const failed = Object.values(body.stores ?? {}).filter((item) => item.status === "failed").length;
+      setMessage(`Deleted ${body.deleted ?? 0} record(s). Retained ${retained}; failed ${failed}. Archive: ${body.archivePath ?? "none"}`);
       setConfirmation("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
@@ -40,7 +42,7 @@ export function TenantDataControls({ tenant, archives, keyCount, ledger, canAtte
   return (
     <section className="panel rounded-lg p-4">
       <h2 className="text-[12px] font-medium text-ink">Tenant data controls</h2>
-      <p className="mt-1 text-[10px] leading-4 text-faint">Export writes incidents and tenant audit entries to JSON. Delete first archives the tenant incidents, then removes them from the active inbox and records an audit entry.</p>
+      <p className="mt-1 text-[10px] leading-4 text-faint">Export writes a per-store tenant bundle for incidents, artifacts, causal memory, ledger entries, team mapping, policy and Huse jobs. Delete archives incidents first, removes attributable stores, and reports security or audit records retained for their expiry or retention policy.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary" size="sm"><a href="/api/admin/tenant/export"><Download /> Export tenant data</a></Button>
         <Button asChild variant="ghost" size="sm"><a href="/api/admin/audit/export?format=markdown">Audit MD</a></Button>

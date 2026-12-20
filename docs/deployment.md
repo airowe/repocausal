@@ -60,7 +60,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica. RepoCausal still keeps several coordination records on the mounted filesystem, including rate-limit windows, webhook replay keys, revoked sessions, queue control, SAML request state, the evidence ledger and causal memory. PostgreSQL currently covers the incident store and Huse jobs only.
+The chart defaults to one replica. RepoCausal still keeps several coordination records on the mounted filesystem, including queue control, SAML request state, the evidence ledger and causal memory. When `REPOCAUSAL_POSTGRES_URL` is configured, revoked sessions, rate-limit windows and webhook replay keys also use PostgreSQL instead of pod-local files.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
@@ -126,13 +126,13 @@ Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal charac
 
 ## PostgreSQL metadata store
 
-Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed incident store. The application creates the schema on first use. Without that variable it uses the local filesystem store. The adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
+Set `REPOCAUSAL_POSTGRES_URL` to activate PostgreSQL-backed incident storage, Huse jobs, session revocation, rate limits and webhook replay protection. The application creates each schema on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
 
 A live PostgreSQL server is required to verify deployment behavior. Unit/integration tests use a fake SQL client to verify query construction and row mapping.
 
 ## Tenant data controls
 
-Administrators can export a tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The filesystem store archives the tenant's incidents first, removes them from the active inbox, and writes an audit record. The PostgreSQL store and filesystem store implement tenant export, archive listing/download, and transactional archive-first deletion with a tenant-deletion audit record. Stores that do not implement the operations return `501` rather than pretending the operation succeeded.
+Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs and queue control. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator's audit-retention policy removes it. The local analysis cache has no tenant attribution and is reported as unsupported rather than guessed.
 
 ## Regional tenant routing
 

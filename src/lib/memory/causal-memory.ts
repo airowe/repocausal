@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import { sha256 } from "@/lib/hash";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 const EntrySchema = z.object({
   id: z.string(),
@@ -20,7 +21,13 @@ export type CausalMemoryEntry = z.infer<typeof EntrySchema>;
 export type CausalMemoryMatch = CausalMemoryEntry & { score: number };
 
 export class CausalMemory {
-  constructor(private readonly file = process.env.REPOCAUSAL_MEMORY_FILE ?? path.join(process.cwd(), ".repocausal", "memory", "causal-memory.json")) {}
+  private readonly file: string;
+  private readonly preferPostgres: boolean;
+
+  constructor(file?: string) {
+    this.file = file ?? process.env.REPOCAUSAL_MEMORY_FILE ?? path.join(process.cwd(), ".repocausal", "memory", "causal-memory.json");
+    this.preferPostgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL) && !file && !process.env.REPOCAUSAL_MEMORY_FILE;
+  }
 
   async remember(analysis: IncidentAnalysis, tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
     const id = sha256([tenant, analysis.caseId ?? analysis.id, analysis.provenance.responseHash, analysis.rootCause.filePath].join(":")).slice(0, 24);
@@ -35,6 +42,11 @@ export class CausalMemory {
       evidencePaths: [...new Set(analysis.evidence.map((item) => item.filePath))],
       vector: vector([analysis.title, analysis.summary, analysis.rootCause.title, analysis.rootCause.explanation, ...analysis.evidence.map((item) => item.claim)].join(" "))
     };
+    const postgres = await this.postgres();
+    if (postgres) {
+      await postgres.putCausalMemory({ id, tenant, rememberedAt: entry.rememberedAt, document: entry });
+      return entry;
+    }
     const release = await this.lock();
     try {
       const data = await this.load();
@@ -48,9 +60,7 @@ export class CausalMemory {
 
   async search(input: { tenant: string; query: string; limit?: number }): Promise<CausalMemoryMatch[]> {
     const query = vector(input.query);
-    const data = await this.load();
-    return data.entries
-      .filter((entry) => entry.tenant === input.tenant)
+    return (await this.tenantEntries(input.tenant))
       .map((entry) => ({ ...entry, score: cosine(query, entry.vector) }))
       .filter((entry) => entry.score > 0)
       .sort((left, right) => right.score - left.score || right.rememberedAt.localeCompare(left.rememberedAt))
@@ -58,7 +68,22 @@ export class CausalMemory {
   }
 
   async list(tenant: string): Promise<CausalMemoryEntry[]> {
-    return (await this.load()).entries.filter((entry) => entry.tenant === tenant).sort((left, right) => right.rememberedAt.localeCompare(left.rememberedAt));
+    return (await this.tenantEntries(tenant)).sort((left, right) => right.rememberedAt.localeCompare(left.rememberedAt));
+  }
+
+  async deleteTenant(tenant: string): Promise<number> {
+    const postgres = await this.postgres();
+    if (postgres) return postgres.deleteCausalMemory(tenant);
+    const release = await this.lock();
+    try {
+      const data = await this.load();
+      const remaining = data.entries.filter((entry) => entry.tenant !== tenant);
+      const removed = data.entries.length - remaining.length;
+      if (removed > 0) await this.save({ ...data, entries: remaining });
+      return removed;
+    } finally {
+      await release();
+    }
   }
 
   private async load(): Promise<z.infer<typeof FileSchema>> {
@@ -75,6 +100,19 @@ export class CausalMemory {
     const temp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(FileSchema.parse(data), null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, this.file);
+  }
+
+  private async tenantEntries(tenant: string): Promise<CausalMemoryEntry[]> {
+    const postgres = await this.postgres();
+    if (postgres) return (await postgres.listCausalMemory(tenant)).map((row) => EntrySchema.parse(row.document));
+    return (await this.load()).entries.filter((entry) => entry.tenant === tenant);
+  }
+
+  private async postgres(): Promise<PostgresCoordination | null> {
+    if (!this.preferPostgres) return null;
+    const coordination = await PostgresCoordination.fromEnvironment();
+    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    return coordination;
   }
 
   private async lock(): Promise<() => Promise<void>> {

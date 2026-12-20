@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({})) as { federated?: boolean };
   const session = await getSession();
   const token = await getSessionToken();
-  if (session && token) await revokeSession(token, session.exp);
+  if (session && token) await revokeSession(token, session.exp, session.tenant);
   const response = NextResponse.json({ ok: true, redirectUrl: null as string | null });
   response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
   const config = oidcConfigFromEnv();

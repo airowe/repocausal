@@ -13,7 +13,7 @@ export async function GET(request: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/login", request.url));
   const token = await getSessionToken();
-  if (token) await revokeSession(token, session.exp);
+  if (token) await revokeSession(token, session.exp, session.tenant);
   const saml = samlClientFromEnv();
   if (!saml) return NextResponse.redirect(new URL("/login", request.url));
   try {

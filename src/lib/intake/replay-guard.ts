@@ -1,8 +1,11 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
-export class FileReplayGuard {
+export interface ReplayGuard { checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> }
+
+export class FileReplayGuard implements ReplayGuard {
   constructor(
     private readonly root = process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR ?? path.join(process.cwd(), ".repocausal", "webhook-replays"),
     private readonly ttlMs = Number(process.env.REPOCAUSAL_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000),
@@ -31,4 +34,19 @@ export class FileReplayGuard {
     }
     return { duplicate: true, expiresAt: new Date(this.now() + this.ttlMs).toISOString() };
   }
+}
+
+class PostgresReplayGuard implements ReplayGuard {
+  constructor(private readonly coordination: PostgresCoordination, private readonly ttlMs: number) {}
+  checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> {
+    return this.coordination.checkAndRememberReplay(sha256(key), this.ttlMs);
+  }
+}
+
+export async function createReplayGuard(): Promise<ReplayGuard> {
+  if (!process.env.REPOCAUSAL_POSTGRES_URL) return new FileReplayGuard();
+  const coordination = await PostgresCoordination.fromEnvironment();
+  if (!coordination) return new FileReplayGuard();
+  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return new PostgresReplayGuard(coordination, Number(process.env.REPOCAUSAL_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000));
 }

@@ -2,11 +2,17 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { sha256 } from "@/lib/hash";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 const RevocationSchema = z.object({ version: z.literal(1), entries: z.record(z.string(), z.number()) });
 const file = () => process.env.REPOCAUSAL_SESSION_REVOCATION_FILE ?? path.join(process.cwd(), ".repocausal", "auth", "revoked-sessions.json");
 
-export async function revokeSession(token: string, expiresAt: number): Promise<void> {
+export async function revokeSession(token: string, expiresAt: number, tenant = "default"): Promise<void> {
+  const postgres = await postgresCoordination();
+  if (postgres) {
+    await postgres.revokeSession(sha256(token), tenant, expiresAt);
+    return;
+  }
   const target = file();
   await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   const release = await lock(`${target}.lock`);
@@ -22,11 +28,15 @@ export async function revokeSession(token: string, expiresAt: number): Promise<v
 }
 
 export async function isSessionRevoked(token: string): Promise<boolean> {
+  const postgres = await postgresCoordination();
+  if (postgres) return postgres.isSessionRevoked(sha256(token));
   const entry = (await load()).entries[sha256(token)];
   return typeof entry === "number" && entry > Math.floor(Date.now() / 1000);
 }
 
 export async function pruneRevokedSessions(): Promise<number> {
+  const postgres = await postgresCoordination();
+  if (postgres) return postgres.pruneRevokedSessions();
   const target = file();
   const release = await lock(`${target}.lock`);
   try {
@@ -40,6 +50,13 @@ export async function pruneRevokedSessions(): Promise<number> {
     }
     return before - Object.keys(data.entries).length;
   } finally { await release(); }
+}
+
+async function postgresCoordination(): Promise<PostgresCoordination | null> {
+  if (!process.env.REPOCAUSAL_POSTGRES_URL || process.env.REPOCAUSAL_SESSION_REVOCATION_FILE) return null;
+  const coordination = await PostgresCoordination.fromEnvironment();
+  if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  return coordination;
 }
 
 async function load(): Promise<z.infer<typeof RevocationSchema>> {

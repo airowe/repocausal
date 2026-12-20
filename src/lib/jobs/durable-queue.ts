@@ -27,6 +27,8 @@ export interface DurableJobQueue {
   list(): Promise<JobRecord[]>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
+  exportTenant(tenant: string): Promise<JobRecord[]>;
+  deleteTenant(tenant: string): Promise<number>;
   pruneCompleted(retentionDays: number): Promise<number>;
   runOnce<T>(handler: (job: JobRecord) => Promise<T>, options?: WorkerOptions): Promise<{ job: JobRecord; outcome: "succeeded" | "failed" | "empty"; result?: T; error?: string }>;
 }
@@ -150,6 +152,24 @@ export class FileJobQueue implements DurableJobQueue {
       await this.write(next);
       return next;
     } finally { await release(); }
+  }
+
+  async exportTenant(tenant: string): Promise<JobRecord[]> {
+    return (await this.list()).filter((job) => job.tenant === tenant);
+  }
+
+  async deleteTenant(tenant: string): Promise<number> {
+    let removed = 0;
+    for (const job of await this.exportTenant(tenant)) {
+      const release = await this.lock(job.id);
+      try {
+        const current = await this.read(job.id);
+        if (!current || current.tenant !== tenant) continue;
+        await fs.rm(path.join(this.root, `${job.id}.json`), { force: true });
+        removed += 1;
+      } finally { await release(); }
+    }
+    return removed;
   }
 
   async pruneCompleted(retentionDays: number): Promise<number> {

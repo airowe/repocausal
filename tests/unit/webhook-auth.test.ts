@@ -5,9 +5,13 @@ import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 const previous = {
   github: process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET,
   sentry: process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET,
-  shared: process.env.REPOCAUSAL_WEBHOOK_SECRET
+  shared: process.env.REPOCAUSAL_WEBHOOK_SECRET,
+  tenants: process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS,
+  defaultTenant: process.env.REPOCAUSAL_TENANT_ID
 };
 beforeEach(() => {
+  delete process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS;
+  delete process.env.REPOCAUSAL_TENANT_ID;
   process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET = "github-secret";
   process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET = "sentry-secret";
   process.env.REPOCAUSAL_WEBHOOK_SECRET = "shared-secret";
@@ -16,20 +20,22 @@ afterEach(() => {
   if (previous.github === undefined) delete process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET; else process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET = previous.github;
   if (previous.sentry === undefined) delete process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET; else process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET = previous.sentry;
   if (previous.shared === undefined) delete process.env.REPOCAUSAL_WEBHOOK_SECRET; else process.env.REPOCAUSAL_WEBHOOK_SECRET = previous.shared;
+  if (previous.tenants === undefined) delete process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS; else process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = previous.tenants;
+  if (previous.defaultTenant === undefined) delete process.env.REPOCAUSAL_TENANT_ID; else process.env.REPOCAUSAL_TENANT_ID = previous.defaultTenant;
 });
 
 describe("vendor webhook signatures", () => {
   it("verifies GitHub X-Hub-Signature-256 over the raw body", () => {
     const body = '{"action":"opened"}';
     const digest = createHmac("sha256", "github-secret").update(body).digest("hex");
-    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${digest}` }), body)).toEqual({ ok: true, source: "github" });
+    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${digest}` }), body)).toEqual({ ok: true, source: "github", tenant: "default" });
     expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${"0".repeat(64)}` }), body).ok).toBe(false);
   });
 
   it("verifies Sentry-Hook-Signature over the raw body", () => {
     const body = '{"resource":"issue"}';
     const digest = createHmac("sha256", "sentry-secret").update(body).digest("hex");
-    expect(verifyWebhookAuthorization(new Headers({ "sentry-hook-signature": digest }), body)).toEqual({ ok: true, source: "sentry" });
+    expect(verifyWebhookAuthorization(new Headers({ "sentry-hook-signature": digest }), body)).toEqual({ ok: true, source: "sentry", tenant: "default" });
     expect(verifyWebhookAuthorization(new Headers({ "sentry-hook-signature": "bad" }), body).ok).toBe(false);
   });
 
@@ -41,7 +47,7 @@ describe("vendor webhook signatures", () => {
   });
 
   it("retains the shared-secret fallback for non-vendor senders", () => {
-    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toEqual({ ok: true, source: "generic" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toEqual({ ok: true, source: "generic", tenant: "default" });
     expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer wrong" })).ok).toBe(false);
   });
 
@@ -51,9 +57,33 @@ describe("vendor webhook signatures", () => {
     const oldDigest = createHmac("sha256", "old-datadog").update(body).digest("hex");
     const newDigest = createHmac("sha256", "new-datadog").update(body).digest("hex");
     const headers = (digest: string) => new Headers({ "x-repocausal-source": "datadog", "x-repocausal-signature": `sha256=${digest}` });
-    expect(verifyWebhookAuthorization(headers(oldDigest), body)).toEqual({ ok: true, source: "datadog" });
-    expect(verifyWebhookAuthorization(headers(newDigest), body)).toEqual({ ok: true, source: "datadog" });
+    expect(verifyWebhookAuthorization(headers(oldDigest), body)).toEqual({ ok: true, source: "datadog", tenant: "default" });
+    expect(verifyWebhookAuthorization(headers(newDigest), body)).toEqual({ ok: true, source: "datadog", tenant: "default" });
     expect(verifyWebhookAuthorization(headers("0".repeat(64)), body).ok).toBe(false);
     delete process.env.REPOCAUSAL_DATADOG_WEBHOOK_SECRET;
+  });
+
+  it("binds credentials to tenants and rejects a mismatched tenant header", () => {
+    process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = JSON.stringify({ acme: ["acme-current", "acme-old"], beta: "beta-secret" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer acme-current", "x-repocausal-tenant": "acme" }))).toEqual({ ok: true, source: "generic", tenant: "acme" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer acme-old" }))).toEqual({ ok: true, source: "generic", tenant: "acme" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer beta-secret", "x-repocausal-tenant": "acme" }))).toMatchObject({ ok: false, status: 403 });
+
+    const body = '{"tenant":"acme"}';
+    const digest = createHmac("sha256", "acme-current").update(body).digest("hex");
+    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${digest}`, "x-repocausal-tenant": "acme" }), body)).toEqual({ ok: true, source: "github", tenant: "acme" });
+    expect(verifyWebhookAuthorization(new Headers({ "x-hub-signature-256": `sha256=${digest}`, "x-repocausal-tenant": "beta" }), body)).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("does not let a deployment-wide secret select another tenant", () => {
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret", "x-repocausal-tenant": "default" }))).toMatchObject({ ok: true, tenant: "default" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret", "x-repocausal-tenant": "acme" }))).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("fails closed on malformed or ambiguous tenant credentials", () => {
+    process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = "not-json";
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer shared-secret" }))).toMatchObject({ ok: false, status: 503 });
+    process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS = JSON.stringify({ acme: "same-secret", beta: "same-secret" });
+    expect(verifyWebhookAuthorization(new Headers({ authorization: "Bearer same-secret" }))).toMatchObject({ ok: false, status: 503 });
   });
 });

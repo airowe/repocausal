@@ -1,44 +1,104 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sha256 } from "@/lib/hash";
 
-export type WebhookAuthorization = { ok: true; source: string } | { ok: false; status: number; error: string };
+export type WebhookAuthorization = { ok: true; source: string; tenant: string } | { ok: false; status: number; error: string };
+
+interface TenantSecret { tenant: string; secret: string }
 
 export function verifyWebhookAuthorization(headers: Headers, rawBody?: string): WebhookAuthorization {
   const githubSignature = headers.get("x-hub-signature-256");
-  if (githubSignature) return verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET);
+  if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET));
 
   const sentrySignature = headers.get("sentry-hook-signature");
-  if (sentrySignature) return verifyVendor("sentry", sentrySignature, rawBody, "Sentry", process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET);
+  if (sentrySignature) return withRequestedTenant(headers, verifyVendor("sentry", sentrySignature, rawBody, "Sentry", process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET));
 
   const source = normalizeSource(headers.get("x-repocausal-source") ?? "generic");
   const genericSignature = headers.get("x-repocausal-signature");
   if (genericSignature) {
     const secret = secretList(process.env[`REPOCAUSAL_${source.toUpperCase().replaceAll("-", "_")}_WEBHOOK_SECRET`]);
-    return verifyVendor(source, genericSignature.replace(/^sha256=/i, ""), rawBody, `${source} webhook`, secret.join(","));
+    return withRequestedTenant(headers, verifyVendor(source, genericSignature.replace(/^sha256=/i, ""), rawBody, `${source} webhook`, secret.join(",")));
   }
 
-  const secrets = secretList(process.env.REPOCAUSAL_WEBHOOK_SECRET);
-  if (secrets.length === 0) return { ok: false, status: 503, error: "Webhook ingestion is not configured." };
-  const authorization = headers.get("authorization") ?? "";
-  const bearer = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
-  const provided = headers.get("x-repocausal-secret")?.trim() || bearer;
-  if (!provided) return { ok: false, status: 401, error: "Missing webhook credential." };
-  return secrets.some((secret) => constantEqual(provided, secret))
-    ? { ok: true, source }
-    : { ok: false, status: 401, error: "Invalid webhook credential." };
+  return withRequestedTenant(headers, verifyBearer(headers));
 }
 
 export function secretList(value: string | undefined): string[] {
   return (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-function verifyVendor(source: string, providedHex: string, rawBody: string | undefined, label: string, secretsValue: string | undefined): WebhookAuthorization {
-  const secrets = secretList(secretsValue);
-  if (secrets.length === 0) return { ok: false, status: 503, error: `${label} signature verification is not configured.` };
+function verifyVendor(source: string, providedHex: string, rawBody: string | undefined, label: string, legacySecretsValue: string | undefined): WebhookAuthorization {
+  const credentials = credentialResult();
+  if (!credentials.ok) return credentials;
+  const candidates = [...credentials.entries, ...secretList(legacySecretsValue).map((secret) => ({ tenant: defaultTenant(), secret }))];
+  if (candidates.length === 0) return { ok: false, status: 503, error: `${label} signature verification is not configured.` };
   if (!rawBody) return { ok: false, status: 400, error: "Raw webhook body is required for signature verification." };
-  return secrets.some((secret) => hmacMatches(rawBody, secret, providedHex))
-    ? { ok: true, source }
+  const matched = [...new Set(candidates.filter((entry) => hmacMatches(rawBody, entry.secret, providedHex)).map((entry) => entry.tenant))];
+  if (matched.length > 1) return { ok: false, status: 503, error: `${label} webhook credential is assigned to multiple tenants.` };
+  return matched.length === 1
+    ? { ok: true, source, tenant: matched[0] }
     : { ok: false, status: 401, error: `Invalid ${label} signature.` };
+}
+
+function verifyBearer(headers: Headers): WebhookAuthorization {
+  const credentials = credentialResult();
+  if (!credentials.ok) return credentials;
+  const shared = secretList(process.env.REPOCAUSAL_WEBHOOK_SECRET).map((secret) => ({ tenant: defaultTenant(), secret }));
+  const candidates = [...credentials.entries, ...shared];
+  if (candidates.length === 0) return { ok: false, status: 503, error: "Webhook ingestion is not configured." };
+  const authorization = headers.get("authorization") ?? "";
+  const bearer = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
+  const provided = headers.get("x-repocausal-secret")?.trim() || bearer;
+  if (!provided) return { ok: false, status: 401, error: "Missing webhook credential." };
+  const matched = [...new Set(candidates.filter((entry) => constantEqual(provided, entry.secret)).map((entry) => entry.tenant))];
+  if (matched.length > 1) return { ok: false, status: 503, error: "Webhook credential is assigned to multiple tenants." };
+  return matched.length === 1
+    ? { ok: true, source: normalizeSource(headers.get("x-repocausal-source") ?? "generic"), tenant: matched[0] }
+    : { ok: false, status: 401, error: "Invalid webhook credential." };
+}
+
+function withRequestedTenant(headers: Headers, authorization: WebhookAuthorization): WebhookAuthorization {
+  if (!authorization.ok) return authorization;
+  const requested = headers.get("x-repocausal-tenant")?.trim();
+  if (requested && requested !== authorization.tenant) {
+    return { ok: false, status: 403, error: "Webhook credential is not authorized for the requested tenant." };
+  }
+  return authorization;
+}
+
+function credentialResult(): { ok: true; entries: TenantSecret[] } | { ok: false; status: number; error: string } {
+  try {
+    const entries = tenantSecrets();
+    const owners = new Map<string, string>();
+    for (const entry of entries) {
+      const owner = owners.get(entry.secret);
+      if (owner && owner !== entry.tenant) return { ok: false, status: 503, error: "A webhook secret is assigned to multiple tenants." };
+      owners.set(entry.secret, entry.tenant);
+    }
+    return { ok: true, entries };
+  } catch {
+    return { ok: false, status: 503, error: "Tenant webhook credential configuration is invalid." };
+  }
+}
+
+function tenantSecrets(): TenantSecret[] {
+  const raw = process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS;
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as unknown;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Tenant webhook secrets must be an object");
+  const entries: TenantSecret[] = [];
+  for (const [tenant, value] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!tenant.trim()) throw new Error("Tenant webhook secret tenant is required");
+    const secrets = Array.isArray(value) ? value : [value];
+    for (const secret of secrets) {
+      if (typeof secret !== "string" || !secret.trim()) throw new Error("Tenant webhook secret is required");
+      for (const item of secretList(secret)) entries.push({ tenant: tenant.trim(), secret: item });
+    }
+  }
+  return entries;
+}
+
+function defaultTenant(): string {
+  return process.env.REPOCAUSAL_TENANT_ID?.trim() || "default";
 }
 
 function hmacMatches(body: string, secret: string, providedHex: string): boolean {

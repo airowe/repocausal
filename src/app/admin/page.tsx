@@ -56,7 +56,7 @@ export default async function AdminPage() {
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
   const saml = samlConfigFromEnv();
-  const webhook = Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET);
+  const webhook = Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET);
   const retention = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
   const readyProviders = providers.filter((provider) => provider.available).length;
 

@@ -24,6 +24,6 @@ export async function GET() {
       oidc: Boolean(oidcConfigFromEnv()),
       samlMetadata: Boolean(samlConfigFromEnv())
     },
-    webhookConfigured: Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET || process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET)
+    webhookConfigured: Boolean(process.env.REPOCAUSAL_WEBHOOK_SECRET || process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET || process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET)
   });
 }
