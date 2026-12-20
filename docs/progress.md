@@ -1325,3 +1325,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Downloaded actionlint v1.7.12 into `/tmp` and linted the committed CI and release workflows.
 - Both workflows pass with no findings.
 - The release workflow still has not executed in this environment because publishing and external package access are not authorized here.
+
+## Source-scoped webhook credentials
+
+- Extended `REPOCAUSAL_TENANT_WEBHOOK_SECRETS` to accept per-source secret values while preserving tenant-wide legacy strings and arrays.
+- A credential for one source can no longer authorize another source for the same tenant.
+- Added regression coverage for source separation, HMAC rotation and cross-source rejection.
+- Code commit: `e2bb2cf`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 269 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
