@@ -8,6 +8,7 @@ Reviewed December 20, 2026 against the current tree.
 - Serious and critical WCAG A/AA findings are treated as test failures.
 - Keyboard tests cover skip navigation, causal-node activation, mobile navigation and disclosure dismissal.
 - Mobile navigation closes on Escape or an outside pointer action, and Escape returns focus to its toggle.
+- The new-analysis dialog traps keyboard focus while open and restores focus to the actual opener when closed.
 - Viewport tests at 320 and 640 CSS pixels cover the equivalent reflow widths of 400% and 200% browser zoom, plus keyboard-accessible mobile navigation.
 - Structural browser checks cover accessible names on visible controls, native form-label associations, duplicate IDs and positive `tabindex` across public, authenticated and workspace pages.
 - Scrollable benchmark and diff regions have accessible names and keyboard focus.

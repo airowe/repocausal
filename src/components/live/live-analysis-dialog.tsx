@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, CheckCircle2, Loader2, LockKeyhole, X } from "lucide-react";
 import { AnalysisModeSchema, AnalysisStreamEventSchema, IncidentAnalysisSchema, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis } from "@/lib/contracts";
@@ -12,10 +12,11 @@ interface LiveAnalysisDialogProps {
   onOpenChange: (open: boolean) => void;
   defaultBugReport: string;
   defaultRepositoryPath?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   onComplete: (analysis: IncidentAnalysis, sources: Record<string,string>) => void;
 }
 
-export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defaultRepositoryPath = "", onComplete }: LiveAnalysisDialogProps) {
+export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defaultRepositoryPath = "", returnFocusRef, onComplete }: LiveAnalysisDialogProps) {
   const [repositoryPath, setRepositoryPath] = useState(defaultRepositoryPath);
   const [bugReport, setBugReport] = useState(defaultBugReport);
   const [mode, setMode] = useState<AnalysisMode>("full-context");
@@ -105,7 +106,13 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm fade-in" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] overflow-y-auto w-[min(620px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line-strong bg-[#0b0f14] p-0 shadow-[0_30px_100px_rgba(0,0,0,0.65)] slide-up focus:outline-none">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef?.current?.focus();
+          }}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] overflow-y-auto w-[min(620px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line-strong bg-[#0b0f14] p-0 shadow-[0_30px_100px_rgba(0,0,0,0.65)] slide-up focus:outline-none"
+        >
           <div className="flex items-start justify-between border-b border-line px-4 py-3">
             <div>
               <Dialog.Title className="text-[14px] font-medium text-ink">New causal analysis</Dialog.Title>

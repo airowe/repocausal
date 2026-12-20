@@ -16,7 +16,10 @@ export async function GET(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
+        controller.enqueue(encoder.encode("retry: 5000\n\n"));
         for await (const event of jobEventStream({ queue: await getJobQueue(), tenant: session.tenant, signal: abort.signal })) controller.enqueue(encoder.encode(event));
+      } catch {
+        controller.enqueue(encoder.encode("event: error\ndata: {\"error\":\"Job stream unavailable.\"}\n\n"));
       } finally {
         controller.close();
       }

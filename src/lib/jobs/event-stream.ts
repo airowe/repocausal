@@ -23,17 +23,22 @@ export async function* jobEventStream(input: {
   queue: Pick<DurableJobQueue, "snapshot">;
   tenant?: string;
   intervalMs?: number;
+  maxIntervalMs?: number;
   heartbeatMs?: number;
   maxEvents?: number;
   signal?: AbortSignal;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }): AsyncGenerator<string> {
   const interval = input.intervalMs ?? 1_000;
-  const heartbeatEvery = Math.max(1, Math.ceil((input.heartbeatMs ?? 15_000) / interval));
+  const maxInterval = Math.max(interval, input.maxIntervalMs ?? 5_000);
+  const heartbeatMs = input.heartbeatMs ?? 15_000;
+  const sleep = input.sleep ?? abortableSleep;
   const maxEvents = input.maxEvents ?? Number.POSITIVE_INFINITY;
   let previous = "";
-  let ticks = 0;
   let sequence = 0;
   let emitted = 0;
+  let delay = interval;
+  let lastHeartbeat = Date.now();
   while (!input.signal?.aborted && emitted < maxEvents) {
     const snapshot = jobSnapshot(await input.queue.snapshot({ tenant: input.tenant, limit: 100 }));
     const digest = JSON.stringify({ counts: snapshot.counts, jobs: snapshot.jobs.map((job) => [job.id, job.status, job.attempts]) });
@@ -42,11 +47,34 @@ export async function* jobEventStream(input: {
       sequence += 1;
       yield formatSseEvent({ event: "jobs", id: String(sequence), data: { ...snapshot, sequence } });
       emitted += 1;
-    } else if (ticks % heartbeatEvery === 0) {
-      yield formatSseEvent({ event: "heartbeat", data: { at: new Date().toISOString() } });
+      delay = interval;
+    } else {
+      const now = Date.now();
+      if (now - lastHeartbeat >= heartbeatMs) {
+        lastHeartbeat = now;
+        yield formatSseEvent({ event: "heartbeat", data: { at: new Date(now).toISOString() } });
+      }
+      delay = nextPollDelay(delay, false, interval, maxInterval);
     }
-    ticks += 1;
     if (emitted >= maxEvents) break;
-    await new Promise((resolve) => setTimeout(resolve, interval));
+    await sleep(delay, input.signal);
   }
+}
+
+export function nextPollDelay(current: number, changed: boolean, base: number, maximum: number): number {
+  if (changed) return base;
+  return Math.min(maximum, Math.max(base, current * 2));
+}
+
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    }
+    signal?.addEventListener("abort", done, { once: true });
+  });
 }

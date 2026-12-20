@@ -116,6 +116,22 @@ test("keyboard navigation can skip to content and open a causal node", async ({ 
   await expect(page.getByRole("tab", { name: /Source/ })).toHaveAttribute("aria-selected", "true");
 });
 
+test("new-analysis dialog traps focus and restores it to the trigger", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "New analysis" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  for (let index = 0; index < 12; index += 1) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement)), `focus escaped after ${index + 1} tabs`).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("judge mode drives the workspace and can be paused", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Judge mode/i }).first().click();

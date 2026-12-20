@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   BarChart3,
@@ -70,6 +70,11 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
   const [judgeOpen, setJudgeOpen] = useState(false);
   const [judgeReveal, setJudgeReveal] = useState<number | undefined>(undefined);
   const [liveOpen, setLiveOpen] = useState(false);
+  const liveReturnFocusRef = useRef<HTMLElement | null>(null);
+  const openLive = useCallback(() => {
+    liveReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setLiveOpen(true);
+  }, []);
 
   const [variant, setVariant] = useState<IncidentAnalysis | null>(null);
   const base = investigations[selectedIndex] ?? investigations[0];
@@ -210,7 +215,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas lg:h-screen lg:overflow-hidden">
-      <Topbar model={analysis.provenance.mode === "fixture" ? "Offline fixture" : analysis.provenance.model} onJudge={openJudge} onLive={() => setLiveOpen(true)} />
+      <Topbar model={analysis.provenance.mode === "fixture" ? "Offline fixture" : analysis.provenance.model} onJudge={openJudge} onLive={openLive} />
       <IncidentHeader
         investigations={investigations.map((item,i) => i === selectedIndex ? current : item)}
         selectedIndex={selectedIndex}
@@ -227,7 +232,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
           <span className="mono text-cyan">{initialIntake.source}</span>
           <span className="font-medium text-ink">{initialIntake.title}</span>
           <span className="text-faint">{initialIntake.severity} · {initialIntake.repositoryHint ?? "no repository hint"} · {initialIntake.occurrences}×</span>
-          <button onClick={() => setLiveOpen(true)} className="ml-auto rounded border border-cyan/30 bg-cyan/10 px-2 py-1 text-[9px] text-cyan hover:bg-cyan/15">Investigate intake</button>
+          <button onClick={openLive} className="ml-auto rounded border border-cyan/30 bg-cyan/10 px-2 py-1 text-[9px] text-cyan hover:bg-cyan/15">Investigate intake</button>
         </div>
       )}
 
@@ -340,6 +345,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
         <LiveAnalysisDialog
           open
           onOpenChange={setLiveOpen}
+          returnFocusRef={liveReturnFocusRef}
           defaultBugReport={initialIntake?.triage.suggestedQuery ?? analysis.bugReport}
           defaultRepositoryPath={initialIntake?.repositoryHint ?? ""}
           onComplete={(next, sources) => {
