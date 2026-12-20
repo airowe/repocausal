@@ -32,6 +32,40 @@ async function expectNoSeriousViolationsHere(page: Page, label: string) {
   expect(serious.map((violation) => ({ id: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target) })), `${label} has serious accessibility violations`).toEqual([]);
 }
 
+test("interactive controls keep names, labels, unique IDs and natural tab order", async ({ page }) => {
+  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) await expectStructuralAccessibility(page, path);
+  await page.goto("/login");
+  await page.getByLabel("Access token").fill("test-inbox-token");
+  await page.getByRole("button", { name: "Unlock inbox" }).click();
+  await expect(page).toHaveURL(/\/inbox/);
+  for (const path of ["/inbox", "/admin", "/?case=RC-02&tab=patch", "/?case=RC-02&tab=context", "/?case=RC-02&tab=review"]) await expectStructuralAccessibility(page, path);
+});
+
+async function expectStructuralAccessibility(page: Page, label: string) {
+  const issues = await page.evaluate(() => {
+    const visible = (element: Element) => element.getClientRects().length > 0;
+    const ids = [...document.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id).filter(Boolean);
+    const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+    const unnamed = [...document.querySelectorAll<HTMLElement>("button, a[href], input:not([type=hidden]), select, textarea")]
+      .filter(visible)
+      .flatMap((element) => {
+        const labelledBy = element.getAttribute("aria-labelledby")?.split(/\s+/).map((id) => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(" ");
+        const nativeLabel = element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement
+          ? [...element.labels ?? []].map((item) => item.textContent?.trim()).filter(Boolean).join(" ")
+          : "";
+        const name = element.getAttribute("aria-label")?.trim() || labelledBy || nativeLabel || element.textContent?.trim() || element.getAttribute("title")?.trim();
+        return name ? [] : [{ tag: element.tagName, type: element.getAttribute("type"), className: element.className, html: element.outerHTML.slice(0, 160) }];
+      });
+    const positiveTabIndex = [...document.querySelectorAll<HTMLElement>("[tabindex]")]
+      .filter(visible)
+      .map((element) => ({ element, value: Number(element.getAttribute("tabindex")) }))
+      .filter(({ value }) => value > 0)
+      .map(({ element, value }) => ({ value, tag: element.tagName, className: element.className, html: element.outerHTML.slice(0, 160) }));
+    return { duplicates, unnamed, positiveTabIndex };
+  });
+  expect(issues, `${label} has structural accessibility issues`).toEqual({ duplicates: [], unnamed: [], positiveTabIndex: [] });
+}
+
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("RepoCausal", { exact: true })).toBeVisible();
