@@ -1297,3 +1297,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `28a443c`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 268 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
 - Deployment/external swarm slice missed twice due brief-delivery failure and is recorded as a gap, not a pass.
+
+## Claim reconciliation
+
+- Reconciled README, deployment, gaps, mobile runtime and quickstart claims against current evidence.
+- Narrowed PostgreSQL, Helm, Docker, IdP, device, accessibility, DPA, residency, retention and provider statements where live verification is incomplete.
+- Confirmed local Markdown links resolve and `git diff --check` passes.
+- Code/docs commit: `97ccc09`.
+- The accessibility coverage retry failed twice and is recorded as a swarm gap. Existing axe, structural, keyboard, reflow and dialog-focus coverage remains green.
