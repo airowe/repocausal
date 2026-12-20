@@ -1342,3 +1342,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Verified the standalone server returns 200 for the RC-02 workspace and both health endpoints.
 - Code commit: `8f15e23`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 269 Vitest checks with 3 opt-in skips, `pnpm build` and 21 Playwright checks passed.
+
+## Coverage gate
+
+- Added patch-critic tests for missing credentials, validated provider output, request rendering and provider errors.
+- Enforced coverage floors in Vitest and switched CI to `pnpm test:coverage`.
+- Current coverage: 82.61% statements, 69.67% branches, 86.64% functions and 89.56% lines.
+- Code commit: `d87785e`.
+- Verification: 272 Vitest checks with 3 opt-in skips, actionlint, pnpm typecheck, pnpm lint, pnpm build and 21 Playwright checks passed.
