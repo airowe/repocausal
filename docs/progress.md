@@ -1116,3 +1116,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added `/rca open <incidentId>` to return an ephemeral inbox link.
 - Added help text and intent parsing coverage.
+
+## Shared PostgreSQL module
+
+- Centralized the SQL client contract and pool cache in one module.
+- Reused one pool per connection URL across incident storage and Huse jobs.
+- Added pool identity, facade and lifecycle coverage.
+- Preserved the existing Postgres store type re-exports for compatibility.

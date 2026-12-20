@@ -3,9 +3,8 @@ import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import { buildTriage, type IncidentStore, type TenantArchiveSummary } from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
-
-export interface SqlResult<T = Record<string, unknown>> { rows: T[]; rowCount: number | null }
-export interface SqlClient { query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<SqlResult<T>> }
+import type { SqlClient } from "@/lib/db/postgres";
+export type { SqlClient, SqlResult } from "@/lib/db/postgres";
 
 export const POSTGRES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS repocausal_incidents (
