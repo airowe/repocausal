@@ -16,7 +16,10 @@ describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
       const stored = await store.ingest(normalizeIncident("generic", { id: "live-1", title: "Live PostgreSQL incident" }), {}, tenant);
       expect((await store.get(stored.id, tenant))?.title).toBe("Live PostgreSQL incident");
       expect(await store.get(stored.id, "another-tenant")).toBeNull();
-      expect((await store.updateStatus(stored.id, "triaged", "live-test", tenant))?.status).toBe("triaged");
+      expect(await store.acknowledge!(stored.id, "live-ack", tenant, "live@example.com")).toMatchObject({ status: "investigating", acknowledgedBy: "live-ack", assignee: "live@example.com" });
+      expect((await store.escalate!(stored.id, "secondary@example.com", "live escalation", "live-esc", tenant))?.escalations).toHaveLength(1);
+      expect(await store.updateStatus(stored.id, "resolved", "live-resolve", tenant)).toMatchObject({ status: "resolved", resolvedBy: "live-resolve" });
+      expect((await store.updateStatus(stored.id, "triaged", "live-test", tenant))?.resolvedAt).toBeNull();
       expect(await store.exportTenant(tenant)).toHaveLength(1);
       const deleted = await store.deleteTenant(tenant, "live-test");
       expect(deleted.deleted).toBe(1);

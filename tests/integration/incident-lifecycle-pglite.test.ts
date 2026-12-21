@@ -4,6 +4,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { DataCipher } from "@/lib/security/data-cipher";
+import { buildTriage } from "@/lib/intake/store";
+import { incidentIdForDedupeKey, legacyIncidentDedupeKey } from "@/lib/intake/identity";
 
 describe("embedded PostgreSQL incident lifecycle", () => {
   it("persists acknowledgement, escalation, resolution and merge-safe fields with encryption", async () => {
@@ -38,6 +40,33 @@ describe("embedded PostgreSQL incident lifecycle", () => {
       expect((await store.updateStatus(created.id, "triaged", "carol", tenant))?.resolvedAt).toBeNull();
       const column = await db.query<{ status: string }>("SELECT status FROM repocausal_incidents WHERE id=$1", [created.id]);
       expect(column.rows[0].status).toBe("triaged");
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("upgrades a legacy row without lifecycle fields on repeated ingest", async () => {
+    const db = new PGlite();
+    const client: SqlClient = { query: async (text, values) => { const result = await db.query(text, values); return { rows: result.rows as never, rowCount: result.affectedRows ?? null }; } };
+    const store = new PostgresIncidentStore(client);
+    const tenant = `legacy-lifecycle-${process.pid}`;
+    try {
+      await store.migrate();
+      const signal = normalizeIncident("generic", { id: "legacy-1", title: "Legacy incident" });
+      const legacyKey = legacyIncidentDedupeKey(signal);
+      const legacyId = incidentIdForDedupeKey(legacyKey);
+      const now = new Date().toISOString();
+      const legacyDocument = {
+        ...signal, id: legacyId, tenant, dedupeKey: legacyKey, rawPayloadHash: "legacy", receivedAt: now,
+        firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null,
+        assignee: null, notes: [], statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: buildTriage(signal)
+      };
+      await db.query(
+        "INSERT INTO repocausal_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",
+        [legacyId, tenant, legacyKey, signal.source, "new", null, now, JSON.stringify(legacyDocument)]
+      );
+      const repeated = await store.ingest(signal, {}, tenant);
+      expect(repeated).toMatchObject({ id: legacyId, occurrences: 2, escalations: [], acknowledgedAt: null, resolvedAt: null });
     } finally {
       await db.close();
     }

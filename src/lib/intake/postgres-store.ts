@@ -106,7 +106,7 @@ export class PostgresIncidentStore implements IncidentStore {
           'assignee', repocausal_incidents.document->'assignee',
           'acknowledgedAt', repocausal_incidents.document->'acknowledgedAt',
           'acknowledgedBy', repocausal_incidents.document->'acknowledgedBy',
-          'escalations', repocausal_incidents.document->'escalations',
+          'escalations', COALESCE(repocausal_incidents.document->'escalations','[]'::jsonb),
           'resolvedAt', repocausal_incidents.document->'resolvedAt',
           'resolvedBy', repocausal_incidents.document->'resolvedBy',
           'notes', repocausal_incidents.document->'notes',
