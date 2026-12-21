@@ -22,4 +22,20 @@ describe("admin audit", () => {
       if (previous === undefined) delete process.env.REPOCAUSAL_EVIDENCE_LEDGER; else process.env.REPOCAUSAL_EVIDENCE_LEDGER = previous;
     }
   });
+
+  it("returns a structured failure instead of throwing when the ledger cannot be written", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-admin-audit-"));
+    tempDirs.push(root);
+    const previous = process.env.REPOCAUSAL_EVIDENCE_LEDGER;
+    const invalidTarget = path.join(root, "ledger-directory");
+    await fs.mkdir(invalidTarget);
+    process.env.REPOCAUSAL_EVIDENCE_LEDGER = invalidTarget;
+    try {
+      const result = await recordAdminChange({ kind: "tenant-policy-update", actor: "admin@example.com", tenant: "acme", subject: "tenant-policy", payload: {} });
+      expect(result).toMatchObject({ recorded: false, sequence: null });
+      expect(result.error).toBeTruthy();
+    } finally {
+      if (previous === undefined) delete process.env.REPOCAUSAL_EVIDENCE_LEDGER; else process.env.REPOCAUSAL_EVIDENCE_LEDGER = previous;
+    }
+  });
 });
