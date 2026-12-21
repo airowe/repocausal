@@ -1508,3 +1508,4 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a Node readiness `HEALTHCHECK` to the Dockerfile and raised the bundle budget to 430 KB for the measured 425.1 KB client bundle.
 - Code commit: `4138551`.
 - Verification: typecheck, lint, 320 Vitest checks with 3 opt-in skips, production build, 22 Playwright checks, live PostgreSQL incident and control-plane tests, live OCI test, Docker image build/run, Helm lint/render/kubeconform, actionlint and Hadolint all passed.
+- Removed a duplicate `engines` key from `package.json` so the Node requirement is unambiguous (`e6433e0`).
