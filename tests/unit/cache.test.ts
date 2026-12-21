@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { FileAnalysisCache, PostgresAnalysisCache, type CachedAnalysisRecord } from "@/lib/persistence/file-store";
-import type { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { FileAnalysisCache, getAnalysisCache, PostgresAnalysisCache, readJsonFile, writeJsonFile, type CachedAnalysisRecord } from "@/lib/persistence/file-store";
+import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -50,6 +50,39 @@ describe("PostgreSQL analysis cache", () => {
     expect(coordination.putAnalysisCache).toHaveBeenCalledWith(key, older.createdAt, older);
     expect((await cache.list()).map((item) => item.cacheKey)).toEqual([newer.cacheKey, older.cacheKey]);
     await expect(cache.get("../escape")).rejects.toThrow("Invalid analysis cache key");
+  });
+});
+
+describe("analysis cache factory and JSON helpers", () => {
+  it("round-trips JSON files through the shared helper", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-json-"));
+    tempDirs.push(root);
+    const target = path.join(root, "nested", "state.json");
+    await writeJsonFile(target, { version: 1, ok: true });
+    expect(await readJsonFile<{ version: number; ok: boolean }>(target)).toEqual({ version: 1, ok: true });
+  });
+
+  it("selects file storage locally or by override, and PostgreSQL with migration when configured", async () => {
+    const previous = { url: process.env.REPOCAUSAL_POSTGRES_URL, dir: process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR };
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cache-factory-"));
+    tempDirs.push(root);
+    const migrate = vi.fn(async () => undefined);
+    const spy = vi.spyOn(PostgresCoordination, "fromEnvironment").mockResolvedValue({ migrate } as unknown as PostgresCoordination);
+    try {
+      delete process.env.REPOCAUSAL_POSTGRES_URL;
+      delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR;
+      expect(await getAnalysisCache()).toBeInstanceOf(FileAnalysisCache);
+      process.env.REPOCAUSAL_POSTGRES_URL = "postgres://db/app";
+      process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR = root;
+      expect(await getAnalysisCache()).toBeInstanceOf(FileAnalysisCache);
+      delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR;
+      expect(await getAnalysisCache()).toBeInstanceOf(PostgresAnalysisCache);
+      expect(migrate).toHaveBeenCalledWith("postgres://db/app");
+    } finally {
+      spy.mockRestore();
+      if (previous.url === undefined) delete process.env.REPOCAUSAL_POSTGRES_URL; else process.env.REPOCAUSAL_POSTGRES_URL = previous.url;
+      if (previous.dir === undefined) delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR; else process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR = previous.dir;
+    }
   });
 });
 
