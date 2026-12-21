@@ -1,7 +1,7 @@
 ---
 title: Make the launch go/no-go decision
 labels: [wayfinder:grilling, priority:release-blocker]
-status: open
+status: closed
 blocked_by: []
 ---
 
@@ -37,3 +37,7 @@ The owner selected the single-replica self-hosted, token-auth, optional-PostgreS
 ## Evidence update (2026-12-21, owner decisions)
 
 The owner accepted deferral of the manual accessibility review, held off live release-workflow publication, and marked device-cloud providers experimental. The only remaining owner action for this ticket is the explicit launch go/no-go decision and any marketing-site scope decision.
+
+## Resolution (2026-12-21)
+
+The owner approved the single-replica, self-hosted, token-authentication launch profile with optional PostgreSQL. Accepted first-launch limitations include deferred manual screen-reader review, held-off live release publication, experimental device-cloud providers, post-launch OIDC/SAML and multi-replica HA, and operator-managed recovery beyond the verified logical backup/restore. The final release image is to be rebuilt and pushed from the approved tree.

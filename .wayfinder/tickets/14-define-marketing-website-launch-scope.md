@@ -1,7 +1,7 @@
 ---
 title: Define the marketing website launch scope
 labels: [wayfinder:grilling, priority:high]
-status: open
+status: closed
 blocked_by: []
 ---
 
@@ -18,3 +18,8 @@ Evidence needed in the resolution:
 - Required pages or sections and primary call to action.
 - Hosting, analytics/privacy and ownership decision.
 - Whether the website blocks launch go/no-go or is a post-launch fast follower.
+
+
+## Resolution (2026-12-21)
+
+Scope is defined in [docs/marketing-site.md](../../docs/marketing-site.md). The first site is a small static, unauthenticated marketing site positioned as an auditable repository-scale investigation and repair-verification layer. It must not claim unsupported SSO, HA, managed PITR, live device-cloud, or model-superiority features. It is a high-priority fast follower rather than a runtime dependency. Remaining owner inputs are domain/hosting, pricing or contact policy, analytics/privacy choice and whether the GitHub repository is public immediately.

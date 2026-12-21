@@ -1,0 +1,149 @@
+# RepoCausal marketing website scope
+
+Status: scoped for first launch. This is a product and communications deliverable, separate from the RepoCausal runtime.
+
+## Decision
+
+RepoCausal needs a small, static marketing website for public launch. Keep it a fast follower and do not make it a runtime dependency or a release blocker for the self-hosted application.
+
+The website's job is to answer three questions quickly:
+
+1. What does RepoCausal do?
+2. Why should I trust its answer?
+3. How can I try it in under 20 minutes without giving away my repository or buying a Savant call?
+
+## Audience
+
+Primary audience:
+
+- Staff, platform, backend and mobile engineers who debug cross-file failures.
+- Small engineering teams and consultancies that need an explainable, exportable investigation record.
+- Self-hosted or air-gapped organizations that cannot send repository context to a broad SaaS platform.
+
+Secondary audience:
+
+- Engineering leaders comparing AI debugging, code-review and incident-response tools.
+- Developers evaluating the benchmark and architecture before running the quickstart.
+
+## Positioning
+
+Suggested primary headline:
+
+> **Find the real cause in your repository, with evidence you can inspect.**
+
+Supporting line:
+
+> RepoCausal gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.
+
+The site must position RepoCausal as an **auditable investigation and repair-verification layer**. It must not claim to replace Sentry, Datadog, PagerDuty, Rootly, Greptile or GitHub Copilot.
+
+## Approved launch claims
+
+The first website may claim:
+
+- Deterministic repository scanning, filtering, redaction and context packing.
+- Exact path and line-range verification against the included source.
+- Causal-chain, alternative-hypothesis and context-receipt output.
+- Isolated patch applicability and reviewed-snapshot red/green verification.
+- Offline replay and Judge Mode without a Savant key.
+- Single-replica self-hosted deployment with token authentication.
+- Optional PostgreSQL with versioned migrations and verified logical backup/restore.
+- Air-gapped execution policy.
+- Eight benchmark fixtures exist: five original synthetic cases used for published Savant comparisons, plus three sanitized local-app-derived fixtures with seeded defects and no live Savant scores yet.
+
+## Claims to avoid
+
+Do not claim:
+
+- That RepoCausal replaces an observability, incident-response or code-review platform.
+- That OIDC/SAML is live-verified for first launch.
+- That multi-replica high availability is a supported first-launch topology.
+- That managed PostgreSQL point-in-time recovery has been exercised.
+- That device-cloud providers such as Revyl, Expo/EAS or BrowserStack are launch-verified.
+- That RC-06 through RC-08 have measured Savant comparison results.
+- That a verified citation proves semantic correctness by itself.
+- That the product prevents every hallucinated diagnosis.
+
+## Required pages and sections
+
+### 1. Landing page
+
+- Headline and one-sentence explanation.
+- Three proof points: repository-scale context, verified evidence, isolated repair checks.
+- RC-02 example: stale profile read after a successful update.
+- Primary call to action: **Open the offline investigation** or **Run the 15-minute quickstart**.
+- Secondary call to action: **Read the audit and architecture**.
+- Explicit statement of the first-launch deployment profile.
+
+### 2. How it works
+
+- Scan and filter the repository.
+- Package context with a receipt and hashes.
+- Ask Savant for structured causal analysis.
+- Verify every citation against included source.
+- Propose a minimal patch.
+- Verify only in an isolated checkout with reviewed execution rules.
+- Export the evidence and provenance.
+
+### 3. Evidence and benchmark page
+
+- Explain that benchmark ground truth lives outside the packed repository.
+- Show the five-case comparison and its limitations.
+- Link the 750,300-token seeded Zod replay separately.
+- State clearly that new local-app benchmarks are fixture-validated only and have no live Savant scores yet.
+- Link to [evaluation.md](evaluation.md), [results.md](results.md) and [benchmarks/README.md](../benchmarks/README.md).
+
+### 4. Quickstart page
+
+- Link to [quickstart.md](quickstart.md).
+- Show the two commands for the offline demo.
+- Explain what the user should see in RC-02.
+- State which commands are read-only and which can execute patches.
+
+### 5. Security and deployment page
+
+- Link to [deployment.md](deployment.md), [audit-2026-12-19.md](audit-2026-12-19.md), [container-security.md](container-security.md) and [supply-chain.md](supply-chain.md).
+- State the supported launch profile: single replica, token auth, filesystem default, optional PostgreSQL.
+- State the accepted first-launch limitations and external verification gaps.
+- Never put credentials, tenant data or generated logs in the marketing repository.
+
+### 6. Docs and project links
+
+- Architecture, quickstart, benchmark methodology, audit report, provider gateway, MCP, DPA template and GitHub repository.
+
+## Calls to action
+
+Primary:
+
+- **Run the offline investigation**
+- **Read the 15-minute quickstart**
+
+Secondary:
+
+- **Inspect the audit**
+- **Review the benchmark methodology**
+- **View the source on GitHub**
+
+No email capture or contact form is required for the first version. If added later, it needs a privacy policy and an explicit data-retention decision.
+
+## Hosting and implementation constraints
+
+- Static site, no application server or database required.
+- Use the same logo/type direction as the product: `ScanSearch` mark, amber accent, dark technical palette.
+- Keep marketing pages outside the authenticated RepoCausal application bundle.
+- Local links must be validated in CI.
+- Use a privacy-friendly analytics option only if the owner approves it.
+- Suggested primary domain: `repocausal.dev` or `repocausal.com`, to be confirmed by the owner.
+- Effective target: usable on a 320-pixel viewport and with keyboard navigation.
+
+## Owner decisions still needed before building
+
+- Domain and hosting provider.
+- Whether the site is public before or after the self-hosted release.
+- Whether to include pricing, a contact form or waitlist.
+- Whether to add analytics and which privacy policy to use.
+- Whether GitHub links point to the public repository immediately.
+
+## Done criterion
+
+A static site exists with the six sections above, every claim is traceable to a document or executable evidence, all links resolve, axe and 320/640-pixel checks pass, and no unsupported enterprise or model-superiority claim is published.

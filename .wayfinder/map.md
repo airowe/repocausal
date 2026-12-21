@@ -17,7 +17,7 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - Treat the audit at [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md) as the evidence baseline, not as permission to mark unavailable integrations complete.
 - A ticket resolves only when its question is answered with evidence. Product or deployment decisions must be made by the owner, not inferred by an agent.
 - Current baseline: 349 Vitest checks pass, 22 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
-- Active post-launch items: the manual screen-reader/browser-zoom review, tag-triggered release publication, experimental device providers, first-party telemetry and PR UX, load/soak testing, and final owner go/no-go sign-off.
+- Active post-launch items: manual screen-reader/browser-zoom review, tag-triggered release publication, experimental device providers, GitHub App live verification, first-party telemetry and PR UX, and load/soak testing. The owner approved first-launch go/no-go on December 21, 2026.
 
 ## Decisions so far
 
@@ -29,11 +29,12 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - [Complete manual accessibility review](tickets/06-complete-manual-accessibility-review.md) — Deferred by owner; automated accessibility checks pass and the manual pass is an accepted post-launch limitation.
 - [Choose and verify the device-provider launch scope](tickets/08-choose-and-verify-device-provider-scope.md) — All device-cloud providers are experimental; no live device run is a launch claim.
 - [Verify the release workflow and supply-chain outputs](tickets/09-verify-release-workflow-and-supply-chain.md) — Local workflow, SBOM, Trivy and Cosign checks pass; live tag-triggered publication is held off for post-launch.
+- [Make the launch go/no-go decision](tickets/13-make-launch-go-no-go-decision.md) — Owner approved the single-replica self-hosted token-auth profile with optional PostgreSQL and accepted the listed first-launch limitations.
+- [Define the marketing website launch scope](tickets/14-define-marketing-website-launch-scope.md) — Scoped as a small static public site led by auditable repository investigation and repair verification, with explicit claim limits.
 
 ## Not yet specified
 
 - Whether first-party telemetry adapters and inbox-to-PR creation are launch requirements or fast followers, pending product scope.
-- Marketing website scope, audience, claims and required calls to action, pending the new website decision ticket.
 
 ## Out of scope
 
