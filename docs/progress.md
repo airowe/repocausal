@@ -1516,3 +1516,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 87.18% statements, 73.9% branches, 90.89% functions and 94.22% lines.
 - Code commit: `0e142da`.
 - Verification: 323 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Analysis service fail-closed coverage
+
+- Added tests for missing counterfactual omit paths, offline cache misses, missing remote authorization, cached provenance mismatch, and patch verification on live and cached paths.
+- Coverage: 87.45% statements, 74.2% branches, 91.07% functions and 94.49% lines.
+- Raised coverage floors to 87% statements, 74% branches, 91% functions and 94% lines.
+- Code commit: `56df6f5`.
+- Verification: 325 Vitest checks with 3 opt-in skips and pnpm lint passed.
