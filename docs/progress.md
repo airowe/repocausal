@@ -1612,3 +1612,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test:coverage` (355 passed, 3 opt-in skips; 88.31% statements, 75.36% branches, 91.51% functions, 95.1% lines), `pnpm build`, `pnpm test:e2e` (22 passed).
 - Code commit: `f530a0a`.
 - Remaining external items: live PostgreSQL run for the new lifecycle SQL (PGlite passed), live IdP/device/cluster checks, and manual screen-reader review.
+
+## Lifecycle legacy compatibility
+
+- Fixed PostgreSQL repeated ingestion of pre-lifecycle rows by coalescing missing `escalations` to an empty JSON array.
+- Added a regression that inserts a legacy row without lifecycle fields and verifies repeated ingestion upgrades it safely.
+- Reran the opt-in live PostgreSQL incident and control-plane tests successfully against a disposable PostgreSQL 13 cluster (`27ee8df`).
