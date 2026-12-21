@@ -17,7 +17,7 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - Treat the audit at [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md) as the evidence baseline, not as permission to mark unavailable integrations complete.
 - A ticket resolves only when its question is answered with evidence. Product or deployment decisions must be made by the owner, not inferred by an agent.
 - Current baseline: 349 Vitest checks pass, 22 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
-- Active external blockers after the launch-profile decision: Docker daemon, Kubernetes cluster install, authorized device-provider execution and a human screen-reader session. OIDC/SAML and managed PITR are post-launch scope.
+- Active external blockers after the container, cluster and supply-chain verification: a human screen-reader/browser-zoom review, a tag-triggered release-workflow execution, authorized device-provider decision, and the final owner go/no-go decision. OIDC/SAML and managed PITR are post-launch scope.
 
 ## Decisions so far
 
