@@ -1475,3 +1475,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 86.3% statements, 73.08% branches, 90.34% functions and 93.6% lines.
 - Code commit: `ea4ae65`.
 - Verification: 307 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Replay guard selection coverage
+
+- Added tests for empty replay keys, PostgreSQL selection and hashed delivery keys, migration invocation, and file fallback.
+- Coverage: 86.47% statements, 73.23% branches, 90.52% functions and 93.75% lines.
+- Code commit: `e03e45d`.
+- Verification: 310 Vitest checks with 3 opt-in skips and pnpm lint passed.
