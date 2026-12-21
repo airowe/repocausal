@@ -59,16 +59,21 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-results.sarif
-      - name: Resolve scanned image digest
-        id: digest
-        run: echo "value=$(docker inspect --format='{{.Id}}' repocausal:scan)" >> "$GITHUB_OUTPUT"
       - name: Push scanned image
+        id: digest
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
+          first_tag=""
           while IFS= read -r tag; do
-            if [ -n "$tag" ]; then docker push "$tag"; fi
+            if [ -n "$tag" ]; then
+              first_tag="${first_tag:-$tag}"
+              docker push "$tag"
+            fi
           done <<< "$TAGS"
+          digest=$(docker buildx imagetools inspect "$first_tag" --format '{{.Manifest.Digest}}')
+          test -n "$digest"
+          echo "value=$digest" >> "$GITHUB_OUTPUT"
       - name: Generate SBOM
         uses: anchore/sbom-action@v0
         with:
