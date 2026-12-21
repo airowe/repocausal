@@ -1449,3 +1449,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 85.17% statements, 71.94% branches, 89.53% functions and 92.32% lines.
 - Code commit: `f10c75d`.
 - Verification: 299 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Autonomous review safety
+
+- Derived patch paths from both `patch.touchedFiles` and the unified diff, preventing an unsafe path from hiding behind an empty touched-file list.
+- Fixed the review decision so any warning forces `review` and `accept` requires all checks to pass.
+- Added tests for unsupported diagnoses, partial verification, patch/evidence divergence, context pressure, diff-embedded unsafe paths and test-impact coverage states.
+- Coverage: 85.69% statements, 72.78% branches, 89.62% functions and 92.92% lines.
+- Raised the branch coverage floor to 72%.
+- Code commit: `8f96dab`.
+- Verification: 303 Vitest checks with 3 opt-in skips and pnpm lint passed.
