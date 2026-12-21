@@ -1,0 +1,36 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ fromEnvironment: vi.fn() }));
+vi.mock("@/lib/persistence/postgres-coordination", () => ({ PostgresCoordination: { fromEnvironment: mocks.fromEnvironment } }));
+
+import { reserveRequest } from "@/lib/analysis/budget";
+
+const previous = { url: process.env.REPOCAUSAL_POSTGRES_URL, max: process.env.REPOCAUSAL_MAX_REQUESTS };
+beforeEach(() => {
+  mocks.fromEnvironment.mockReset();
+  process.env.REPOCAUSAL_POSTGRES_URL = "postgres://db/app";
+  process.env.REPOCAUSAL_MAX_REQUESTS = "100";
+});
+afterEach(() => {
+  if (previous.url === undefined) delete process.env.REPOCAUSAL_POSTGRES_URL; else process.env.REPOCAUSAL_POSTGRES_URL = previous.url;
+  if (previous.max === undefined) delete process.env.REPOCAUSAL_MAX_REQUESTS; else process.env.REPOCAUSAL_MAX_REQUESTS = previous.max;
+});
+
+describe("shared request budget", () => {
+  it("reserves a locked PostgreSQL slot using the ledger count as its seed", async () => {
+    const migrate = vi.fn(async () => undefined);
+    const reserve = vi.fn(async () => 40);
+    mocks.fromEnvironment.mockResolvedValue({ migrate, reserveRequest: reserve });
+    expect(await reserveRequest()).toBe(40);
+    expect(migrate).toHaveBeenCalledWith("postgres://db/app");
+    expect(reserve).toHaveBeenCalledWith(100, 39);
+  });
+
+  it("rejects invalid ceilings before touching a store", async () => {
+    process.env.REPOCAUSAL_MAX_REQUESTS = "0";
+    await expect(reserveRequest()).rejects.toThrow("positive integer");
+    process.env.REPOCAUSAL_MAX_REQUESTS = "not-a-number";
+    await expect(reserveRequest()).rejects.toThrow("positive integer");
+    expect(mocks.fromEnvironment).not.toHaveBeenCalled();
+  });
+});
