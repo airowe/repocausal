@@ -1459,3 +1459,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised the branch coverage floor to 72%.
 - Code commit: `8f96dab`.
 - Verification: 303 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## PostgreSQL incident lifecycle coverage
+
+- Extended PGlite coverage for archive listing, archive download, archive retention pruning, deletion of an empty tenant, duplicate merging and customer-key encrypted round trips.
+- Coverage: 86.24% statements, 73.03% branches, 90.25% functions and 93.53% lines.
+- Raised coverage floors to 86% statements, 73% branches, 90% functions and 93% lines.
+- Code commit: `74a128e`.
+- Verification: 304 Vitest checks with 3 opt-in skips and pnpm lint passed.
