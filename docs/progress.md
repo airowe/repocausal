@@ -1531,3 +1531,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 87.58% statements, 74.32% branches, 91.34% functions and 94.66% lines.
 - Code commit: `95bc3cc`.
 - Verification: 327 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## HTTP rate-limit enforcement coverage
+
+- Added tests for 429 responses and `Retry-After`, non-positive limit disabling, tenant-policy overrides, tenant-specific 429 output, independent tenant buckets and the exported check function.
+- Coverage: 87.64% statements, 74.4% branches, 91.34% functions and 94.7% lines.
+- Code commit: `2441776`.
+- Verification: 329 Vitest checks with 3 opt-in skips and pnpm lint passed.
