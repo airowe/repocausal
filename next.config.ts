@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
     "/*": runtimeTraceExcludes,
     "next-server": runtimeTraceExcludes
   },
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/next/dist/compiled/next-server/*.runtime.prod.js"]
+  },
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     root: process.cwd()

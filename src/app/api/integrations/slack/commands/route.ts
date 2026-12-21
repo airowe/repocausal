@@ -7,6 +7,7 @@ import { IncidentCommander } from "@/lib/commander/incident-commander";
 import { getQueueControl, setQueueControl } from "@/lib/jobs/control";
 import { cancelJob } from "@/lib/jobs/cancel";
 import { retryJob } from "@/lib/jobs/retry";
+import { createReplayGuard } from "@/lib/intake/replay-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
   if (Buffer.byteLength(raw) > MAX_BODY) return NextResponse.json({ error: "Slack command is too large." }, { status: 413 });
   const verified = verifySlackSignature(request.headers, raw);
   if (!verified.ok) return NextResponse.json({ error: verified.error }, { status: verified.status });
+  const replay = await (await createReplayGuard()).checkAndRemember(`slack:${request.headers.get("x-slack-request-timestamp")}:${request.headers.get("x-slack-signature")}`);
+  if (replay.duplicate) return NextResponse.json({ response_type: "ephemeral", text: "Duplicate Slack command delivery ignored." });
   const command = parseSlackCommand(raw);
   if (command.command !== "/rca") return NextResponse.json({ error: "Unsupported Slack command." }, { status: 400 });
   try {

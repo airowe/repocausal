@@ -300,6 +300,32 @@ test("independent Savant critic is visible with the verified repair", async ({ p
   await expect(page.getByText(/confidence/i).last()).toBeVisible();
 });
 
+test("HTTP authorization matrix rejects anonymous and viewer mutations and accepts admin", async ({ request }) => {
+  const anonymous = await request.patch("/api/inbox/aaaaaaaaaaaaaaaa", { data: { status: "triaged" } });
+  expect(anonymous.status()).toBe(401);
+  const anonymousAdmin = await request.get("/admin", { maxRedirects: 0 });
+  expect(anonymousAdmin.status()).toBe(307);
+
+  const viewerLogin = await request.post("/api/auth/login", { data: { token: "test-viewer-token" } });
+  expect(viewerLogin.status()).toBe(200);
+  expect(await viewerLogin.json()).toMatchObject({ role: "viewer" });
+  expect((await request.patch("/api/inbox/aaaaaaaaaaaaaaaa", { data: { status: "triaged" } })).status()).toBe(403);
+  expect((await request.get("/api/admin/tenant-policy")).status()).toBe(403);
+  expect((await request.get("/api/admin/team-map")).status()).toBe(403);
+
+  const adminLogin = await request.post("/api/auth/login", { data: { token: "test-inbox-token" } });
+  expect(adminLogin.status()).toBe(200);
+  expect(await adminLogin.json()).toMatchObject({ role: "admin" });
+  expect((await request.get("/api/admin/tenant-policy")).status()).toBe(200);
+  expect((await request.get("/api/admin/team-map")).status()).toBe(200);
+  expect((await request.get("/api/metrics")).status()).toBe(503);
+  const wrongTenant = await request.post("/api/webhooks/incidents?source=generic", {
+    headers: { authorization: "Bearer test-webhook-secret", "x-repocausal-tenant": "acme" },
+    data: { id: "wrong-tenant", title: "Must not ingest" }
+  });
+  expect(wrongTenant.status()).toBe(403);
+});
+
 test("incident inbox requires login and supports the incident lifecycle", async ({ page, request }) => {
   test.slow();
   const inboxDir = ".repocausal/e2e-inbox";

@@ -7,15 +7,16 @@ import { IncidentInbox } from "@/lib/intake/store";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 
 let root = "";
-const previous = { inbox: process.env.REPOCAUSAL_INBOX_DIR, quarantine: process.env.REPOCAUSAL_QUARANTINE_DIR, secret: process.env.REPOCAUSAL_WEBHOOK_SECRET };
+const previous = { inbox: process.env.REPOCAUSAL_INBOX_DIR, quarantine: process.env.REPOCAUSAL_QUARANTINE_DIR, secret: process.env.REPOCAUSAL_WEBHOOK_SECRET, replay: process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR };
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-crash-route-"));
   process.env.REPOCAUSAL_INBOX_DIR = path.join(root, "inbox");
   process.env.REPOCAUSAL_QUARANTINE_DIR = path.join(root, "quarantine");
   process.env.REPOCAUSAL_WEBHOOK_SECRET = "test-secret";
+  process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
 });
 afterEach(async () => {
-  for (const [key, value] of Object.entries({ REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_QUARANTINE_DIR: previous.quarantine, REPOCAUSAL_WEBHOOK_SECRET: previous.secret })) {
+  for (const [key, value] of Object.entries({ REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_QUARANTINE_DIR: previous.quarantine, REPOCAUSAL_WEBHOOK_SECRET: previous.secret, REPOCAUSAL_WEBHOOK_REPLAY_DIR: previous.replay })) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
   await fs.rm(root, { recursive: true, force: true });
@@ -51,6 +52,17 @@ describe("mobile crash route", () => {
   it("rejects an unauthenticated crash upload", async () => {
     const response = await POST(new Request("http://localhost/api/mobile/crashes", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
     expect(response.status).toBe(401);
+  });
+
+  it("rejects an exact replayed crash delivery", async () => {
+    const payload = { platform: "android", exception: { name: "IllegalStateException", message: "bad" }, stack_trace: "at a.b.a(Cart.kt:42)", release: "2.0.0" };
+    const request = () => new Request("http://localhost/api/mobile/crashes", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-secret" }, body: JSON.stringify(payload) });
+    const first = await POST(request());
+    const replay = await POST(request());
+    expect(first.status).toBe(202);
+    expect(replay.status).toBe(409);
+    const body = await first.json() as { incidentId: string };
+    expect(await new IncidentInbox().get(body.incidentId)).toMatchObject({ occurrences: 1 });
   });
 });
 

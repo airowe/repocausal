@@ -8,10 +8,10 @@ import { IncidentInbox } from "@/lib/intake/store";
 import { parseSlackIntent, slackCanApprove } from "@/lib/integrations/slack";
 
 let root = "";
-const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.REPOCAUSAL_INBOX_DIR, tenants: process.env.REPOCAUSAL_SLACK_TEAM_TENANTS };
-beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-slack-")); process.env.SLACK_SIGNING_SECRET = "slack-secret"; process.env.REPOCAUSAL_INBOX_DIR = root; process.env.REPOCAUSAL_SLACK_TEAM_TENANTS = JSON.stringify({ T1: "acme" }); });
+const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.REPOCAUSAL_INBOX_DIR, tenants: process.env.REPOCAUSAL_SLACK_TEAM_TENANTS, replays: process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR };
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-slack-")); process.env.SLACK_SIGNING_SECRET = "slack-secret"; process.env.REPOCAUSAL_INBOX_DIR = root; process.env.REPOCAUSAL_SLACK_TEAM_TENANTS = JSON.stringify({ T1: "acme" }); process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays"); });
 afterEach(async () => {
-  for (const [key, value] of Object.entries({ SLACK_SIGNING_SECRET: previous.secret, REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_SLACK_TEAM_TENANTS: previous.tenants })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  for (const [key, value] of Object.entries({ SLACK_SIGNING_SECRET: previous.secret, REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_SLACK_TEAM_TENANTS: previous.tenants, REPOCAUSAL_WEBHOOK_REPLAY_DIR: previous.replays })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -35,6 +35,18 @@ describe("Slack RCA command", () => {
     const body = commandBody("crash");
     const response = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: new Headers({ "content-type": "application/x-www-form-urlencoded", "x-slack-request-timestamp": String(Math.floor(Date.now() / 1000)), "x-slack-signature": "v0=bad" }), body }));
     expect(response.status).toBe(401);
+  });
+
+  it("ignores an exact replayed Slack delivery", async () => {
+    const body = commandBody("Checkout crashes on rotate repo:mobile/checkout service:checkout severity:critical");
+    const timestamp = Math.floor(Date.now() / 1000);
+    const headers = sign(body, timestamp);
+    const first = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers, body }));
+    const replay = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(body, timestamp), body }));
+    expect(first.status).toBe(200);
+    expect(replay.status).toBe(200);
+    expect((await replay.json() as { text: string }).text).toContain("Duplicate Slack command delivery ignored");
+    expect(await new IncidentInbox(root).list(10, { tenant: "acme" })).toHaveLength(1);
   });
 
   it("parses Huse approval and status intents without treating them as intake", () => {

@@ -10,7 +10,7 @@ export default defineConfig({
     trace: "on-first-retry"
   },
   webServer: {
-    command: "REPOCAUSAL_INBOX_TOKEN=test-inbox-token REPOCAUSAL_SESSION_SECRET=test-session-secret-at-least-24-chars REPOCAUSAL_WEBHOOK_SECRET=test-webhook-secret REPOCAUSAL_INBOX_DIR=.repocausal/e2e-inbox REPOCAUSAL_SLACK_WEBHOOK_URL=https://hooks.example/slack pnpm dev --port 3210",
+    command: "REPOCAUSAL_INBOX_TOKEN=test-inbox-token REPOCAUSAL_VIEWER_TOKEN=test-viewer-token REPOCAUSAL_SESSION_SECRET=test-session-secret-at-least-24-chars REPOCAUSAL_WEBHOOK_SECRET=test-webhook-secret REPOCAUSAL_INBOX_DIR=.repocausal/e2e-inbox REPOCAUSAL_SLACK_WEBHOOK_URL=https://hooks.example/slack pnpm dev --port 3210",
     url: "http://localhost:3210",
     reuseExistingServer: false,
     timeout: 120_000

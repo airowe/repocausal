@@ -25,5 +25,7 @@ COPY --from=builder --chown=node:node /app/data ./data
 COPY --from=builder --chown=node:node /app/benchmarks ./benchmarks
 RUN mkdir -p /app/.repocausal/inbox && chown -R node:node /app/.repocausal
 USER 1000:1000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 EXPOSE 3000
 CMD ["node","server.js"]

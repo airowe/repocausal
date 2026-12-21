@@ -2,6 +2,10 @@
   "name": "repocausal",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "description": "Repository-scale root-cause analysis with SubQ Savant long-context reasoning.",
   "type": "module",
   "bin": {

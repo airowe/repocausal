@@ -35,14 +35,16 @@ describe("PostgreSQL pool facade", () => {
       await transaction.query("SELECT in_tx");
       return "result";
     })).resolves.toBe("result");
-    expect(pg.connection.query.mock.calls.map(([sql]) => sql)).toEqual(["BEGIN", "SELECT in_tx", "COMMIT"]);
+    const committed = pg.connection.query.mock.calls as unknown as Array<[string]>;
+    expect(committed.map(([sql]) => sql)).toEqual(["BEGIN", "SELECT in_tx", "COMMIT"]);
     expect(pg.connection.release).toHaveBeenCalledTimes(1);
   });
 
   it("rolls back and releases when a transaction throws", async () => {
     const client = (await getSqlClient("postgres://db/app"))!;
     await expect(client.transaction!(async () => { throw new Error("boom"); })).rejects.toThrow("boom");
-    expect(pg.connection.query.mock.calls.map(([sql]) => sql)).toEqual(["BEGIN", "ROLLBACK"]);
+    const rolledBack = pg.connection.query.mock.calls as unknown as Array<[string]>;
+    expect(rolledBack.map(([sql]) => sql)).toEqual(["BEGIN", "ROLLBACK"]);
     expect(pg.connection.release).toHaveBeenCalledTimes(1);
   });
 

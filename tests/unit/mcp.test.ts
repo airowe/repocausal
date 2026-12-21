@@ -44,7 +44,7 @@ describe("RepoCausal MCP server", () => {
   it("handles ping, notifications and invalid JSON-RPC requests", async () => {
     expect(await handleMcpRequest({ jsonrpc: "2.0", id: 10, method: "ping" })).toEqual({ jsonrpc: "2.0", id: 10, result: {} });
     expect(await handleMcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
-    expect(await handleMcpRequest({ jsonrpc: "1.0", id: 11, method: "ping" })).toMatchObject({ error: { code: -32600 } });
+    expect(await handleMcpRequest({ jsonrpc: "1.0", id: 11, method: "ping" } as never)).toMatchObject({ error: { code: -32600 } });
   });
 
   it("lists providers and reviews an incident inside the authorized root", async () => {

@@ -10,6 +10,8 @@ import { getIncidentStore } from "@/lib/intake/store-factory";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
 import { apiErrorResponse, publicError } from "@/lib/http/api-error";
+import { createReplayGuard } from "@/lib/intake/replay-guard";
+import { sha256 } from "@/lib/hash";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +44,8 @@ export async function POST(request: Request) {
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Crash payload is too large." }, { status: 413 });
   const authorization = verifyWebhookAuthorization(request.headers, raw);
   if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
+  const replay = await (await createReplayGuard()).checkAndRemember(`mobile-crash:${authorization.tenant}:body:${sha256(raw)}`);
+  if (replay.duplicate) return NextResponse.json({ error: "Duplicate mobile crash delivery.", expiresAt: replay.expiresAt }, { status: 409 });
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Crash payload is not valid JSON." }, { status: 400 }); }
   const parsed = CrashSchema.safeParse(payload);
