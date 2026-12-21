@@ -17,7 +17,7 @@ export default defineConfig({
       include: ["src/lib/**/*.ts"],
       thresholds: {
         statements: 85,
-        branches: 71,
+        branches: 72,
         functions: 89,
         lines: 92
       }

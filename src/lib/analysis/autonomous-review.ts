@@ -1,4 +1,5 @@
 import type { IncidentAnalysis } from "@/lib/contracts";
+import { parseDiffPaths } from "./verify-analysis";
 
 export type ReviewDecision = "accept" | "review" | "reject";
 export type ReviewStatus = "pass" | "warn" | "fail";
@@ -92,7 +93,7 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
     check("evidence-provenance", "Evidence provenance", "pass", "Every accepted evidence path appears in the context receipt.", 8);
   }
 
-  const diffPaths = analysis.patch.touchedFiles;
+  const diffPaths = [...new Set([...analysis.patch.touchedFiles, ...parseDiffPaths(analysis.patch.diff)])];
   if (!analysis.patch.diff.trim()) {
     check("patch-present", "Repair present", "fail", "No unified diff was proposed.", 25);
     finding("patch-missing", "high", "No repair to review", "The analysis explains a cause but does not propose a patch.", "Ask for a minimal patch or leave the incident as diagnosis-only.");
@@ -172,7 +173,7 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
   risk = Math.min(100, Math.round(risk));
   const decision: ReviewDecision = findings.some((item) => item.severity === "critical") || risk >= 60
     ? "reject"
-    : risk >= 20 || checks.some((item) => item.status === "fail")
+    : risk >= 20 || checks.some((item) => item.status !== "pass")
       ? "review"
       : "accept";
   const confidence = Math.max(0.05, Math.min(0.99, 1 - risk / 100));
