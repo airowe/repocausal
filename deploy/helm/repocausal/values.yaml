@@ -1,4 +1,5 @@
 replicaCount: 1
+# Supported first-launch profile is one replica with token authentication.
 # Multiple replicas are blocked by default because some runtime state is still file-backed.
 # Set true only after every shared-state dependency has been made multi-instance-safe and verified.
 replicaSafety:

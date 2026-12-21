@@ -17,23 +17,25 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - Treat the audit at [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md) as the evidence baseline, not as permission to mark unavailable integrations complete.
 - A ticket resolves only when its question is answered with evidence. Product or deployment decisions must be made by the owner, not inferred by an agent.
 - Current baseline: 349 Vitest checks pass, 22 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
-- Known external blockers at charting time: Docker daemon, Kubernetes cluster, live OIDC/SAML provider configuration, authorized device-provider execution, managed PostgreSQL PITR credentials, and a human screen-reader session.
+- Active external blockers after the launch-profile decision: Docker daemon, Kubernetes cluster install, authorized device-provider execution and a human screen-reader session. OIDC/SAML and managed PITR are post-launch scope.
 
 ## Decisions so far
 
 <!-- One line per closed ticket, added only when a ticket is actually resolved. -->
-None yet.
+- [Choose the launch topology and identity baseline](tickets/01-launch-topology-and-identity-baseline.md) — First launch is single-replica self-hosted with token authentication and optional PostgreSQL; OIDC/SAML and multi-replica HA are deferred.
+- [Choose and drill the production recovery target](tickets/04-choose-and-drill-production-recovery-target.md) — Optional PostgreSQL uses verified logical backup/restore; managed PITR and provider RPO/RTO are deferred.
 
 ## Not yet specified
 
-- Exact production PostgreSQL provider and recovery objectives, pending the launch topology decision.
-- Whether enterprise SSO and multi-replica operation are launch commitments or post-launch capabilities, pending the topology and identity decision.
 - Which device-cloud providers are supported launch integrations versus experimental adapters, pending the device-provider scope decision.
 - Whether first-party telemetry adapters and inbox-to-PR creation are launch requirements or fast followers, pending product scope.
 - Release signing and publication requirements for the chosen distribution channel, pending the release workflow decision.
 
 ## Out of scope
 
+- First-launch OIDC/SAML and live IdP interoperability. The selected launch identity mode is token authentication.
+- Multi-replica HA and shared CLI test-environment state. The first launch is single-replica; the Helm guard stays enabled.
+- Managed PostgreSQL point-in-time recovery and provider-specific RPO/RTO for the optional database. Local logical backup/restore is verified.
 - Replacing the modular monolith with a multi-service architecture before launch.
 - Adding new model vendors or changing RepoCausal’s core investigation mission.
 - Treating fake-runner or mock-provider tests as live integration proof.

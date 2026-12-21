@@ -3,10 +3,8 @@ title: Make the launch go/no-go decision
 labels: [wayfinder:grilling, priority:release-blocker]
 status: open
 blocked_by:
-  - 01-launch-topology-and-identity-baseline.md
   - 02-rebuild-and-smoke-final-docker-image.md
   - 03-install-helm-chart-in-real-cluster.md
-  - 04-choose-and-drill-production-recovery-target.md
   - 06-complete-manual-accessibility-review.md
   - 09-verify-release-workflow-and-supply-chain.md
 ---
@@ -28,3 +26,8 @@ Evidence needed in the resolution:
 
 - No go/no-go decision yet. Release tickets 01-04, 06 and 09 still require owner decisions or unavailable external environments.
 - Local verification passes: 349 Vitest checks, 22 Playwright checks, live PostgreSQL recovery drills, Helm lint/render/kubeconform, actionlint and Hadolint.
+
+
+## Evidence update (2026-12-21)
+
+The owner selected the single-replica self-hosted, token-auth, optional-PostgreSQL launch profile. This closes ticket 01 and removes live OIDC/SAML, multi-replica test-environment sharing and managed PITR from the first-launch scope. Remaining release evidence is the final image rebuild/smoke, Helm cluster install, manual accessibility review and release-workflow verification.

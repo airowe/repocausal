@@ -1,7 +1,7 @@
 ---
 title: Choose and drill the production PostgreSQL recovery target
 labels: [wayfinder:grilling, priority:release-blocker]
-status: open
+status: closed
 blocked_by: [01-launch-topology-and-identity-baseline.md]
 ---
 
@@ -23,3 +23,8 @@ Evidence needed in the resolution:
 - Disposable local PostgreSQL 13 cluster: `postgres-live.test.ts` and `postgres-control-plane-live.test.ts` passed.
 - Backups: custom-format archives of 25,270-26,131 bytes; a sentinel row survived backup while a post-backup mutation was removed after restore.
 - Local logical backup/restore is verified. Managed PITR, RPO/RTO selection and customer-key custody remain owner/provider decisions.
+
+
+## Resolution (2026-12-21)
+
+The first launch uses the filesystem by default. Optional PostgreSQL operators are supported by the verified logical backup and checksummed restore workflow (`pnpm cli postgres backup/restore`), with key custody kept separate. Managed point-in-time recovery and provider-specific RPO/RTO are deferred post-launch and remain operator responsibilities.

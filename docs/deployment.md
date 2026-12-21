@@ -1,5 +1,15 @@
 # Deployment
 
+## Supported launch profile
+
+The first supported launch profile is **single replica, self-hosted, token authentication, with filesystem storage by default and optional PostgreSQL**.
+
+- Configure `REPOCAUSAL_INBOX_TOKEN` for admin access and optionally `REPOCAUSAL_VIEWER_TOKEN` for read-only access.
+- Keep `REPOCAUSAL_SESSION_SECRET` at least 24 characters and inject it from a secret manager.
+- Filesystem mode stores state under `/app/.repocausal`. Optional PostgreSQL is enabled with `REPOCAUSAL_POSTGRES_URL`.
+- OIDC/SAML, multiple replicas, autoscaling and shared CLI test-environment state are post-launch capabilities and are not first-launch claims.
+- Keep the Helm replica guard enabled. Do not set `replicaSafety.allowUnsafeMultiReplica=true` for the supported first-launch profile.
+
 ## Docker
 
 Build the application image from the repository root.
@@ -14,7 +24,7 @@ docker run --rm -p 3000:3000 \
   repocausal:local
 ```
 
-The container runs as the non-root `node` user. Mount persistent storage at `/app/.repocausal` for inbox records, evidence and quarantine.
+The container runs as non-root UID/GID `1000:1000` (`node`). Mount persistent storage at `/app/.repocausal` for inbox records, evidence and quarantine.
 
 ## Helm
 
@@ -60,7 +70,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
+The chart defaults to one replica, which is the supported first-launch topology. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 

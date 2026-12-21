@@ -1,7 +1,7 @@
 ---
 title: Choose the launch topology and identity baseline
 labels: [wayfinder:grilling, priority:release-blocker]
-status: open
+status: closed
 blocked_by: []
 ---
 
@@ -23,3 +23,8 @@ Evidence needed in the resolution:
 - Helm defaults to one replica and fails closed above one unless explicitly overridden.
 - Live local PostgreSQL incident and control-plane tests pass; OIDC/SAML provider environment variables are unset; `kubectl` is unavailable.
 - Recommended lowest-risk option for owner decision: single-replica self-hosted with token authentication and optional PostgreSQL. OIDC/SAML and multi-replica HA should be explicit post-launch commitments unless required by the target customer.
+
+
+## Resolution (2026-12-21)
+
+The owner chose **single-replica self-hosted deployment with token authentication and optional PostgreSQL**. OIDC/SAML, multi-replica HA and shared CLI test-environment state are post-launch work and are not first-launch claims. The Helm default remains one replica and the multi-replica guard remains enabled.
