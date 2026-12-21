@@ -32,3 +32,9 @@ Evidence needed in the resolution:
   - Helm templates: 0 misconfigurations
   - `public/zod-sources.json`: 0 secrets
 - Local HIGH/CRITICAL scan is clean. Cosign signing and an actual tag-triggered workflow run remain unverified.
+
+## Additional evidence (2026-12-21)
+
+- Cosign v3.1.7 generated an ephemeral key pair in `/tmp`, signed `/tmp/repocausal-sbom-check.json` into a 3,705-byte bundle, and `cosign verify-blob` returned `Verified OK`.
+- The release workflow was corrected so the image is built and scanned locally before any GHCR push. SBOM generation, Cosign signing and attestation now use the digest of the scanned image.
+- actionlint passes after the workflow change. The tag-triggered release workflow itself still has not run because publishing has not been authorized.

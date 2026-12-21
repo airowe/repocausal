@@ -1578,3 +1578,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Downloaded Trivy v0.77.0 into `/tmp` and scanned the repository, pnpm lockfile, Dockerfile and Helm templates with the HIGH/CRITICAL vulnerability, secret and misconfiguration scanners.
 - Result: 0 HIGH/CRITICAL vulnerabilities, 0 secrets and 0 misconfigurations.
 - Cosign signing and a real tag-triggered release workflow run remain external release checks.
+
+## Release workflow safety
+
+- Fixed `.github/workflows/release.yml` so Trivy scans the locally built image before any push to GHCR.
+- Resolved the scanned image digest locally and used it for SBOM, Cosign signing and attestation.
+- Verified Cosign v3.1.7 with an ephemeral `/tmp` key: SBOM signature bundle created and `verify-blob` returned `Verified OK`.
+- actionlint passed after the workflow change.
+- Code commit: `1c037db`.
