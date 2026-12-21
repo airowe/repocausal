@@ -1396,3 +1396,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 83.74% statements, 70.77% branches, 87.81% functions and 90.7% lines.
 - Code commit: `df7e237`.
 - Verification: 284 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Savant client failure coverage
+
+- Added tests for transient retry, non-retryable HTTP failure, timeout retry and exhaustion, malformed JSON, schema-invalid output, missing output messages and absent usage fields.
+- Coverage: 84.24% statements, 71.39% branches, 87.99% functions and 91.25% lines.
+- Raised coverage floors to 84% statements, 71% branches, 87% functions and 91% lines.
+- Code commit: `514711e`.
+- Verification: 289 Vitest checks with 3 opt-in skips and pnpm lint passed.
