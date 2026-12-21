@@ -1,0 +1,25 @@
+---
+title: Make the launch go/no-go decision
+labels: [wayfinder:grilling, priority:release-blocker]
+status: open
+blocked_by:
+  - 01-launch-topology-and-identity-baseline.md
+  - 02-rebuild-and-smoke-final-docker-image.md
+  - 03-install-helm-chart-in-real-cluster.md
+  - 04-choose-and-drill-production-recovery-target.md
+  - 06-complete-manual-accessibility-review.md
+  - 09-verify-release-workflow-and-supply-chain.md
+---
+
+## Question
+
+Given the resolved topology, image, cluster, recovery, accessibility and release-workflow tickets, is RepoCausal approved for launch, and which limitations are accepted in writing?
+
+If every ticket listed above is resolved, decide which optional tickets (live OIDC/SAML, GitHub App publication, device providers, product fast followers) are launch commitments versus documented limitations. If a ticket is blocked by an unavailable environment, record it as a launch limitation rather than a pass.
+
+Evidence needed in the resolution:
+
+- Go or no-go decision.
+- Named accepted limitations.
+- Release tag/image/commit if approved.
+- Follow-up owner and date for each deferred item.
