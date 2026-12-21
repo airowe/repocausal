@@ -1545,3 +1545,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 87.81% statements, 74.62% branches, 91.43% functions and 94.82% lines.
 - Code commit: `93dbf5b`.
 - Verification: 333 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Shared session-revocation coverage
+
+- Added tests verifying hashed token, tenant and expiry delegation to PostgreSQL coordination, pruning, and the explicit local-file override.
+- Coverage: 87.96% statements, 74.77% branches, 91.43% functions and 94.95% lines.
+- Code commit: `4d0daa5`.
+- Verification: 335 Vitest checks with 3 opt-in skips and pnpm lint passed.
