@@ -1380,3 +1380,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 83.12% statements, 70.39% branches, 87.09% functions and 90.04% lines.
 - Code commit: `ebc9613`.
 - Verification: 279 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Runtime store selection coverage
+
+- Added direct tests for incident-store and job-queue factory selection, tenant-region routing, filesystem fallback and migration-once behavior.
+- Raised coverage floors to 83% statements, 70% branches, 87% functions and 90% lines.
+- Current coverage: 83.55% statements, 70.67% branches, 87.18% functions and 90.48% lines.
+- Code commit: `62436f8`.
+- Verification: 282 Vitest checks with 3 opt-in skips and pnpm lint passed.
