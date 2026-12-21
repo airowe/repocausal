@@ -1427,3 +1427,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised the function coverage floor to 89%.
 - Code commit: `e2a3059`.
 - Verification: 293 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Admin audit failure coverage
+
+- Added a test proving admin audit writes return a structured failure instead of throwing when the evidence-ledger target is invalid.
+- Coverage: 84.79% statements, 71.81% branches, 89.25% functions and 91.88% lines.
+- Code commit: `9f10db1`.
+- Verification: 294 Vitest checks with 3 opt-in skips and pnpm lint passed.
