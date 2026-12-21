@@ -57,7 +57,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Test impact map covering blast radius, impacted subsystems, protective tests, and the recommended command.
 - Independent Savant patch critiques for cached repairs, displayed separately from deterministic local review.
 - Isolated rollback simulator that generates a revert diff and verifies it red-to-green before proposing anything.
-- Experimental execution gateway, CLI only. The local checkout has run red to green. The OCI adapter has a recorded real Docker run, but the daemon is unavailable in the current environment. Revyl, Expo/EAS, CircleCI, and GitHub Actions adapters are tested against a fake runner only, and the external adapters require `--allow-external`. See [what is built](docs/provider-gateway.md).
+- Experimental execution gateway, CLI only. The local checkout has run red to green. The OCI adapter and production Docker image have been built and run locally, including a read-only-root container check. Revyl, Expo/EAS, CircleCI, and GitHub Actions adapters are tested against a fake runner only, and the external adapters require `--allow-external`. See [what is built](docs/provider-gateway.md).
 
 ### Context comparison and replay
 

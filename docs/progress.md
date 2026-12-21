@@ -1498,3 +1498,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Fixed a transient MCP integration-test timeout by giving provider probing an explicit 30-second bound.
 - Code commit: `501a543`.
 - Verification: 317 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Launch-readiness verification
+
+- Pinned `packageManager` to pnpm 10.28.2 and required Node 22.13 or newer.
+- Fixed standalone tracing to include Next server runtime files; the Docker image now starts and serves health, readiness, RC-02 workspace and viewer login with a read-only root filesystem as UID/GID 1000.
+- Added Slack and mobile-crash replay guards keyed by authenticated source, tenant and raw-body hash.
+- Added a live HTTP authorization matrix to Playwright.
+- Added a Node readiness `HEALTHCHECK` to the Dockerfile and raised the bundle budget to 430 KB for the measured 425.1 KB client bundle.
+- Code commit: `4138551`.
+- Verification: typecheck, lint, 320 Vitest checks with 3 opt-in skips, production build, 22 Playwright checks, live PostgreSQL incident and control-plane tests, live OCI test, Docker image build/run, Helm lint/render/kubeconform, actionlint and Hadolint all passed.

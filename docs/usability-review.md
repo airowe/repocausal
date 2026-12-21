@@ -49,7 +49,7 @@ Recommended onboarding test: give a developer only the README and a clean checko
 
 - Live PostgreSQL: verified with a disposable local PostgreSQL 13 cluster. The live adapter test passed, and a custom-format backup restored a sentinel table successfully.
 - Helm CLI: v4.3.3 linted and rendered the chart in a temporary location. Kubernetes cluster installation remains unavailable.
-- Docker daemon: unavailable.
+- Docker: verified locally on December 21. The production image built with pinned pnpm 10.28.2, ran as UID/GID 1000 with a read-only root filesystem, and returned `200` for health, readiness, workspace and viewer login. The live OCI contract also passed.
 - OIDC/SAML identity providers: no credentials or provider configuration available.
 - Device-cloud CLIs: Revyl and Expo/EAS are present, but no authorized device run was performed because that can require external accounts or incur cost.
 - Managed PostgreSQL point-in-time recovery: guidance is documented, but no managed database credentials were available for a restore exercise.
