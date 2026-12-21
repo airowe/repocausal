@@ -1442,3 +1442,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised statement and line floors to 85% and 92%.
 - Code commit: `a7e855f`.
 - Verification: 297 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Shared request-budget coverage
+
+- Added tests for PostgreSQL slot reservation using the ledger count as seed and for invalid ceiling rejection before store access.
+- Coverage: 85.17% statements, 71.94% branches, 89.53% functions and 92.32% lines.
+- Code commit: `f10c75d`.
+- Verification: 299 Vitest checks with 3 opt-in skips and pnpm lint passed.
