@@ -17,3 +17,9 @@ Evidence needed in the resolution:
 - Key-custody and restore target.
 - Exact backup and restore commands and results.
 - Verification of incidents, jobs, migrations and coordination records after restore.
+
+## Evidence (2026-12-21)
+
+- Disposable local PostgreSQL 13 cluster: `postgres-live.test.ts` and `postgres-control-plane-live.test.ts` passed.
+- Backups: custom-format archives of 25,270-26,131 bytes; a sentinel row survived backup while a post-backup mutation was removed after restore.
+- Local logical backup/restore is verified. Managed PITR, RPO/RTO selection and customer-key custody remain owner/provider decisions.

@@ -17,3 +17,8 @@ Evidence needed in the resolution:
 - Dry-run output.
 - Draft PR, inline comment and check-run results.
 - Confirmation that no secret appears in responses or logs.
+
+## Evidence (2026-12-21)
+
+- `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are unset.
+- Local GitHub App and CodeHost tests pass. No external app, PR, comment or check run was created. BLOCKED on installation credentials.

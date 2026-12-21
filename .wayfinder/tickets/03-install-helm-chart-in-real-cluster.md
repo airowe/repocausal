@@ -17,3 +17,9 @@ Evidence needed in the resolution:
 - Exact Helm values and install command.
 - Rendered resource status, pod readiness and health/readiness responses.
 - Any cluster-specific defect fixed, with tests.
+
+## Evidence (2026-12-21)
+
+- Helm v4.3.3: `helm lint` passed with only the optional icon recommendation.
+- `helm template` rendered default, governance and explicitly scaled configurations. kubeconform v0.8.0 validated 4/4 default, 8/8 governance, 5/5 scaled and 4/4 built-in ServiceMonitor resources with one CRD schema skipped.
+- `kubectl` is unavailable and no cluster context exists. BLOCKED until a Kubernetes environment is supplied.

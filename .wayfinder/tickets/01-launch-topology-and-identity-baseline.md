@@ -17,3 +17,9 @@ Evidence needed in the resolution:
 - Required authentication modes.
 - Required deployment topology.
 - Which other tickets become release blockers because of this choice.
+
+## Evidence (2026-12-21)
+
+- Helm defaults to one replica and fails closed above one unless explicitly overridden.
+- Live local PostgreSQL incident and control-plane tests pass; OIDC/SAML provider environment variables are unset; `kubectl` is unavailable.
+- Recommended lowest-risk option for owner decision: single-replica self-hosted with token authentication and optional PostgreSQL. OIDC/SAML and multi-replica HA should be explicit post-launch commitments unless required by the target customer.

@@ -23,3 +23,8 @@ Evidence needed in the resolution:
 - Named accepted limitations.
 - Release tag/image/commit if approved.
 - Follow-up owner and date for each deferred item.
+
+## Evidence (2026-12-21)
+
+- No go/no-go decision yet. Release tickets 01-04, 06 and 09 still require owner decisions or unavailable external environments.
+- Local verification passes: 349 Vitest checks, 22 Playwright checks, live PostgreSQL recovery drills, Helm lint/render/kubeconform, actionlint and Hadolint.

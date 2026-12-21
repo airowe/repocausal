@@ -17,3 +17,9 @@ Evidence needed in the resolution:
 - Health, readiness, workspace and login status codes.
 - Runtime UID/GID and read-only/tmpfs configuration.
 - Server logs showing no startup errors.
+
+## Evidence (2026-12-21)
+
+- Docker daemon probe: `Cannot connect to the Docker daemon at unix:///Users/adamrowe/.docker/run/docker.sock. Is the docker daemon running?`
+- A prior image build/run passed earlier in this session with read-only root and UID/GID 1000, but the latest source commit still needs a rebuild after the daemon is started.
+- BLOCKED until Docker is running.

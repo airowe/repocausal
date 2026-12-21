@@ -16,3 +16,8 @@ Evidence needed in the resolution:
 - Browser, assistive technology and viewport/zoom settings.
 - Every issue found, with severity and fix or accepted limitation.
 - Confirmation that the skip link, mobile navigation, graph nodes, dialogs and error announcements are usable.
+
+## Evidence (2026-12-21)
+
+- `pnpm test:e2e` passes 22 checks covering axe, structural names/labels/IDs/tab order, skip-link targeting, keyboard graph activation, dialog focus trap/restoration, mobile navigation, and 320/640-pixel reflow.
+- A real screen-reader session and human browser-zoom review cannot be performed by the agent. BLOCKED on a human reviewer.

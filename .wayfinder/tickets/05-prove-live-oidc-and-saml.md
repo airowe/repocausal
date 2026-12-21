@@ -18,3 +18,9 @@ Evidence needed in the resolution:
 - Role and tenant mapping observed in the session.
 - Revocation behavior after logout.
 - Exact configuration needed in deployment docs.
+
+## Evidence (2026-12-21)
+
+- OIDC/SAML provider variables are unset: no issuer, client credentials, SAML entity, ACS, IdP SSO URL, entity ID or certificate.
+- Local identity suite passes 18 checks across OIDC route/ID-token validation, SAML cache and GitHub App code.
+- Docker is unavailable and no local Keycloak/Dex/Hydra provider binary is installed. BLOCKED on provider credentials/configuration.

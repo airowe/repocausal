@@ -17,3 +17,9 @@ Evidence needed in the resolution:
 - Scanner and signer versions.
 - Exit status and artifact/attestation names.
 - Any required repository secret or permission change.
+
+## Evidence (2026-12-21)
+
+- actionlint passes the committed CI and release workflows. Hadolint passes the Dockerfile. `pnpm --silent sbom` generates CycloneDX 1.5 with 593 components.
+- Local Trivy and Cosign scanners are missing. The tag-triggered release workflow has not been executed because publication is not authorized in this environment.
+- BLOCKED on a safe dry-run/publish policy and scanner/signer availability.
