@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
 import { normalizeIncident } from "@/lib/intake/normalize";
+import { DataCipher } from "@/lib/security/data-cipher";
+import { randomBytes } from "node:crypto";
 
 describe("embedded PostgreSQL incident store", () => {
   it("runs migration, isolation, status, export and archive deletion", async () => {
@@ -31,9 +33,39 @@ describe("embedded PostgreSQL incident store", () => {
       expect(deleted.archivePath).toContain("repocausal_tenant_archives");
       expect(await store.exportTenant(tenant)).toHaveLength(0);
       const archiveId = deleted.archivePath!.split("/").at(-1)!;
+      expect(await store.listTenantArchives(tenant)).toMatchObject([{ id: archiveId, documentCount: 1 }]);
+      expect(await store.getTenantArchive(archiveId, tenant)).toMatchObject([{ tenant }]);
       expect(await store.restoreTenantArchive(archiveId, "other", "pglite")).toBeNull();
       expect(await store.restoreTenantArchive(archiveId, tenant, "pglite")).toMatchObject({ restored: 1, skipped: 0 });
       expect(await store.exportTenant(tenant)).toHaveLength(1);
+      await db.query("UPDATE repocausal_tenant_archives SET archived_at=now()-interval '10 days' WHERE id=$1", [archiveId]);
+      expect(await store.pruneTenantArchives(1, tenant)).toBe(1);
+      expect(await store.deleteTenant("no-such-tenant", "pglite")).toEqual({ deleted: 0, archivePath: null });
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("merges duplicates and round-trips customer-encrypted incidents", async () => {
+    const db = new PGlite();
+    const client: SqlClient = {
+      query: async (text, values) => {
+        const result = await db.query(text, values);
+        return { rows: result.rows as never, rowCount: result.affectedRows ?? null };
+      }
+    };
+    const tenant = `pglite-merge-${process.pid}`;
+    try {
+      const store = new PostgresIncidentStore(client, new DataCipher(randomBytes(32)));
+      await store.migrate();
+      const target = await store.ingest(normalizeIncident("generic", { id: "target", title: "Encrypted target" }), {}, tenant);
+      const source = await store.ingest(normalizeIncident("generic", { id: "source", title: "Encrypted source" }), {}, tenant);
+      expect((await store.get(target.id, tenant))?.title).toBe("Encrypted target");
+      const merged = await store.merge(source.id, target.id, "admin", tenant);
+      expect(merged?.occurrences).toBe(2);
+      expect((await store.get(source.id, tenant))?.mergedInto).toBe(target.id);
+      await expect(store.merge(source.id, target.id, "admin", tenant)).rejects.toThrow("already merged");
+      expect((await store.exportTenant(tenant)).length).toBe(2);
     } finally {
       await db.close();
     }
