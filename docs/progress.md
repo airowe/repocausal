@@ -1538,3 +1538,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 87.64% statements, 74.4% branches, 91.34% functions and 94.7% lines.
 - Code commit: `2441776`.
 - Verification: 329 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Rollback simulation coverage
+
+- Added tests for invalid rollback input, conflicted merge reverts, empty revert patches and failed red/green verification after a clean revert.
+- Coverage: 87.81% statements, 74.62% branches, 91.43% functions and 94.82% lines.
+- Code commit: `93dbf5b`.
+- Verification: 333 Vitest checks with 3 opt-in skips and pnpm lint passed.
