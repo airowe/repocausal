@@ -41,6 +41,37 @@ describe("RepoCausal MCP server", () => {
     expect(response?.error).toMatchObject({ code: -32601 });
   });
 
+  it("handles ping, notifications and invalid JSON-RPC requests", async () => {
+    expect(await handleMcpRequest({ jsonrpc: "2.0", id: 10, method: "ping" })).toEqual({ jsonrpc: "2.0", id: 10, result: {} });
+    expect(await handleMcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
+    expect(await handleMcpRequest({ jsonrpc: "1.0", id: 11, method: "ping" })).toMatchObject({ error: { code: -32600 } });
+  });
+
+  it("lists providers and reviews an incident inside the authorized root", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-mcp-review-"));
+    tempDirs.push(root);
+    await fs.copyFile(path.join(process.cwd(), "data/demo/RC-02.json"), path.join(root, "incident.json"));
+    const providers = await handleMcpRequest({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "list_providers", arguments: {} } }, root);
+    const providerText = (providers?.result as { content: Array<{ text: string }> }).content[0].text;
+    expect(providerText).toContain('"id": "local"');
+    const review = await handleMcpRequest({ jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "review_incident", arguments: { analysisPath: "incident.json" } } }, root);
+    expect((review?.result as { content: Array<{ text: string }> }).content[0].text).toContain('"decision": "accept"');
+    const outside = await handleMcpRequest({ jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "review_incident", arguments: { analysisPath: "../outside.json" } } }, root);
+    expect(outside?.error?.message).toContain("outside REPOCAUSAL_ROOT");
+  });
+
+  it("rejects missing or non-integer tool arguments", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-mcp-args-"));
+    tempDirs.push(root);
+    await fs.writeFile(path.join(root, "file.ts"), "export const x = 1;\n");
+    const missing = await handleMcpRequest({ jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "scan_repository", arguments: {} } }, root);
+    expect(missing?.error?.message).toContain("Missing string argument: repositoryPath");
+    const notDirectory = await handleMcpRequest({ jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "scan_repository", arguments: { repositoryPath: "file.ts" } } }, root);
+    expect(notDirectory?.error?.message).toContain("not a directory");
+    const badLine = await handleMcpRequest({ jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "ownership", arguments: { repositoryPath: ".", filePath: "file.ts", startLine: 1.5, endLine: 2 } } }, root);
+    expect(badLine?.error?.message).toContain("Missing integer argument: startLine");
+  });
+
   it("exports the audit ledger and searches tenant-scoped causal memory", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-mcp-state-"));
     tempDirs.push(root);
