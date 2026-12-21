@@ -1,0 +1,30 @@
+{
+  "id": "RC-07",
+  "title": "Refunded checkout session remains usable",
+  "category": "idempotency and session authorization",
+  "bugReport": "A refund webhook is accepted and duplicate delivery stays idempotent, but the checkout session can still be used after a refund. The session authorization path should reject sessions held by a refund while preserving webhook replay idempotency.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/refund-webhook.test.ts",
+  "expectedRootCause": { "filePath": "src/auth/session.ts", "startLine": 17, "endLine": 19 },
+  "expectedEvidence": [
+    { "filePath": "src/auth/session.ts", "startLine": 13, "endLine": 19 },
+    { "filePath": "src/webhooks/refunds.ts", "startLine": 4, "endLine": 8 },
+    { "filePath": "src/webhooks/idempotency.ts", "startLine": 1, "endLine": 4 }
+  ],
+  "expectedCausalHops": [
+    "the refund webhook checks the idempotency set and marks the event handled",
+    "markRefundHold returns a session with refundHold true",
+    "canUseCheckoutSession ignores refundHold and checks only expiry",
+    "the refunded checkout session remains usable"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": [],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

@@ -1,0 +1,1 @@
+Cached plans stop being served at their freshness cutoff, and the code comments promise that rows are kept one extra day before pruning. The prune cutoff currently equals the freshness cutoff, so rows are eligible for deletion immediately.

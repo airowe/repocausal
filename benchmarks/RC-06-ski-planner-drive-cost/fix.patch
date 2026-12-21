@@ -1,0 +1,12 @@
+diff --git a/src/estimate.ts b/src/estimate.ts
+--- a/src/estimate.ts
++++ b/src/estimate.ts
+@@ -10,7 +10,7 @@
+   if (!input.ownsGear) priced.push({ label: "Rentals", item: resort.rental });
+   if (input.wantsLesson) priced.push({ label: "Lessons", item: resort.lesson });
+   const miles = roadMiles(input.origin, resort);
+-  const driveCost = miles * DRIVE_COST_PER_MILE;
++  const driveCost = miles * 2 * DRIVE_COST_PER_MILE;
+   const lineItems: LineItem[] = [
+     ...priced.map(({ label, item }) => perPerson(label, item, input.partySize)),
+     { label: "Driving (round trip)", range: { low: driveCost, high: driveCost } }

@@ -1,0 +1,1 @@
+A refund webhook is accepted and the duplicate event is idempotent, but the checkout session can still be used after a refund. The session authorization path should reject sessions held by a refund while preserving webhook replay idempotency.

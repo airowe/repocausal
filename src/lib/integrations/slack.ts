@@ -69,6 +69,8 @@ export type SlackIntent =
   | { kind: "cancel"; incidentId: string }
   | { kind: "retry"; incidentId: string }
   | { kind: "assign"; incidentId: string; assignee: string }
+  | { kind: "ack"; incidentId: string; assignee?: string }
+  | { kind: "escalate"; incidentId: string; target?: string; reason?: string }
   | { kind: "note"; incidentId: string; note: string }
   | { kind: "open"; incidentId: string }
   | { kind: "severity"; incidentId: string; severity: "critical" | "high" | "medium" | "low" | "info" }
@@ -91,6 +93,10 @@ export function parseSlackIntent(text: string): SlackIntent {
   if (retry) return { kind: "retry", incidentId: retry[1] };
   const assign = /^assign\s+([A-Za-z0-9._-]+)\s+(\S+)$/i.exec(value);
   if (assign) return { kind: "assign", incidentId: assign[1], assignee: assign[2] };
+  const ack = /^ack\s+([A-Za-z0-9._-]+)(?:\s+(\S+))?$/i.exec(value);
+  if (ack) return { kind: "ack", incidentId: ack[1], ...(ack[2] ? { assignee: ack[2] } : {}) };
+  const escalate = /^escalate\s+([A-Za-z0-9._-]+)(?:\s+(\S+))?(?:\s+([\s\S]+))?$/i.exec(value);
+  if (escalate) return { kind: "escalate", incidentId: escalate[1], ...(escalate[2] ? { target: escalate[2] } : {}), ...(escalate[3] ? { reason: escalate[3].trim() } : {}) };
   const note = /^note\s+([A-Za-z0-9._-]+)\s+([\s\S]+)$/i.exec(value);
   if (note) return { kind: "note", incidentId: note[1], note: note[2].trim() };
   const open = /^open\s+([A-Za-z0-9._-]+)$/i.exec(value);

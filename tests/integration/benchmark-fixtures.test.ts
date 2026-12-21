@@ -11,7 +11,7 @@ const root = process.cwd();
 describe("benchmark fixtures", () => {
   it("each case fails before the known-good patch and passes after it", async () => {
     const directories = (await fs.readdir(path.join(root, "benchmarks"))).filter((name) => name.startsWith("RC-")).sort();
-    expect(directories).toHaveLength(5);
+    expect(directories).toHaveLength(8);
     for (const directory of directories) {
       const caseDirectory = path.join(root, "benchmarks", directory);
       const manifest = BenchmarkCaseManifestSchema.parse(JSON.parse(await fs.readFile(path.join(caseDirectory, "case.json"), "utf8")));

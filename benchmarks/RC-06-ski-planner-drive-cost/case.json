@@ -1,0 +1,30 @@
+{
+  "id": "RC-06",
+  "title": "Round-trip driving cost charges only one leg",
+  "category": "unit conversion and cost calculation",
+  "bugReport": "The trip estimate labels the driving line as a round trip, but the amount only charges one leg. The ski-planner estimate should include both outbound and return driving cost while keeping the displayed road mileage as a one-way distance.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/estimate.test.ts",
+  "expectedRootCause": { "filePath": "src/estimate.ts", "startLine": 12, "endLine": 16 },
+  "expectedEvidence": [
+    { "filePath": "src/estimate.ts", "startLine": 12, "endLine": 16 },
+    { "filePath": "src/geo.ts", "startLine": 14, "endLine": 16 },
+    { "filePath": "src/types.ts", "startLine": 7, "endLine": 9 }
+  ],
+  "expectedCausalHops": [
+    "estimateTrip calls roadMiles for the one-way distance",
+    "the driving line is labeled as a round trip",
+    "driveCost multiplies the distance by the per-mile cost only once",
+    "the returned estimate understates driving cost and the total"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": [],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

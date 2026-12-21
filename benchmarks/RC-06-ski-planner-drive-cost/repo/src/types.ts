@@ -1,0 +1,9 @@
+export type PriceRange = { low: number; high: number };
+export type Confidence = "verified" | "estimate";
+export type PricedItem = { range: PriceRange; confidence: Confidence; sourceUrl: string | null; capturedAt: string | null };
+export type Resort = { id: string; name: string; state: string; lat: number; lon: number; beginnerFriendly: boolean; liftTicket: PricedItem; rental: PricedItem; lesson: PricedItem };
+export type LatLon = { lat: number; lon: number };
+export type Skill = "first-time" | "beginner" | "intermediate";
+export type TripInput = { origin: LatLon; partySize: number; skill: Skill; ownsGear: boolean; wantsLesson: boolean };
+export type LineItem = { label: string; range: PriceRange };
+export type TripEstimate = { resortId: string; resortName: string; roadMiles: number; lineItems: LineItem[]; total: PriceRange; confidence: Confidence };

@@ -1,0 +1,1 @@
+The trip estimate labels the driving line as a round trip, but the amount only charges one leg. The ski-planner estimate should include both outbound and return driving cost while keeping the displayed road mileage as a one-way distance.

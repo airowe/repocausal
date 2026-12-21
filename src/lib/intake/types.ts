@@ -18,6 +18,18 @@ export type IncidentSeverity = z.infer<typeof IncidentSeveritySchema>;
 export const MobilePlatformSchema = z.enum(["ios", "android", "react-native", "flutter", "web", "unknown"]);
 export type MobilePlatform = z.infer<typeof MobilePlatformSchema>;
 
+export const IncidentStatusSchema = z.enum(["new", "triaged", "investigating", "resolved", "ignored"]);
+export type IncidentStatus = z.infer<typeof IncidentStatusSchema>;
+
+export const IncidentEscalationSchema = z.object({
+  id: z.string(),
+  at: z.string(),
+  by: z.string(),
+  target: z.string(),
+  reason: z.string().nullable()
+});
+export type IncidentEscalation = z.infer<typeof IncidentEscalationSchema>;
+
 export const IncidentLinkSchema = z.object({
   label: z.string(),
   url: z.string().url()
@@ -52,12 +64,17 @@ export const StoredIncidentSchema = IncidentSignalSchema.extend({
   lastSeenAt: z.string(),
   occurrences: z.number().int().positive(),
   events: z.array(z.object({ id: z.string(), at: z.string(), rawPayloadHash: z.string(), externalId: z.string() })).default([]),
-  status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
+  status: IncidentStatusSchema,
   mergedInto: z.string().nullable().default(null),
   assignee: z.string().nullable().default(null),
+  acknowledgedAt: z.string().nullable().default(null),
+  acknowledgedBy: z.string().nullable().default(null),
+  escalations: z.array(IncidentEscalationSchema).default([]),
+  resolvedAt: z.string().nullable().default(null),
+  resolvedBy: z.string().nullable().default(null),
   notes: z.array(z.object({ id: z.string(), at: z.string(), by: z.string(), body: z.string() })).default([]),
   statusHistory: z.array(z.object({
-    status: z.enum(["new", "triaged", "investigating", "resolved", "ignored"]),
+    status: IncidentStatusSchema,
     at: z.string(),
     by: z.string()
   })).default([]),

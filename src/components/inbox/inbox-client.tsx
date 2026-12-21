@@ -40,6 +40,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const [collaboration, setCollaboration] = useState(false);
   const [tagKey, setTagKey] = useState("");
   const [tagValue, setTagValue] = useState("");
+  const [escalationTarget, setEscalationTarget] = useState("");
+  const [escalationReason, setEscalationReason] = useState("");
   const canRespond = role === "responder" || role === "admin";
   const savedViews = parseSavedViews(useSyncExternalStore(subscribeSavedViews, savedViewsSnapshot, serverSavedViewsSnapshot));
   const sources = useMemo(() => [...new Set(items.map((incident) => incident.source))].sort(), [items]);
@@ -127,6 +129,52 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       const payload = await response.json() as { incident?: StoredIncident; error?: string };
       if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Update failed with ${response.status}`);
       setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStatusUpdating(null);
+    }
+  }
+
+  async function acknowledgeSelected() {
+    if (!selected || !canRespond || selected.acknowledgedAt) return;
+    setStatusUpdating("acknowledge");
+    setActionError(null);
+    try {
+      const assignee = (assigneeDraft ?? selected.assignee ?? "").trim();
+      const response = await fetch(`/api/inbox/${selected.id}/acknowledge`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(assignee ? { assignee } : {})
+      });
+      const payload = await response.json() as { incident?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Acknowledge failed with ${response.status}`);
+      setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+      setAssigneeDraft(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStatusUpdating(null);
+    }
+  }
+
+  async function escalateSelected() {
+    if (!selected || !canRespond || !escalationTarget.trim()) return;
+    setStatusUpdating("escalate");
+    setActionError(null);
+    try {
+      const reason = escalationReason.trim();
+      const response = await fetch(`/api/inbox/${selected.id}/escalate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: escalationTarget.trim(), ...(reason ? { reason } : {}) })
+      });
+      const payload = await response.json() as { incident?: StoredIncident; error?: string };
+      if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Escalation failed with ${response.status}`);
+      setItems((current) => current.map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+      setEscalationTarget("");
+      setEscalationReason("");
+      setAssigneeDraft(null);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -333,8 +381,8 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
             </div>
             {selectedIds.length > 0 && <div className="flex items-center gap-1 border-b border-line bg-amber/[0.04] px-2 py-1.5 text-[8px] text-amber"><span className="mr-auto">{selectedIds.length} selected</span><button disabled={!canRespond} onClick={() => bulkUpdate("triaged")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Triage</button><button disabled={!canRespond} onClick={() => bulkUpdate("resolved")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Resolve</button><button disabled={!canRespond} onClick={() => bulkUpdate("ignored")} className="rounded border border-line px-1.5 py-0.5 text-muted hover:text-ink">Dismiss</button><button aria-label="Clear selection" onClick={() => setSelectedIds([])} className="rounded px-1 text-faint hover:text-ink">×</button></div>}
             <div className="min-h-0 flex-1 overflow-auto">
-              {visible.items.map((incident) => (
-                <div key={incident.id} className={cn("flex w-full items-start gap-1 border-b border-line py-2.5 pl-2 pr-3 hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
+              {visible.items.map((incident, incidentIndex) => (
+                <div key={`${incident.id}-${incidentIndex}`} className={cn("flex w-full items-start gap-1 border-b border-line py-2.5 pl-2 pr-3 hover:bg-white/[0.025]", selected?.id === incident.id && "bg-amber/[0.045]")}>
                 <input type="checkbox" aria-label={`Select incident ${incident.id}`} checked={selectedIds.includes(incident.id)} onChange={() => toggleSelected(incident.id)} className="mt-1 accent-amber" />
                 <button onClick={() => setSelectedId(incident.id)} className="min-w-0 flex-1 text-left">
                   <div className="flex items-center gap-1.5">
@@ -376,6 +424,11 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                     <div className="mono mt-1 text-[9px] text-faint">{selected.service ?? "unknown service"} · {selected.repositoryHint ?? "no repository hint"} · last seen {new Date(selected.lastSeenAt).toLocaleString()}</div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {!selected.acknowledgedAt && (
+                      <Button aria-label="Acknowledge incident" variant="amber" size="sm" disabled={!canRespond || statusUpdating !== null} onClick={acknowledgeSelected}>
+                        {statusUpdating === "acknowledge" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Acknowledge
+                      </Button>
+                    )}
                     {(["triaged", "investigating", "resolved", "ignored"] as const).map((status) => (
                       <Button key={status} aria-pressed={selected.status === status} variant={selected.status === status ? "amber" : "secondary"} size="sm" disabled={!canRespond || statusUpdating !== null} onClick={() => updateStatus(status)}>
                         {statusUpdating === status ? <Loader2 className="animate-spin" /> : null}{status}
@@ -392,6 +445,52 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 {notifyDecision && <div aria-live="polite" className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[9px] text-muted"><span className="mono uppercase text-amber">{notifyDecision.decision}</span> · sinks {notifyDecision.sinkIds.join(", ") || "none"} · {notifyDecision.reasons.join("; ")}</div>}
                 {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
 
+                <section aria-label="On-call lifecycle" className="mt-4 rounded-lg border border-line bg-panel p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">On-call lifecycle</h2>
+                    <div className="flex items-center gap-1">
+                      <Badge variant={selected.acknowledgedAt ? "green" : "amber"}>{selected.acknowledgedAt ? "Acknowledged" : "Unacknowledged"}</Badge>
+                      {selected.resolvedAt && <Badge variant="outline">Resolved</Badge>}
+                    </div>
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded border border-line bg-[#0a0d12] p-2">
+                      <div className="text-[8px] uppercase tracking-[0.08em] text-faint">Acknowledgement</div>
+                      <div className="mono mt-1 text-[9px] text-muted">{selected.acknowledgedAt ? `${selected.acknowledgedBy ?? "responder"} · ${new Date(selected.acknowledgedAt).toLocaleString()}` : "Not acknowledged"}</div>
+                    </div>
+                    <div className="rounded border border-line bg-[#0a0d12] p-2">
+                      <div className="text-[8px] uppercase tracking-[0.08em] text-faint">Resolution</div>
+                      <div className="mono mt-1 text-[9px] text-muted">{selected.resolvedAt ? `${selected.resolvedBy ?? "responder"} · ${new Date(selected.resolvedAt).toLocaleString()}` : "Not resolved"}</div>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <label className="text-[8px] uppercase tracking-[0.08em] text-faint">Escalation target
+                      <input aria-label="Escalation target" value={escalationTarget} onChange={(event) => setEscalationTarget(event.target.value)} disabled={!canRespond || statusUpdating !== null} placeholder="secondary@example.com or @team" className="mono mt-1 h-7 w-full rounded border border-line bg-[#080b0f] px-2 text-[9px] text-ink normal-case tracking-normal focus:border-line-strong focus:outline-none" />
+                    </label>
+                    <label className="text-[8px] uppercase tracking-[0.08em] text-faint">Reason
+                      <input aria-label="Escalation reason" value={escalationReason} onChange={(event) => setEscalationReason(event.target.value)} disabled={!canRespond || statusUpdating !== null} placeholder="Optional context" className="mono mt-1 h-7 w-full rounded border border-line bg-[#080b0f] px-2 text-[9px] text-ink normal-case tracking-normal focus:border-line-strong focus:outline-none" />
+                    </label>
+                    <Button variant="secondary" size="sm" className="self-end" disabled={!canRespond || statusUpdating !== null || !escalationTarget.trim()} onClick={escalateSelected}>
+                      {statusUpdating === "escalate" ? <Loader2 className="animate-spin" /> : null} Escalate
+                    </Button>
+                  </div>
+                  <div className="mt-3 border-t border-line pt-2">
+                    <div className="text-[8px] uppercase tracking-[0.08em] text-faint">Escalation history</div>
+                    {selected.escalations.length > 0 ? (
+                      <div className="mt-1 space-y-1">
+                        {selected.escalations.slice().reverse().map((escalation, escalationIndex) => (
+                          <div key={`${escalation.id}-${escalationIndex}`} className="flex flex-wrap items-center gap-2 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px] text-muted">
+                            <span className="mono text-faint">{new Date(escalation.at).toLocaleString()}</span>
+                            <span className="text-amber">Escalated to {escalation.target}</span>
+                            <span className="text-faint">by {escalation.by}</span>
+                            {escalation.reason && <span>· {escalation.reason}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="mt-1 text-[9px] text-faint">No escalations recorded.</p>}
+                  </div>
+                </section>
+
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Collaboration</h2><Badge variant="outline">{selected.assignee ?? "unassigned"}</Badge></div>
                   <div className="mt-2 flex gap-2">
@@ -399,7 +498,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                     <Button variant="secondary" size="sm" disabled={!canRespond || collaboration} onClick={() => collaborate({ assignee: (assigneeDraft ?? selected.assignee ?? "").trim() || null })}>Assign</Button>
                   </div>
                   <div className="mt-3 max-h-32 space-y-1 overflow-auto">
-                    {selected.notes.length > 0 ? selected.notes.slice().reverse().map((note) => <div key={note.id} className="rounded border border-line bg-[#0a0d12] px-2 py-1.5"><div className="flex justify-between text-[8px] text-faint"><span>{note.by}</span><span>{new Date(note.at).toLocaleString()}</span></div><p className="mt-1 whitespace-pre-wrap text-[9px] leading-4 text-muted">{note.body}</p></div>) : <p className="text-[9px] text-faint">No notes yet.</p>}
+                    {selected.notes.length > 0 ? selected.notes.slice().reverse().map((note, noteIndex) => <div key={`${note.id}-${noteIndex}`} className="rounded border border-line bg-[#0a0d12] px-2 py-1.5"><div className="flex justify-between text-[8px] text-faint"><span>{note.by}</span><span>{new Date(note.at).toLocaleString()}</span></div><p className="mt-1 whitespace-pre-wrap text-[9px] leading-4 text-muted">{note.body}</p></div>) : <p className="text-[9px] text-faint">No notes yet.</p>}
                   </div>
                   <div className="mt-3 border-t border-line pt-2">
                     <div className="text-[8px] uppercase tracking-[0.08em] text-faint">Tags</div>
@@ -419,15 +518,15 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Incident timeline</h2><Badge variant="outline">{timeline.length} events</Badge></div>
                   <div className="mt-2 max-h-56 space-y-1 overflow-auto">
-                    {timeline.length ? timeline.map((item) => <div key={item.id} className="grid gap-1 rounded border border-line bg-[#0a0d12] px-2 py-1.5 text-[9px] sm:grid-cols-[90px_80px_minmax(0,1fr)]"><span className="mono text-faint">{new Date(item.at).toLocaleString()}</span><span className={item.kind === "note" ? "text-cyan" : item.kind === "signal" ? "text-amber" : "text-green"}>{item.kind}</span><span className="text-muted"><span className="mono text-faint">{item.actor} </span>{item.text}</span></div>) : <p className="text-[9px] text-faint">No timeline events recorded.</p>}
+                    {timeline.length ? timeline.map((item, timelineIndex) => <div key={`${item.id}-${timelineIndex}`} className="grid gap-1 rounded border border-line bg-[#0a0d12] px-2 py-1.5 text-[9px] sm:grid-cols-[90px_80px_minmax(0,1fr)]"><span className="mono text-faint">{new Date(item.at).toLocaleString()}</span><span className={item.kind === "note" ? "text-cyan" : item.kind === "signal" ? "text-amber" : "text-green"}>{item.kind}</span><span className="text-muted"><span className="mono text-faint">{item.actor} </span>{item.text}</span></div>) : <p className="text-[9px] text-faint">No timeline events recorded.</p>}
                   </div>
                 </section>
 
                 <section className="mt-4 rounded-lg border border-line bg-panel p-4">
                   <div className="flex items-center justify-between"><h2 className="text-[10px] uppercase tracking-[0.1em] text-faint">Grouping</h2><span className="mono text-[8px] text-faint">{selected.events.length} recorded events</span></div>
                   <div className="mt-2 max-h-44 space-y-1 overflow-auto">
-                    {selected.events.length > 0 ? selected.events.map((event) => (
-                      <label key={event.id} className="flex items-center gap-2 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px]">
+                    {selected.events.length > 0 ? selected.events.map((event, eventIndex) => (
+                      <label key={`${event.id}-${eventIndex}`} className="flex items-center gap-2 rounded border border-line bg-[#0a0d12] px-2 py-1 text-[9px]">
                         <input type="checkbox" aria-label={`Select event ${event.id}`} checked={selectedEventIds.includes(event.id)} onChange={(change) => setSelectedEventIds((current) => change.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} disabled={!canRespond || grouping} className="accent-amber" />
                         <span className="mono text-muted">{event.id}</span>
                         <span className="text-faint">{event.externalId}</span>

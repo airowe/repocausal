@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHmac } from "node:crypto";
 import { POST } from "@/app/api/integrations/slack/commands/route";
 import { IncidentInbox } from "@/lib/intake/store";
+import { normalizeIncident } from "@/lib/intake/normalize";
 import { parseSlackIntent, slackCanApprove } from "@/lib/integrations/slack";
 
 let root = "";
@@ -60,6 +61,8 @@ describe("Slack RCA command", () => {
     expect(parseSlackIntent("cancel incident-123")).toEqual({ kind: "cancel", incidentId: "incident-123" });
     expect(parseSlackIntent("retry incident-123")).toEqual({ kind: "retry", incidentId: "incident-123" });
     expect(parseSlackIntent("assign incident-123 owner@example.com")).toEqual({ kind: "assign", incidentId: "incident-123", assignee: "owner@example.com" });
+    expect(parseSlackIntent("ack incident-123 owner@example.com")).toEqual({ kind: "ack", incidentId: "incident-123", assignee: "owner@example.com" });
+    expect(parseSlackIntent("escalate incident-123 db-oncall connection pool exhausted")).toEqual({ kind: "escalate", incidentId: "incident-123", target: "db-oncall", reason: "connection pool exhausted" });
     expect(parseSlackIntent("note incident-123 checked the cache path")).toEqual({ kind: "note", incidentId: "incident-123", note: "checked the cache path" });
     expect(parseSlackIntent("severity incident-123 critical")).toEqual({ kind: "severity", incidentId: "incident-123", severity: "critical" });
     expect(parseSlackIntent("open incident-123")).toEqual({ kind: "open", incidentId: "incident-123" });
@@ -68,5 +71,31 @@ describe("Slack RCA command", () => {
     expect(slackCanApprove("U1", "U1,U2")).toBe(true);
     expect(slackCanApprove("U3", "U1,U2")).toBe(false);
     expect(slackCanApprove("U1", undefined)).toBe(false);
+  });
+
+  it("acknowledges and escalates incidents through Slack with the approver allowlist", async () => {
+    const previousApprovers = process.env.REPOCAUSAL_SLACK_APPROVER_IDS;
+    process.env.REPOCAUSAL_SLACK_APPROVER_IDS = "U1";
+    try {
+      const incident = await new IncidentInbox(root).ingest(normalizeIncident("generic", { id: "slack-lifecycle", title: "Slack lifecycle incident" }), {}, "acme");
+      const timestamp = Math.floor(Date.now() / 1000);
+      const ackBody = commandBody(`ack ${incident.id} alice@example.com`);
+      const ack = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(ackBody, timestamp), body: ackBody }));
+      expect(ack.status).toBe(200);
+      expect((await ack.json() as { text: string }).text).toContain("acknowledged");
+      expect(await new IncidentInbox(root).get(incident.id, "acme")).toMatchObject({ status: "investigating", acknowledgedBy: "slack:ada", assignee: "alice@example.com" });
+
+      const escalateBody = commandBody(`escalate ${incident.id} db-oncall connection pool exhausted`);
+      const escalated = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(escalateBody, timestamp), body: escalateBody }));
+      expect(escalated.status).toBe(200);
+      expect((await escalated.json() as { text: string }).text).toContain("escalated to db-oncall");
+      expect((await new IncidentInbox(root).get(incident.id, "acme"))?.escalations[0]).toMatchObject({ target: "db-oncall", reason: "connection pool exhausted" });
+
+      const unauthorizedBody = commandBody(`ack ${incident.id}`).replace("user_id=U1", "user_id=U2");
+      const unauthorized = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(unauthorizedBody, timestamp), body: unauthorizedBody }));
+      expect(unauthorized.status).toBe(403);
+    } finally {
+      if (previousApprovers === undefined) delete process.env.REPOCAUSAL_SLACK_APPROVER_IDS; else process.env.REPOCAUSAL_SLACK_APPROVER_IDS = previousApprovers;
+    }
   });
 });

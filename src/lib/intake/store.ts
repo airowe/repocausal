@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256, stableStringify } from "@/lib/hash";
-import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
+import { StoredIncidentSchema, type IncidentSignal, type IncidentStatus, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
@@ -27,7 +27,7 @@ export interface IncidentStore {
   ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
   list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
   get(id: string, tenant?: string): Promise<StoredIncident | null>;
-  updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
   prune(retentionDays: number, tenant?: string): Promise<number>;
   pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number>;
@@ -40,8 +40,59 @@ export interface IncidentStore {
   updateSeverity?(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null>;
   updateTags?(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
   assign?(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  acknowledge?(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null>;
+  escalate?(id: string, target: string, reason: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
   addNote?(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
   rotateEncryption?(tenant?: string): Promise<number>;
+}
+
+export function transitionIncidentStatus(incident: StoredIncident, status: IncidentStatus, actor: string, at = new Date().toISOString()): StoredIncident {
+  const resolved = status === "resolved";
+  const reopened = status === "triaged" || status === "investigating";
+  return {
+    ...incident,
+    status,
+    resolvedAt: resolved ? at : reopened ? null : incident.resolvedAt,
+    resolvedBy: resolved ? actor : reopened ? null : incident.resolvedBy,
+    statusHistory: [...incident.statusHistory, { status, at, by: actor }]
+  };
+}
+
+export function acknowledgeIncident(incident: StoredIncident, actor: string, assignee?: string | null, at = new Date().toISOString()): StoredIncident {
+  const nextAssignee = assignee === undefined ? incident.assignee : normalizeAssignee(assignee);
+  const assignment = assignee === undefined ? "" : nextAssignee ? `; assigned ${nextAssignee}` : "; unassigned";
+  return {
+    ...incident,
+    status: "investigating",
+    acknowledgedAt: incident.acknowledgedAt ?? at,
+    acknowledgedBy: incident.acknowledgedBy ?? actor,
+    assignee: nextAssignee,
+    resolvedAt: null,
+    resolvedBy: null,
+    statusHistory: [...incident.statusHistory, { status: "investigating", at, by: `${actor} acknowledged${assignment}` }]
+  };
+}
+
+export function escalateIncident(incident: StoredIncident, target: string, reason: string | null, actor: string, at = new Date().toISOString()): StoredIncident {
+  const cleanTarget = target.trim();
+  if (!cleanTarget || cleanTarget.length > 320 || /[\r\n]/.test(cleanTarget)) throw new Error("Invalid escalation target");
+  const cleanReason = reason?.trim().slice(0, 1_000) || null;
+  const escalation = {
+    id: sha256(`${incident.id}:${at}:${cleanTarget}:${incident.escalations.length}`).slice(0, 16),
+    at,
+    by: actor,
+    target: cleanTarget,
+    reason: cleanReason
+  };
+  return {
+    ...incident,
+    status: "investigating",
+    assignee: cleanTarget,
+    resolvedAt: null,
+    resolvedBy: null,
+    escalations: [...incident.escalations, escalation].slice(-100),
+    statusHistory: [...incident.statusHistory, { status: "investigating", at, by: `${actor} escalated to ${cleanTarget}${cleanReason ? `: ${cleanReason}` : ""}` }]
+  };
 }
 
 export class IncidentInbox implements IncidentStore {
@@ -96,6 +147,11 @@ export class IncidentInbox implements IncidentStore {
             statusHistory: existing.statusHistory,
             mergedInto: existing.mergedInto,
             assignee: existing.assignee,
+            acknowledgedAt: existing.acknowledgedAt,
+            acknowledgedBy: existing.acknowledgedBy,
+            escalations: existing.escalations,
+            resolvedAt: existing.resolvedAt,
+            resolvedBy: existing.resolvedBy,
             notes: existing.notes
           }
         : {
@@ -112,6 +168,11 @@ export class IncidentInbox implements IncidentStore {
             status: "new",
             mergedInto: null,
             assignee: null,
+            acknowledgedAt: null,
+            acknowledgedBy: null,
+            escalations: [],
+            resolvedAt: null,
+            resolvedBy: null,
             notes: [],
             statusHistory: [{ status: "new", at: now, by: "webhook" }],
             triage
@@ -140,18 +201,14 @@ export class IncidentInbox implements IncidentStore {
     return incident && (!tenant || incident.tenant === tenant) ? incident : null;
   }
 
-  async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
+  async updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const file = path.join(this.root, "incidents", `${id}.json`);
     const release = await acquireFileLock(`${file}.lock`);
     try {
       const incident = await readIncident(file, this.cipher);
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
-      const next = {
-        ...incident,
-        status,
-        statusHistory: [...incident.statusHistory, { status, at: new Date().toISOString(), by: actor }]
-      };
+      const next = transitionIncidentStatus(incident, status, actor);
       await writePrivateJson(file, StoredIncidentSchema.parse(next), this.cipher);
       return next;
     } finally {
@@ -175,6 +232,7 @@ export class IncidentInbox implements IncidentStore {
         events: [...target.events, ...source.events].slice(-100),
         tags: { ...target.tags, ...source.tags },
         links: dedupeLinks([...target.links, ...source.links]),
+        escalations: [...target.escalations, ...source.escalations].slice(-100),
         statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }]
       };
       const nextSource: StoredIncident = {
@@ -249,8 +307,16 @@ export class IncidentInbox implements IncidentStore {
   }
 
   async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
-    if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
-    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: assignee?.trim() || null, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${assignee ?? "unassigned"}` }] }));
+    const normalized = normalizeAssignee(assignee);
+    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: normalized, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${normalized ?? "unassigned"}` }] }));
+  }
+
+  async acknowledge(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => acknowledgeIncident(incident, actor, assignee));
+  }
+
+  async escalate(id: string, target: string, reason: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => escalateIncident(incident, target, reason, actor));
   }
 
   async addNote(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
@@ -452,4 +518,9 @@ function dedupeLinks(links: StoredIncident["links"]): StoredIncident["links"] {
 function higherSeverity(left: StoredIncident["severity"], right: StoredIncident["severity"]): StoredIncident["severity"] {
   const rank = { info: 0, low: 1, medium: 2, high: 3, critical: 4 } as const;
   return rank[right] > rank[left] ? right : left;
+}
+
+function normalizeAssignee(assignee: string | null | undefined): string | null {
+  if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
+  return assignee?.trim() || null;
 }

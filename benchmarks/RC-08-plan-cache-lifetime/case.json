@@ -1,0 +1,30 @@
+{
+  "id": "RC-08",
+  "title": "Plan cache prune cutoff drops the grace day",
+  "category": "retention boundary",
+  "bugReport": "Cached plans stop being served at their freshness cutoff, and the code comments promise that rows are kept one extra day before pruning. The prune cutoff currently equals the freshness cutoff, so rows are eligible for deletion immediately.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/lifetime.test.ts",
+  "expectedRootCause": { "filePath": "src/plan/lifetime.ts", "startLine": 13, "endLine": 15 },
+  "expectedEvidence": [
+    { "filePath": "src/plan/lifetime.ts", "startLine": 8, "endLine": 15 },
+    { "filePath": "src/config/vars.ts", "startLine": 4, "endLine": 7 },
+    { "filePath": "src/env.ts", "startLine": 1, "endLine": 2 }
+  ],
+  "expectedCausalHops": [
+    "PLAN_CACHE_DAYS is normalized through plainVar",
+    "planFreshSince uses the cache lifetime",
+    "planPruneBefore omits the one-day grace constant",
+    "rows become prunable at the freshness cutoff instead of one day later"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": [],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

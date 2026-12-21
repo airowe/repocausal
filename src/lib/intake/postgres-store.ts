@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
-import { buildTriage, type IncidentStore, type TenantArchiveSummary } from "./store";
+import { acknowledgeIncident, buildTriage, escalateIncident, transitionIncidentStatus, type IncidentStore, type TenantArchiveSummary } from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
 import type { SqlClient } from "@/lib/db/postgres";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
@@ -84,7 +84,9 @@ export class PostgresIncidentStore implements IncidentStore {
       rawPayloadHash,
       events: [{ id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId }],
       receivedAt: now, firstSeenAt: now, lastSeenAt: now,
-      occurrences: 1, status: "new", mergedInto: null, assignee: null, notes: [],
+      occurrences: 1, status: "new", mergedInto: null, assignee: null,
+      acknowledgedAt: null, acknowledgedBy: null, escalations: [], resolvedAt: null, resolvedBy: null,
+      notes: [],
       statusHistory: [{ status: "new", at: now, by: "webhook" }],
       triage: buildTriage(signal)
     };
@@ -96,9 +98,17 @@ export class PostgresIncidentStore implements IncidentStore {
         source = EXCLUDED.source,
         document = EXCLUDED.document || jsonb_build_object(
           'occurrences', (repocausal_incidents.document->>'occurrences')::int + 1,
-          'firstSeenAt', repocausal_incidents.document->>'firstSeenAt',
+          'status', repocausal_incidents.document->'status',
+          'mergedInto', repocausal_incidents.document->'mergedInto',
+          'receivedAt', repocausal_incidents.document->'receivedAt',
+          'firstSeenAt', repocausal_incidents.document->'firstSeenAt',
           'statusHistory', repocausal_incidents.document->'statusHistory',
           'assignee', repocausal_incidents.document->'assignee',
+          'acknowledgedAt', repocausal_incidents.document->'acknowledgedAt',
+          'acknowledgedBy', repocausal_incidents.document->'acknowledgedBy',
+          'escalations', repocausal_incidents.document->'escalations',
+          'resolvedAt', repocausal_incidents.document->'resolvedAt',
+          'resolvedBy', repocausal_incidents.document->'resolvedBy',
           'notes', repocausal_incidents.document->'notes',
           'tags', (repocausal_incidents.document->'tags') || (EXCLUDED.document->'tags')
         )
@@ -121,13 +131,15 @@ export class PostgresIncidentStore implements IncidentStore {
   }
 
   async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
-    const event = JSON.stringify({ status, at: new Date().toISOString(), by: actor });
-    const result = await this.db.query<{ document: StoredIncident }>(`
-      UPDATE repocausal_incidents SET
-        status=$3,
-        document=jsonb_set(jsonb_set(document,'{status}',to_jsonb($3::text)),'{statusHistory}',(document->'statusHistory') || jsonb_build_array($4::jsonb))
-      WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) RETURNING document`, [id, tenant ?? null, status, event]);
-    return result.rows[0] ? this.decode(StoredIncidentSchema.parse(result.rows[0].document)) : null;
+    return this.mutateIncident(id, tenant, (incident) => transitionIncidentStatus(incident, status, actor));
+  }
+
+  async acknowledge(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => acknowledgeIncident(incident, actor, assignee));
+  }
+
+  async escalate(id: string, target: string, reason: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => escalateIncident(incident, target, reason, actor));
   }
 
   async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
@@ -237,6 +249,31 @@ export class PostgresIncidentStore implements IncidentStore {
       ) SELECT count(*)::int AS count FROM deleted`, [retentionDays, `retention:${retentionDays}d`, tenant ?? null]);
     return Number(result.rows[0]?.count ?? 0);
   }
+
+  private async mutateIncident(id: string, tenant: string | undefined, change: (incident: StoredIncident) => StoredIncident): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id)) return null;
+    return this.withTransaction(async (db) => {
+      const selected = await db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) FOR UPDATE", [id, tenant ?? null]);
+      if (!selected.rows[0]) return null;
+      const current = this.decode(StoredIncidentSchema.parse(selected.rows[0].document));
+      const next = change(current);
+      const updated = await db.query<{ document: StoredIncident }>("UPDATE repocausal_incidents SET status=$3, document=$2::jsonb WHERE id=$1 AND tenant=$4 RETURNING document", [current.id, JSON.stringify(this.encode(next)), next.status, current.tenant]);
+      return updated.rows[0] ? this.decode(StoredIncidentSchema.parse(updated.rows[0].document)) : null;
+    });
+  }
+
+  private async withTransaction<T>(operation: (db: SqlClient) => Promise<T>): Promise<T> {
+    if (this.db.transaction) return this.db.transaction(operation);
+    await this.db.query("BEGIN");
+    try {
+      const result = await operation(this.db);
+      await this.db.query("COMMIT");
+      return result;
+    } catch (error) {
+      await this.db.query("ROLLBACK");
+      throw error;
+    }
+  }
 }
 
 function sqlStatements(schema: string): string[] {
@@ -256,6 +293,9 @@ function mapSensitive(document: StoredIncident, transform: (path: string, value:
   apply("release", out.release);
   apply("fingerprint", out.fingerprint);
   apply("stackTrace", out.stackTrace);
+  out.notes = out.notes.map((note, index) => ({ ...note, body: transform(`notes.${index}.body`, note.body) }));
+  out.escalations = out.escalations.map((item, index) => ({ ...item, reason: item.reason === null ? null : transform(`escalations.${index}.reason`, item.reason) }));
+  out.statusHistory = out.statusHistory.map((item, index) => ({ ...item, by: transform(`statusHistory.${index}.by`, item.by) }));
   out.tags = Object.fromEntries(Object.entries(out.tags).map(([key, value]) => [key, transform(`tags.${key}`, value)]));
   out.links = out.links.map((link, index) => ({ label: transform(`links.${index}.label`, link.label), url: transform(`links.${index}.url`, link.url) }));
   out.triage = { ...out.triage, suggestedQuery: transform("triage.suggestedQuery", out.triage.suggestedQuery) };

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
     if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
-    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca open <incidentId>` · `/rca note <incidentId> <text>`\n`/rca severity <incidentId> <level>`\n`/rca tag <incidentId> <key>=<value>` · `/rca untag <incidentId> <key>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
+    if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*RepoCausal commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca ack <incidentId> [assignee]` · `/rca escalate <incidentId> [target] [reason]`\n`/rca open <incidentId>` · `/rca note <incidentId> <text>`\n`/rca severity <incidentId> <level>`\n`/rca tag <incidentId> <key>=<value>` · `/rca untag <incidentId> <key>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
     if (intent.kind === "approve") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to approve Huse jobs from Slack." }, { status: 403 });
       const approved = await new IncidentCommander(await getJobQueue(), {}).approve(intent.incidentId, `slack:${command.userName}`, tenant);
@@ -68,6 +68,22 @@ export async function POST(request: Request) {
       if (typeof store.assign !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident assignment is unavailable." }, { status: 501 });
       const assigned = await store.assign(intent.incidentId, intent.assignee, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: assigned ? `${intent.incidentId} assigned to ${assigned.assignee}.` : `Incident ${intent.incidentId} was not found.` });
+    }
+    if (intent.kind === "ack") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to acknowledge incidents from Slack." }, { status: 403 });
+      const store = await getIncidentStore(tenant);
+      if (typeof store.acknowledge !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident acknowledgement is unavailable." }, { status: 501 });
+      const actor = `slack:${command.userName}`;
+      const updated = await store.acknowledge(intent.incidentId, actor, tenant, intent.assignee ?? actor);
+      return NextResponse.json({ response_type: "ephemeral", text: updated ? `${intent.incidentId} acknowledged by ${actor}; assigned to ${updated.assignee}.` : `Incident ${intent.incidentId} was not found.` });
+    }
+    if (intent.kind === "escalate") {
+      if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to escalate incidents from Slack." }, { status: 403 });
+      const store = await getIncidentStore(tenant);
+      if (typeof store.escalate !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident escalation is unavailable." }, { status: 501 });
+      const actor = `slack:${command.userName}`;
+      const updated = await store.escalate(intent.incidentId, intent.target ?? "on-call", intent.reason ?? null, actor, tenant);
+      return NextResponse.json({ response_type: "ephemeral", text: updated ? `${intent.incidentId} escalated to ${updated.assignee}.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "retry") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to retry Huse jobs from Slack." }, { status: 403 });

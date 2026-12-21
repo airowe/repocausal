@@ -52,14 +52,25 @@ describe("PostgreSQL incident store adapter", () => {
     expect(stored.id).toBe(legacy.id);
   });
 
-  it("passes tenant and merge filters to read and update queries", async () => {
-    const document = { id: "a".repeat(16), tenant: "acme" } as never;
+  it("passes tenant filters to read and locked update queries", async () => {
+    const signal = normalizeIncident("generic", { id: "tenant-read", title: "Tenant-scoped document" });
+    const now = new Date().toISOString();
+    const document = {
+      ...signal, id: "a".repeat(16), tenant: "acme", dedupeKey: "e".repeat(64), rawPayloadHash: "f".repeat(64),
+      receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null,
+      statusHistory: [{ status: "new", at: now, by: "webhook" }],
+      triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" }
+    };
     const sql = new FakeSql((text) => text.includes("SELECT document") || text.includes("UPDATE repocausal_incidents") ? [{ document }] : []);
     const store = new PostgresIncidentStore(sql);
     await store.get("a".repeat(16), "acme").catch(() => null);
     expect(sql.calls[0].values).toEqual(["a".repeat(16), "acme"]);
-    await store.updateStatus("a".repeat(16), "triaged", "owner", "acme").catch(() => null);
-    expect(sql.calls[1].values?.[1]).toBe("acme");
+    await store.updateStatus("a".repeat(16), "triaged", "owner", "acme");
+    const select = sql.calls.find((call) => call.text.includes("SELECT document") && call.text.includes("FOR UPDATE"));
+    expect(select?.values).toEqual(["a".repeat(16), "acme"]);
+    const update = sql.calls.find((call) => call.text.includes("UPDATE repocausal_incidents"));
+    expect(update?.values?.[2]).toBe("triaged");
+    expect(update?.values?.[3]).toBe("acme");
   });
 
   it("exports and archive-deletes a tenant transactionally", async () => {

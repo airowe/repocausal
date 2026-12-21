@@ -1,0 +1,10 @@
+diff --git a/src/auth/session.ts b/src/auth/session.ts
+--- a/src/auth/session.ts
++++ b/src/auth/session.ts
+@@ -15,5 +15,5 @@
+ }
+ 
+ export function canUseCheckoutSession(session: CheckoutSession, now = new Date()): boolean {
+-  return new Date(session.expiresAt) > now;
++  return !session.refundHold && new Date(session.expiresAt) > now;
+ }

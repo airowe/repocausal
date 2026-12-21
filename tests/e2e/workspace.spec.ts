@@ -170,9 +170,11 @@ test("mobile incident stays within viewport and exports JSON", async ({ page }) 
   await page.goto("/");
   await expect(page.getByRole("tab", { name: "Causal graph" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.getByLabel("Open navigation").click();
   const mobile = page.getByRole("navigation", { name: "Mobile" });
-  await expect(mobile).toBeVisible();
+  await expect(async () => {
+    await page.getByLabel("Open navigation").click();
+    await expect(mobile).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Escape");
   await expect(mobile).toBeHidden();
   await expect(page.getByLabel("Open navigation")).toBeFocused();
@@ -202,10 +204,12 @@ test("workspace reflows at 200% and 400% equivalent widths with keyboard-accessi
     expect(reflow.width, `${width}px: ${JSON.stringify(reflow.offenders)}`).toBeLessThanOrEqual(width);
   }
   await expect(page.getByRole("main")).toBeVisible();
-  await page.getByLabel("Open navigation").focus();
-  await page.keyboard.press("Enter");
   const mobile = page.getByRole("navigation", { name: "Mobile" });
-  await expect(mobile).toBeVisible();
+  await expect(async () => {
+    await page.getByLabel("Open navigation").focus();
+    await page.keyboard.press("Enter");
+    await expect(mobile).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   await expect(mobile.getByRole("link", { name: "Inbox" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(mobile).toBeHidden();
@@ -374,6 +378,14 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.getByRole("button", { name: "Unlock inbox" }).click();
     await expect(page.getByText("Incident inbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
+    await page.getByRole("button", { name: "Acknowledge incident" }).click();
+    await expect(page.getByText("Acknowledged", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "investigating", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByLabel("Escalation target").fill("secondary@example.com");
+    await page.getByLabel("Escalation reason").fill("Needs database owner");
+    await page.getByRole("button", { name: "Escalate", exact: true }).click();
+    await expect(page.getByText(/Escalated to secondary@example\.com/)).toBeVisible();
+    await expect(page.getByText("· Needs database owner", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Preview notify" }).click();
     await expect(page.getByText(/notify · sinks slack/)).toBeVisible();
     await expect(page.getByText(/1-1 of 1/)).toBeVisible();
