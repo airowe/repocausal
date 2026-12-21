@@ -50,4 +50,42 @@ describe("Savant client", () => {
     expect(body.text.format.type).toBe("json_schema");
     expect(body.model).toBe("subq-savant-1.4");
   });
+
+  it("retries a transient provider failure and preserves request provenance", async () => {
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return new Response("busy", { status: 429 });
+      return Response.json({ id: "resp_retry", output_text: JSON.stringify(modelAnalysis), usage: { input_tokens: 7 } });
+    }) as unknown as typeof fetch;
+    const result = await analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl, maxRetries: 1 });
+    expect(result).toMatchObject({ requestId: "resp_retry", usage: { inputTokens: 7, outputTokens: null } });
+    expect(result.responseHashInput).toContain("resp_retry");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a non-retryable HTTP failure", async () => {
+    const fetchImpl = vi.fn(async () => new Response("bad request", { status: 400 })) as unknown as typeof fetch;
+    await expect(analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl, maxRetries: 2 })).rejects.toMatchObject({ status: 400, retryable: false });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a provider timeout and then returns the timeout error", async () => {
+    const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    const fetchImpl = vi.fn(async () => { throw timeout; }) as unknown as typeof fetch;
+    await expect(analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl, maxRetries: 1, timeoutMs: 5 })).rejects.toThrow("timed out after 5ms");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects malformed JSON and schema-invalid model output", async () => {
+    const malformed = vi.fn(async () => Response.json({ output_text: "not-json" })) as unknown as typeof fetch;
+    await expect(analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl: malformed })).rejects.toThrow("not valid JSON");
+    const invalid = vi.fn(async () => Response.json({ output_text: JSON.stringify({ summary: "missing fields" }) })) as unknown as typeof fetch;
+    await expect(analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl: invalid })).rejects.toThrow("schema validation");
+  });
+
+  it("reports missing output and optional usage fields explicitly", () => {
+    expect(() => extractOutputText({ output: [{ type: "reasoning" }] })).toThrow("did not contain an output message");
+    expect(extractUsage({})).toEqual({ inputTokens: null, outputTokens: null, reasoningTokens: null, cachedTokens: null });
+  });
 });
