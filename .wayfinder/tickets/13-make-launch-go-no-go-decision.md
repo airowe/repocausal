@@ -41,3 +41,7 @@ The owner accepted deferral of the manual accessibility review, held off live re
 ## Resolution (2026-12-21)
 
 The owner approved the single-replica, self-hosted, token-authentication launch profile with optional PostgreSQL. Accepted first-launch limitations include deferred manual screen-reader review, held-off live release publication, experimental device-cloud providers, post-launch OIDC/SAML and multi-replica HA, and operator-managed recovery beyond the verified logical backup/restore. The final release image is to be rebuilt and pushed from the approved tree.
+
+## Execution note (2026-12-21)
+
+The approved tree was rebuilt into the final local Docker image and passed the read-only smoke check. `git push origin main` succeeded through the approval commit. Pushing the image to `ghcr.io/airowe/repocausal` was attempted with tags `0.1.0` and `latest` but the registry returned `denied` because no GHCR login is configured; publishing the image remains an owner-authenticated action.

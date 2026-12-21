@@ -1618,3 +1618,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Fixed PostgreSQL repeated ingestion of pre-lifecycle rows by coalescing missing `escalations` to an empty JSON array.
 - Added a regression that inserts a legacy row without lifecycle fields and verifies repeated ingestion upgrades it safely.
 - Reran the opt-in live PostgreSQL incident and control-plane tests successfully against a disposable PostgreSQL 13 cluster (`27ee8df`).
+
+## Launch approval and final image
+
+- Owner approved the single-replica self-hosted token-auth launch profile and scoped the first marketing website.
+- Final image rebuilt from the approved tree and passed read-only runtime checks, including health, readiness, RC-02 workspace and viewer login.
+- `git push origin main` succeeded through `26b2dcb`.
+- GHCR image push to `ghcr.io/airowe/repocausal:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.
