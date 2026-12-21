@@ -39,13 +39,16 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          push: false
+          tags: |
+            ${{ steps.meta.outputs.tags }}
+            repocausal:scan
           labels: ${{ steps.meta.outputs.labels }}
-      - name: Scan image
+      - name: Scan local image before publication
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          image-ref: repocausal:scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
@@ -56,17 +59,27 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-results.sarif
+      - name: Resolve scanned image digest
+        id: digest
+        run: echo "value=$(docker inspect --format='{{.Id}}' repocausal:scan)" >> "$GITHUB_OUTPUT"
+      - name: Push scanned image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then docker push "$tag"; fi
+          done <<< "$TAGS"
       - name: Generate SBOM
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          image: ${{ env.IMAGE }}@${{ steps.digest.outputs.value }}
           format: cyclonedx-json
           output-file: repocausal-sbom.cdx.json
           upload-artifact: true
       - uses: sigstore/cosign-installer@v3
       - name: Sign image and attest SBOM
         env:
-          IMAGE_DIGEST: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          IMAGE_DIGEST: ${{ env.IMAGE }}@${{ steps.digest.outputs.value }}
         run: |
           cosign sign --yes "$IMAGE_DIGEST"
           cosign attest --yes --predicate repocausal-sbom.cdx.json --type cyclonedx "$IMAGE_DIGEST"
