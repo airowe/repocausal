@@ -1467,3 +1467,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised coverage floors to 86% statements, 73% branches, 90% functions and 93% lines.
 - Code commit: `74a128e`.
 - Verification: 304 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Event-stream limit and heartbeat coverage
+
+- Fixed heartbeat events not counting toward `maxEvents`, which could keep bounded consumers looping indefinitely during idle periods.
+- Added tests for heartbeat timing, idle backoff, prompt abort, and queue-failure propagation.
+- Coverage: 86.3% statements, 73.08% branches, 90.34% functions and 93.6% lines.
+- Code commit: `ea4ae65`.
+- Verification: 307 Vitest checks with 3 opt-in skips and pnpm lint passed.
