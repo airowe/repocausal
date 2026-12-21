@@ -1524,3 +1524,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised coverage floors to 87% statements, 74% branches, 91% functions and 94% lines.
 - Code commit: `56df6f5`.
 - Verification: 325 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Analysis cache factory coverage
+
+- Added tests for JSON file helpers and PostgreSQL-versus-file cache selection, including override and migration behavior.
+- Coverage: 87.58% statements, 74.32% branches, 91.34% functions and 94.66% lines.
+- Code commit: `95bc3cc`.
+- Verification: 327 Vitest checks with 3 opt-in skips and pnpm lint passed.
