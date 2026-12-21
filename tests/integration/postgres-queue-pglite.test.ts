@@ -22,6 +22,7 @@ describe("embedded PostgreSQL Huse queue", () => {
       const claimed = await queue.claim({ workerId: "worker", tenant });
       expect(claimed?.id).toBe(high.id);
       expect(claimed?.attempts).toBe(1);
+      expect((await queue.heartbeat(claimed!.id, "worker", 5_000))?.leaseUntil).toBeTruthy();
       const completed = await queue.succeed(claimed!.id, "worker", { ok: true });
       expect(completed?.status).toBe("succeeded");
       expect(completed?.result).toEqual({ ok: true });
@@ -33,6 +34,18 @@ describe("embedded PostgreSQL Huse queue", () => {
 
       await db.query("UPDATE repocausal_jobs SET updated_at=now()-interval '40 days' WHERE tenant=$1 AND status IN ('succeeded','dead')", [tenant]);
       expect(await queue.pruneCompleted(30)).toBe(2);
+
+      const cancellable = await queue.enqueue({ type: "inspect", tenant, payload: {} });
+      expect((await queue.cancel(cancellable.id, "operator"))?.status).toBe("dead");
+      expect(await queue.get("not-a-job")).toBeNull();
+      const snapshot = await queue.snapshot({ tenant, limit: 2 });
+      expect(snapshot.jobs).toHaveLength(2);
+      expect(snapshot.jobs.every((job) => job.tenant === tenant)).toBe(true);
+      expect((await queue.list()).length).toBeGreaterThanOrEqual(3);
+      expect((await queue.exportTenant(tenant)).every((job) => job.tenant === tenant)).toBe(true);
+      expect(await queue.deleteTenant(tenant)).toBeGreaterThanOrEqual(2);
+      expect(await queue.exportTenant(tenant)).toHaveLength(0);
+      expect(await queue.exportTenant("other")).toHaveLength(1);
     } finally {
       await db.close();
     }
