@@ -1552,3 +1552,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 87.96% statements, 74.77% branches, 91.43% functions and 94.95% lines.
 - Code commit: `4d0daa5`.
 - Verification: 335 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Analysis and core-boundary hardening
+
+- Added safe public error classification for `/api/analyze` and `/api/analyze/stream`, hiding unexpected filesystem/provider errors and preserving only known public validation messages.
+- Expired file-backed SAML request state after the shared ten-minute TTL.
+- Recovered malformed file-lock expiry metadata through file mtime.
+- Preserved spawn-failure messages in `nodeCommandRunner` when child stderr is empty.
+- Added route-level analysis error tests and command-runner tests.
+- Code commit: `bd2ce87`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 346 Vitest checks with 3 opt-in skips, `pnpm build` and 22 Playwright checks passed.
