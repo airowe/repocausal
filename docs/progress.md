@@ -1489,3 +1489,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 86.74% statements, 73.53% branches, 90.7% functions and 93.89% lines.
 - Code commit: `bc023fb`.
 - Verification: 313 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Serialized file-backed admin metadata
+
+- Added owner-token locking and unique temporary files for filesystem team-map and tenant-policy updates.
+- Added concurrency tests proving concurrent updates for different tenants are preserved.
+- Added coverage for team-map deletion, environment-managed protection, malformed files and deletion of one tenant only.
+- Fixed a transient MCP integration-test timeout by giving provider probing an explicit 30-second bound.
+- Code commit: `501a543`.
+- Verification: 317 Vitest checks with 3 opt-in skips and pnpm lint passed.
