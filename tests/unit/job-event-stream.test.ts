@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +6,7 @@ import { FileJobQueue } from "@/lib/jobs/durable-queue";
 import { formatSseEvent, jobEventStream, jobSnapshot, nextPollDelay } from "@/lib/jobs/event-stream";
 
 const tempDirs: string[] = [];
-afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+afterEach(async () => { vi.restoreAllMocks(); await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
 
 describe("job event stream", () => {
   it("formats SSE and filters snapshots by tenant", async () => {
@@ -65,5 +65,37 @@ describe("job event stream", () => {
     for await (const event of jobEventStream({ queue, intervalMs: 10, maxEvents: 2, sleep: async (ms) => { sleeps.push(ms); } })) events.push(event);
     expect(events).toHaveLength(2);
     expect(sleeps).toEqual([10, 20]);
+  });
+
+  it("emits heartbeats during long idle periods", async () => {
+    let clock = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const sleeps: number[] = [];
+    const queue = { snapshot: async () => ({ counts: { queued: 1 }, jobs: [] }) };
+    const events: string[] = [];
+    for await (const event of jobEventStream({
+      queue, intervalMs: 10, maxIntervalMs: 500, heartbeatMs: 100, maxEvents: 2,
+      sleep: async (ms) => { sleeps.push(ms); clock += ms; }
+    })) events.push(event);
+    expect(events).toHaveLength(2);
+    expect(events[0]).toContain("event: jobs");
+    expect(events[1]).toContain("event: heartbeat");
+    expect(sleeps).toEqual([10, 20, 40, 80]);
+  });
+
+  it("stops an idle stream promptly when aborted", async () => {
+    const controller = new AbortController();
+    const queue = { snapshot: async () => ({ counts: { queued: 1 }, jobs: [] }) };
+    const iterator = jobEventStream({ queue, intervalMs: 10_000, maxEvents: 2, signal: controller.signal });
+    expect((await iterator.next()).done).toBe(false);
+    const started = Date.now();
+    controller.abort();
+    expect((await iterator.next()).done).toBe(true);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it("propagates queue failures to the route boundary", async () => {
+    const queue = { snapshot: async () => { throw new Error("queue offline"); } };
+    await expect(jobEventStream({ queue, maxEvents: 1 }).next()).rejects.toThrow("queue offline");
   });
 });

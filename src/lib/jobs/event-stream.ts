@@ -53,6 +53,7 @@ export async function* jobEventStream(input: {
       if (now - lastHeartbeat >= heartbeatMs) {
         lastHeartbeat = now;
         yield formatSseEvent({ event: "heartbeat", data: { at: new Date(now).toISOString() } });
+        emitted += 1;
       }
       delay = nextPollDelay(delay, false, interval, maxInterval);
     }
