@@ -20,4 +20,10 @@ describe("webhook replay guard", () => {
     expect((await guard.checkAndRemember("delivery-1")).duplicate).toBe(false);
     expect((await fs.readdir(root)).every((name) => name.endsWith(".json"))).toBe(true);
   });
+
+  it("rejects an empty replay key", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-replay-"));
+    tempDirs.push(root);
+    await expect(new FileReplayGuard(root).checkAndRemember("  ")).rejects.toThrow("Replay key is required");
+  });
 });
