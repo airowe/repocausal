@@ -23,3 +23,12 @@ Evidence needed in the resolution:
 - actionlint passes the committed CI and release workflows. Hadolint passes the Dockerfile. `pnpm --silent sbom` generates CycloneDX 1.5 with 593 components.
 - Local Trivy and Cosign scanners are missing. The tag-triggered release workflow has not been executed because publication is not authorized in this environment.
 - BLOCKED on a safe dry-run/publish policy and scanner/signer availability.
+
+## Additional evidence (2026-12-21)
+
+- Trivy v0.77.0 filesystem scan (`--scanners vuln,secret,misconfig --severity HIGH,CRITICAL`) reported:
+  - `pnpm-lock.yaml`: 0 vulnerabilities
+  - Dockerfile: 0 misconfigurations
+  - Helm templates: 0 misconfigurations
+  - `public/zod-sources.json`: 0 secrets
+- Local HIGH/CRITICAL scan is clean. Cosign signing and an actual tag-triggered workflow run remain unverified.

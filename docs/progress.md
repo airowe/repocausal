@@ -1572,3 +1572,9 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Fixed the skip link to target each page's real `<main>` landmark, removed a nested `<main>`, and fixed the structural test so it navigates to every route and requires exactly one main landmark.
 - Code commit: `38a4fb6`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 349 Vitest checks with 3 opt-in skips, 88.23% statements / 75.21% branches / 91.45% functions / 95.11% lines, `pnpm build` and 22 Playwright checks passed.
+
+## Trivy filesystem scan
+
+- Downloaded Trivy v0.77.0 into `/tmp` and scanned the repository, pnpm lockfile, Dockerfile and Helm templates with the HIGH/CRITICAL vulnerability, secret and misconfiguration scanners.
+- Result: 0 HIGH/CRITICAL vulnerabilities, 0 secrets and 0 misconfigurations.
+- Cosign signing and a real tag-triggered release workflow run remain external release checks.
