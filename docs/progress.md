@@ -1562,3 +1562,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added route-level analysis error tests and command-runner tests.
 - Code commit: `bd2ce87`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 346 Vitest checks with 3 opt-in skips, `pnpm build` and 22 Playwright checks passed.
+
+## Final code-boundary swarm
+
+- Rejected trailing `..` segments and NUL bytes in model-referenced patch paths; reused the shared helper in autonomous review.
+- Isolated ownership Git commands behind the allowlisted runner with `GIT_TERMINAL_PROMPT=0`, `--no-textconv`, and max-buffer support.
+- Prevented canceled and failed approval-stage jobs from being approved while preserving normal completed-while-waiting approval records.
+- Excluded `.git` from isolated red/green checkouts.
+- Fixed the skip link to target each page's real `<main>` landmark, removed a nested `<main>`, and fixed the structural test so it navigates to every route and requires exactly one main landmark.
+- Code commit: `38a4fb6`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 349 Vitest checks with 3 opt-in skips, 88.23% statements / 75.21% branches / 91.45% functions / 95.11% lines, `pnpm build` and 22 Playwright checks passed.
