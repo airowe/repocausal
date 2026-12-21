@@ -5,6 +5,8 @@ import { z } from "zod";
 import { AnalysisRequestSchema, type AnalysisStreamEvent } from "@/lib/contracts";
 import { analyzeRepository } from "@/lib/analysis/analysis-service";
 import { isLoopbackOrigin } from "@/lib/http/same-origin";
+import { apiErrorResponse, publicError } from "@/lib/http/api-error";
+import { analysisPublicError, analysisStreamError } from "@/lib/http/analysis-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,13 +27,18 @@ export async function POST(request: Request) {
   let body: z.infer<typeof RequestSchema>;
   let repositoryPath: string;
   try {
-    body = RequestSchema.parse(await request.json());
-    const root = await realpath(allowed);
-    repositoryPath = await realpath(path.resolve(root, body.repositoryPath));
+    body = RequestSchema.parse(await request.json().catch(() => null));
+    let root: string;
+    try {
+      root = await realpath(allowed);
+      repositoryPath = await realpath(path.resolve(root, body.repositoryPath));
+    } catch {
+      return apiErrorResponse(publicError(400, "REPOSITORY_UNAVAILABLE", "Repository path is not available inside REPOCAUSAL_ROOT."), { status: 400, code: "REPOSITORY_UNAVAILABLE", message: "Repository path is not available inside REPOCAUSAL_ROOT." });
+    }
     const relative = path.relative(root, repositoryPath);
-    if (relative.startsWith("..") || path.isAbsolute(relative)) return NextResponse.json({ error: "Repository outside allowed root." }, { status: 403 });
+    if (relative.startsWith("..") || path.isAbsolute(relative)) return NextResponse.json({ error: "Repository outside allowed root.", code: "REPOSITORY_OUTSIDE_ROOT" }, { status: 403 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof z.ZodError ? "Invalid analysis request" : error instanceof Error ? error.message : "Invalid request" }, { status: 400 });
+    return apiErrorResponse(analysisPublicError(error) ?? error, { status: 400, code: "INVALID_ANALYSIS_REQUEST", message: "Invalid analysis request." });
   }
 
   const encoder = new TextEncoder();
@@ -53,7 +60,7 @@ export async function POST(request: Request) {
           });
           send({ type: "result", incident: result.incident, sources: result.sources, cacheHit: result.cacheHit });
         } catch (error) {
-          send({ type: "error", error: error instanceof Error ? error.message : "Analysis failed" });
+          send({ type: "error", error: analysisStreamError(error) });
         } finally {
           controller.close();
         }

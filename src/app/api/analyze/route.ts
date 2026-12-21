@@ -5,6 +5,8 @@ import { z } from "zod";
 import { AnalysisRequestSchema } from "@/lib/contracts";
 import { analyzeRepository } from "@/lib/analysis/analysis-service";
 import { isLoopbackOrigin } from "@/lib/http/same-origin";
+import { apiErrorResponse, publicError } from "@/lib/http/api-error";
+import { analysisPublicError } from "@/lib/http/analysis-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,12 +25,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Local analysis requires a loopback origin and REPOCAUSAL_ROOT." }, { status: 403 });
   }
   try {
-    const body = RequestSchema.parse(await request.json());
-    const root = await realpath(allowed);
-    const repositoryPath = await realpath(path.resolve(root, body.repositoryPath));
+    const body = RequestSchema.parse(await request.json().catch(() => null));
+    let root: string;
+    let repositoryPath: string;
+    try {
+      root = await realpath(allowed);
+      repositoryPath = await realpath(path.resolve(root, body.repositoryPath));
+    } catch {
+      return apiErrorResponse(publicError(400, "REPOSITORY_UNAVAILABLE", "Repository path is not available inside REPOCAUSAL_ROOT."), { status: 400, code: "REPOSITORY_UNAVAILABLE", message: "Repository path is not available inside REPOCAUSAL_ROOT." });
+    }
     const relative = path.relative(root, repositoryPath);
     if (relative.startsWith("..") || path.isAbsolute(relative)) {
-      return NextResponse.json({error: "Repository outside allowed root."}, {status: 403});
+      return NextResponse.json({ error: "Repository outside allowed root.", code: "REPOSITORY_OUTSIDE_ROOT" }, { status: 403 });
     }
     const result = await analyzeRepository({
       repositoryPath,
@@ -42,10 +50,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ incident: result.incident, sources: result.sources, cacheHit: result.cacheHit });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid analysis request", issues: error.issues }, { status: 400 });
-    }
-    const message = error instanceof Error ? error.message : "Analysis failed";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return apiErrorResponse(analysisPublicError(error) ?? error, { status: 400, code: "ANALYSIS_FAILED", message: "Analysis failed. Check the server log for details." });
   }
 }

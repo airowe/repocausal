@@ -35,7 +35,7 @@ export const nodeCommandRunner: CommandRunner = {
       return {
         exitCode: typeof failure.code === "number" ? failure.code : failure.killed ? 124 : 127,
         stdout: failure.stdout ?? "",
-        stderr: failure.stderr ?? (error instanceof Error ? error.message : "command failed"),
+        stderr: failure.stderr || (error instanceof Error ? error.message : "command failed"),
         durationMs: Date.now() - started
       };
     }

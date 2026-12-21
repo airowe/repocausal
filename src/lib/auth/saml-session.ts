@@ -9,14 +9,21 @@ import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 export interface SamlIdentity { sub: string; email: string | null; name: string | null; role: Role; tenant: string; groups: string[] }
 
+export const SAML_REQUEST_TTL_MS = 10 * 60_000;
+
 export class FileSamlCache implements CacheProvider {
-  constructor(private readonly root = process.env.REPOCAUSAL_SAML_CACHE_DIR ?? path.join(process.cwd(), ".repocausal", "saml-cache")) {}
+  constructor(
+    private readonly root = process.env.REPOCAUSAL_SAML_CACHE_DIR ?? path.join(process.cwd(), ".repocausal", "saml-cache"),
+    private readonly keyExpirationMs = SAML_REQUEST_TTL_MS,
+    private readonly now: () => number = Date.now
+  ) {}
   async saveAsync(key: string, value: string): Promise<CacheItem | null> {
     const file = this.file(key);
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     try {
       const handle = await fs.open(file, "wx", 0o600);
-      const item = { value, createdAt: Date.now() };
+      const createdAt = this.now();
+      const item = { value, createdAt, expiresAt: createdAt + this.keyExpirationMs };
       await handle.writeFile(JSON.stringify(item));
       await handle.close();
       return item;
@@ -28,7 +35,7 @@ export class FileSamlCache implements CacheProvider {
     const file = this.file(key);
     const moved = `${file}.${process.pid}.${Date.now()}.consume`;
     try { await fs.rename(file, moved); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
-    try { const item = JSON.parse(await fs.readFile(moved, "utf8")) as { value: string; expiresAt?: number }; return item.expiresAt && item.expiresAt <= Date.now() ? null : item.value; }
+    try { const item = JSON.parse(await fs.readFile(moved, "utf8")) as { value: string; expiresAt?: number }; return item.expiresAt && item.expiresAt <= this.now() ? null : item.value; }
     finally { await fs.unlink(moved).catch(() => undefined); }
   }
   async saveIfAbsentAsync(key: string, value: string, expiresAtMs: number): Promise<boolean> {
@@ -36,7 +43,7 @@ export class FileSamlCache implements CacheProvider {
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     try {
       const handle = await fs.open(file, "wx", 0o600);
-      await handle.writeFile(JSON.stringify({ value, createdAt: Date.now(), expiresAt: expiresAtMs }));
+      await handle.writeFile(JSON.stringify({ value, createdAt: this.now(), expiresAt: expiresAtMs }));
       await handle.close();
       return true;
     } catch (error) {
@@ -50,7 +57,7 @@ export class FileSamlCache implements CacheProvider {
   private async read(key: string): Promise<{ value: string; expiresAt?: number } | null> {
     try {
       const item = JSON.parse(await fs.readFile(this.file(key), "utf8")) as { value: string; expiresAt?: number };
-      if (item.expiresAt && item.expiresAt <= Date.now()) { await fs.unlink(this.file(key)).catch(() => undefined); return null; }
+      if (item.expiresAt && item.expiresAt <= this.now()) { await fs.unlink(this.file(key)).catch(() => undefined); return null; }
       return item;
     } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
   }
@@ -58,12 +65,16 @@ export class FileSamlCache implements CacheProvider {
 }
 
 export class PostgresSamlCache implements CacheProvider {
-  constructor(private readonly store: () => Promise<PostgresCoordination | null> = defaultSamlStore) {}
+  constructor(
+    private readonly store: () => Promise<PostgresCoordination | null> = defaultSamlStore,
+    private readonly keyExpirationMs = SAML_REQUEST_TTL_MS,
+    private readonly now: () => number = Date.now
+  ) {}
 
   async saveAsync(key: string, value: string): Promise<CacheItem | null> {
     const store = await this.requiredStore();
-    const createdAt = Date.now();
-    return await store.saveSamlCache(key, value, createdAt + 3_600_000) ? { value, createdAt } : null;
+    const createdAt = this.now();
+    return await store.saveSamlCache(key, value, createdAt + this.keyExpirationMs) ? { value, createdAt } : null;
   }
 
   async getAsync(key: string): Promise<string | null> {
@@ -112,7 +123,7 @@ export function samlClientFromEnv(): SAML | null {
     maxAssertionAgeMs: 5 * 60_000,
     validateInResponseTo: ValidateInResponseTo.always,
     rejectReplayedAssertions: true,
-    requestIdExpirationPeriodMs: 10 * 60_000,
+    requestIdExpirationPeriodMs: SAML_REQUEST_TTL_MS,
     disableRequestedAuthnContext: true,
     cacheProvider: process.env.REPOCAUSAL_POSTGRES_URL && !process.env.REPOCAUSAL_SAML_CACHE_DIR ? new PostgresSamlCache() : new FileSamlCache()
   });

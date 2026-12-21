@@ -29,4 +29,15 @@ describe("file locks", () => {
     await release();
     expect(JSON.parse(await fs.readFile(target, "utf8")).token).toBe("replacement");
   });
+
+  it("reclaims a lock whose recorded expiry is malformed once its file is stale", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lock-"));
+    tempDirs.push(root);
+    const target = path.join(root, "state.lock");
+    await fs.writeFile(target, JSON.stringify({ token: "corrupt", expiresAt: "not-a-date" }));
+    await fs.utimes(target, new Date(0), new Date(0));
+    const release = await acquireFileLock(target, { staleMs: 1_000, timeoutMs: 200 });
+    expect(JSON.parse(await fs.readFile(target, "utf8")).expiresAt).not.toBe("not-a-date");
+    await release();
+  });
 });

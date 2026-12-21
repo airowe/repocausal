@@ -55,4 +55,25 @@ describe("SAML session support", () => {
     const cache = new PostgresSamlCache(async () => null);
     await expect(cache.getAsync("request-1")).rejects.toThrow("PostgreSQL is not configured");
   });
+
+  it("expires file-backed request IDs and allows a new request to replace them", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-saml-cache-"));
+    tempDirs.push(root);
+    let now = 1_000;
+    const cache = new FileSamlCache(root, 100, () => now);
+    expect(await cache.saveAsync("request-1", "first")).toMatchObject({ value: "first", createdAt: 1_000 });
+    expect(await cache.getAsync("request-1")).toBe("first");
+    now = 1_101;
+    expect(await cache.getAsync("request-1")).toBeNull();
+    expect(await cache.saveAsync("request-1", "second")).toMatchObject({ value: "second", createdAt: 1_101 });
+    now = 1_202;
+    expect(await cache.consumeAsync("request-1")).toBeNull();
+  });
+
+  it("uses the request TTL for PostgreSQL-backed saveAsync", async () => {
+    const store = { saveSamlCache: vi.fn(async () => true) };
+    const cache = new PostgresSamlCache(async () => store as unknown as PostgresCoordination, 100, () => 1_000);
+    expect(await cache.saveAsync("request-1", "value")).toEqual({ value: "value", createdAt: 1_000 });
+    expect(store.saveSamlCache).toHaveBeenCalledWith("request-1", "value", 1_100);
+  });
 });

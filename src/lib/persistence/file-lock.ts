@@ -46,7 +46,10 @@ export async function acquireFileLock(target: string, options: FileLockOptions =
 
 async function isStale(target: string, now: () => number, staleMs: number): Promise<boolean> {
   const record = await readLock(target);
-  if (record) return Date.parse(record.expiresAt) <= now();
+  if (record) {
+    const expiresAt = Date.parse(record.expiresAt);
+    if (Number.isFinite(expiresAt)) return expiresAt <= now();
+  }
   try { return now() - (await fs.stat(target)).mtimeMs >= staleMs; }
   catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT"; }
 }
