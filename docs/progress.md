@@ -1509,3 +1509,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Code commit: `4138551`.
 - Verification: typecheck, lint, 320 Vitest checks with 3 opt-in skips, production build, 22 Playwright checks, live PostgreSQL incident and control-plane tests, live OCI test, Docker image build/run, Helm lint/render/kubeconform, actionlint and Hadolint all passed.
 - Removed a duplicate `engines` key from `package.json` so the Node requirement is unambiguous (`e6433e0`).
+
+## Notification delivery coverage
+
+- Added tests for localhost HTTP allowance, remote HTTP rejection, missing PagerDuty routing keys, network failures, exhausted retries and air-gapped sink suppression.
+- Coverage: 87.18% statements, 73.9% branches, 90.89% functions and 94.22% lines.
+- Code commit: `0e142da`.
+- Verification: 323 Vitest checks with 3 opt-in skips and pnpm lint passed.
