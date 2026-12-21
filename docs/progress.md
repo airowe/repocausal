@@ -1388,3 +1388,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Current coverage: 83.55% statements, 70.67% branches, 87.18% functions and 90.48% lines.
 - Code commit: `62436f8`.
 - Verification: 282 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## SAML shared cache coverage
+
+- Added tests for PostgreSQL-backed SAML request-state save, lookup, consume, atomic insert and removal.
+- Added a fail-closed test when the shared coordination store is unavailable.
+- Coverage: 83.74% statements, 70.77% branches, 87.81% functions and 90.7% lines.
+- Code commit: `df7e237`.
+- Verification: 284 Vitest checks with 3 opt-in skips and pnpm lint passed.
