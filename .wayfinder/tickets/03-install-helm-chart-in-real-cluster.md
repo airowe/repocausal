@@ -1,7 +1,7 @@
 ---
 title: Install the Helm chart in a real Kubernetes cluster
 labels: [wayfinder:task, priority:release-blocker]
-status: open
+status: closed
 blocked_by: [01-launch-topology-and-identity-baseline.md]
 ---
 
@@ -23,3 +23,8 @@ Evidence needed in the resolution:
 - Helm v4.3.3: `helm lint` passed with only the optional icon recommendation.
 - `helm template` rendered default, governance and explicitly scaled configurations. kubeconform v0.8.0 validated 4/4 default, 8/8 governance, 5/5 scaled and 4/4 built-in ServiceMonitor resources with one CRD schema skipped.
 - `kubectl` is unavailable and no cluster context exists. BLOCKED until a Kubernetes environment is supplied.
+
+
+## Resolution (2026-12-21)
+
+Installed the chart with Helm v4.3.3 into a disposable kind v0.33.0 Kubernetes v1.37.0 cluster. The Deployment reached 1/1 ready with zero restarts, the ReadWriteOnce PVC bound at 5Gi, and port-forward checks returned `200` for health, readiness, the RC-02 workspace and viewer login. The disposable kind cluster was deleted afterward.

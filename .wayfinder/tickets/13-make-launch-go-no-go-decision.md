@@ -3,8 +3,6 @@ title: Make the launch go/no-go decision
 labels: [wayfinder:grilling, priority:release-blocker]
 status: open
 blocked_by:
-  - 02-rebuild-and-smoke-final-docker-image.md
-  - 03-install-helm-chart-in-real-cluster.md
   - 06-complete-manual-accessibility-review.md
   - 09-verify-release-workflow-and-supply-chain.md
 ---
@@ -31,3 +29,9 @@ Evidence needed in the resolution:
 ## Evidence update (2026-12-21)
 
 The owner selected the single-replica self-hosted, token-auth, optional-PostgreSQL launch profile. This closes ticket 01 and removes live OIDC/SAML, multi-replica test-environment sharing and managed PITR from the first-launch scope. Remaining release evidence is the final image rebuild/smoke, Helm cluster install, manual accessibility review and release-workflow verification.
+
+## Evidence update (2026-12-21, after cluster and image verification)
+
+- Ticket 02 is resolved: final-HEAD image built and passed read-only smoke; Trivy image scan reported 0 HIGH/CRITICAL findings.
+- Ticket 03 is resolved: single-replica Helm installation passed in a disposable kind cluster with a bound PVC and zero restarts.
+- Remaining blockers are the human screen-reader review and the live release-workflow verification.

@@ -38,3 +38,11 @@ Evidence needed in the resolution:
 - Cosign v3.1.7 generated an ephemeral key pair in `/tmp`, signed `/tmp/repocausal-sbom-check.json` into a 3,705-byte bundle, and `cosign verify-blob` returned `Verified OK`.
 - The release workflow was corrected so the image is built and scanned locally before any GHCR push. SBOM generation, Cosign signing and attestation now use the digest of the scanned image.
 - actionlint passes after the workflow change. The tag-triggered release workflow itself still has not run because publishing has not been authorized.
+
+
+## Additional evidence (2026-12-21, image)
+
+- Trivy v0.77.0 scanned the final Docker image with `--severity HIGH,CRITICAL --ignore-unfixed` and exited 0 with 0 findings after removing runtime npm/corepack/yarn and upgrading Next.js to 16.5.3.
+- Cosign v3.1.7 signed and verified an ephemeral local SBOM bundle.
+- The workflow was corrected to scan the local image before pushing.
+- actionlint passes. The tag-triggered workflow itself remains unexecuted because publication was not authorized.

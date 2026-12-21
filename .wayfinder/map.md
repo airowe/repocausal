@@ -24,6 +24,8 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 <!-- One line per closed ticket, added only when a ticket is actually resolved. -->
 - [Choose the launch topology and identity baseline](tickets/01-launch-topology-and-identity-baseline.md) — First launch is single-replica self-hosted with token authentication and optional PostgreSQL; OIDC/SAML and multi-replica HA are deferred.
 - [Choose and drill the production recovery target](tickets/04-choose-and-drill-production-recovery-target.md) — Optional PostgreSQL uses verified logical backup/restore; managed PITR and provider RPO/RTO are deferred.
+- [Rebuild and smoke-test the production image at current HEAD](tickets/02-rebuild-and-smoke-final-docker-image.md) — Final image built with Next 16.5.3 and pnpm 10.28.2; read-only UID 1000 smoke passed; Trivy image scan is clean.
+- [Install the Helm chart in a real Kubernetes cluster](tickets/03-install-helm-chart-in-real-cluster.md) — Single-replica Helm release passed in kind with a bound PVC, zero restarts and healthy HTTP endpoints.
 
 ## Not yet specified
 

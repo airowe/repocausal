@@ -1586,3 +1586,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Verified Cosign v3.1.7 with an ephemeral `/tmp` key: SBOM signature bundle created and `verify-blob` returned `Verified OK`.
 - actionlint passed after the workflow change.
 - Code commit: `1c037db`.
+
+## Final current-HEAD image and kind verification
+
+- Upgraded Next.js and eslint-config-next to 16.5.3.
+- Removed npm, corepack and yarn from the production runtime stage, clearing HIGH CVEs found in npm's bundled tar package.
+- Trivy image scan now reports 0 HIGH/CRITICAL findings.
+- Built the current-HEAD image with pnpm 10.28.2 and verified health, readiness, RC-02 workspace and viewer login under a read-only root filesystem as UID/GID 1000.
+- Installed the Helm chart at single replica in a disposable kind cluster; PVC bound, pod became ready with zero restarts and all HTTP smoke checks returned 200.
+- Code commit: `4cdd9c9`.
+- Verification: `pnpm typecheck`, `pnpm lint`, 349 Vitest checks with 3 opt-in skips, `pnpm build`, `pnpm perf:bundle`, 22 Playwright checks, live PostgreSQL, live OCI, Helm lint/render/kubeconform, Trivy image scan, Cosmos local sign/verify and actionlint/Hadolint passed.
