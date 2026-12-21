@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { applyTeamMap, replaceTenantTeamMap, TeamMapSchema, teamMapForTenant } from "@/lib/auth/team-map";
+import { afterEach, describe, expect, it } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { applyTeamMap, deleteTenantTeamMap, loadTeamMap, replaceTenantTeamMap, saveTeamMap, TeamMapSchema, teamMapForTenant, updateTenantTeamMap } from "@/lib/auth/team-map";
 
 const map = TeamMapSchema.parse({ "repocausal-viewers": { role: "viewer" }, "repocausal-responders": { role: "responder", tenant: "acme" }, "repocausal-admins": { role: "admin", tenant: "admin-tenant" } });
+const tempDirs: string[] = [];
+const previousTeamMap = process.env.REPOCAUSAL_TEAM_MAP;
+afterEach(async () => {
+  if (previousTeamMap === undefined) delete process.env.REPOCAUSAL_TEAM_MAP; else process.env.REPOCAUSAL_TEAM_MAP = previousTeamMap;
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+});
 
 describe("team map", () => {
   it("uses the highest matching role and its tenant", () => {
@@ -19,5 +28,38 @@ describe("team map", () => {
     expect(updated["repocausal-admins"]).toEqual({ role: "admin", tenant: "admin-tenant" });
     expect(() => replaceTenantTeamMap(map, "acme", { "repocausal-admins": { role: "viewer", tenant: "acme" } })).toThrow("another tenant");
     expect(() => replaceTenantTeamMap(map, "acme", { global: { role: "admin" } })).toThrow("current tenant");
+  });
+  it("persists scoped updates and deletion without touching another tenant", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-team-map-"));
+    tempDirs.push(root);
+    delete process.env.REPOCAUSAL_TEAM_MAP;
+    await saveTeamMap({ "acme-viewers": { role: "viewer", tenant: "acme" }, "beta-admins": { role: "admin", tenant: "beta" } }, root);
+    expect(await updateTenantTeamMap("acme", { "acme-admins": { role: "admin", tenant: "acme" } }, root)).toEqual({ teamMap: { "acme-admins": { role: "admin", tenant: "acme" } }, previousEntries: 1 });
+    expect((await loadTeamMap(root))["beta-admins"]).toEqual({ role: "admin", tenant: "beta" });
+    expect(await deleteTenantTeamMap("acme", root)).toBe(1);
+    const remaining = await loadTeamMap(root);
+    expect(remaining["acme-admins"]).toBeUndefined();
+    expect(remaining["beta-admins"]).toBeDefined();
+  });
+  it("serializes concurrent updates for separate tenants", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-team-map-"));
+    tempDirs.push(root);
+    delete process.env.REPOCAUSAL_TEAM_MAP;
+    await saveTeamMap({}, root);
+    await Promise.all(Array.from({ length: 6 }, (_, index) => updateTenantTeamMap(`tenant-${index}`, { [`group-${index}`]: { role: "viewer", tenant: `tenant-${index}` } }, root)));
+    expect(Object.keys(await loadTeamMap(root))).toHaveLength(6);
+  });
+  it("keeps environment-managed maps read-only and rejects malformed files", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-team-map-"));
+    tempDirs.push(root);
+    process.env.REPOCAUSAL_TEAM_MAP = JSON.stringify({ env: { role: "admin", tenant: "acme" } });
+    expect(await loadTeamMap(root)).toEqual({ env: { role: "admin", tenant: "acme" } });
+    await expect(saveTeamMap({}, root)).rejects.toThrow("REPOCAUSAL_TEAM_MAP");
+    await expect(updateTenantTeamMap("acme", {}, root)).rejects.toThrow("REPOCAUSAL_TEAM_MAP");
+    await expect(deleteTenantTeamMap("acme", root)).rejects.toThrow("REPOCAUSAL_TEAM_MAP");
+    delete process.env.REPOCAUSAL_TEAM_MAP;
+    await fs.mkdir(path.join(root, "data"), { recursive: true });
+    await fs.writeFile(path.join(root, "data", "team-map.json"), "{");
+    await expect(loadTeamMap(root)).rejects.toThrow();
   });
 });

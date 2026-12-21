@@ -1,7 +1,9 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { ROLES, type Role } from "./session";
 
 export const TeamMapSchema = z.record(z.string(), z.object({
@@ -39,7 +41,8 @@ export async function saveTeamMap(value: unknown, root = process.cwd()): Promise
   const map = TeamMapSchema.parse(value);
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, () => map));
-  await writeFileTeamMap(map, root);
+  const release = await acquireFileLock(teamMapLockPath(root));
+  try { await writeFileTeamMap(map, root); } finally { await release(); }
   return map;
 }
 
@@ -74,9 +77,12 @@ export function applyTeamMap<T extends { role: Role; tenant: string; groups: str
 async function mutateTeamMap(root: string, update: (current: TeamMap) => TeamMap): Promise<TeamMap> {
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, (current) => update(TeamMapSchema.parse(current))));
-  const next = update(await loadFileTeamMap(root));
-  await writeFileTeamMap(next, root);
-  return next;
+  const release = await acquireFileLock(teamMapLockPath(root));
+  try {
+    const next = update(await loadFileTeamMap(root));
+    await writeFileTeamMap(next, root);
+    return next;
+  } finally { await release(); }
 }
 
 async function loadFileTeamMap(root: string): Promise<TeamMap> {
@@ -87,9 +93,13 @@ async function loadFileTeamMap(root: string): Promise<TeamMap> {
 async function writeFileTeamMap(map: TeamMap, root: string): Promise<void> {
   const target = path.join(root, "data", "team-map.json");
   await fs.mkdir(path.dirname(target), { recursive: true });
-  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
   await fs.writeFile(temp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 });
   await fs.rename(temp, target);
+}
+
+function teamMapLockPath(root: string): string {
+  return path.join(root, "data", "team-map.lock");
 }
 
 async function postgresTeamMap(root: string): Promise<PostgresCoordination | null> {

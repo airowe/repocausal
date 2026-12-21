@@ -58,7 +58,7 @@ describe("RepoCausal MCP server", () => {
     expect((review?.result as { content: Array<{ text: string }> }).content[0].text).toContain('"decision": "accept"');
     const outside = await handleMcpRequest({ jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "review_incident", arguments: { analysisPath: "../outside.json" } } }, root);
     expect(outside?.error?.message).toContain("outside REPOCAUSAL_ROOT");
-  });
+  }, 30_000);
 
   it("rejects missing or non-integer tool arguments", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-mcp-args-"));

@@ -1,8 +1,10 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { NotificationPolicySchema } from "@/lib/notifications/policy";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 export const TenantPolicySchema = z.object({
   region: z.string().min(1).max(120).optional(),
@@ -50,13 +52,18 @@ export async function deleteTenantPolicy(tenant: string, root = process.cwd()): 
 async function mutatePolicies(root: string, update: (policies: Record<string, TenantPolicy>) => Record<string, TenantPolicy>): Promise<Record<string, TenantPolicy>> {
   const postgres = await postgresPolicies(root);
   if (postgres) return PoliciesSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, (current) => update(PoliciesSchema.parse(current))));
-  const next = update(await loadFilePolicies(root));
   const target = path.join(root, "data", "tenant-policies.json");
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-  await fs.rename(temp, target);
-  return next;
+  const release = await acquireFileLock(path.join(root, "data", "tenant-policies.lock"));
+  try {
+    const next = update(await loadFilePolicies(root));
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
+    await fs.writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(temp, target);
+    return next;
+  } finally {
+    await release();
+  }
 }
 
 async function loadFilePolicies(root: string): Promise<Record<string, TenantPolicy>> {

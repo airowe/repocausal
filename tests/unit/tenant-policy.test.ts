@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { getTenantPolicy, loadTenantPolicies, saveTenantPolicy } from "@/lib/tenants/policy";
+import { deleteTenantPolicy, getTenantPolicy, loadTenantPolicies, saveTenantPolicy } from "@/lib/tenants/policy";
 import { regionSettings } from "@/lib/runtime/regions";
 import { effectiveConcurrency } from "@/lib/tenants/limits";
 
@@ -24,10 +24,27 @@ describe("tenant policy", () => {
   });
 
   it("applies a tenant region override ahead of the environment mapping", () => {
-    process.env.REPOCAUSAL_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: "/us" }, eu: { inboxDir: "/eu" } } });
-    process.env.REPOCAUSAL_TENANT_REGIONS = JSON.stringify({ acme: "us" });
-    expect(regionSettings("acme").region).toBe("us");
-    expect(regionSettings("acme", "eu").region).toBe("eu");
-    expect(regionSettings("acme", "eu").inboxDir).toBe("/eu");
+    const previous = { regions: process.env.REPOCAUSAL_REGIONS, tenants: process.env.REPOCAUSAL_TENANT_REGIONS };
+    try {
+      process.env.REPOCAUSAL_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: "/us" }, eu: { inboxDir: "/eu" } } });
+      process.env.REPOCAUSAL_TENANT_REGIONS = JSON.stringify({ acme: "us" });
+      expect(regionSettings("acme").region).toBe("us");
+      expect(regionSettings("acme", "eu").region).toBe("eu");
+      expect(regionSettings("acme", "eu").inboxDir).toBe("/eu");
+    } finally {
+      if (previous.regions === undefined) delete process.env.REPOCAUSAL_REGIONS; else process.env.REPOCAUSAL_REGIONS = previous.regions;
+      if (previous.tenants === undefined) delete process.env.REPOCAUSAL_TENANT_REGIONS; else process.env.REPOCAUSAL_TENANT_REGIONS = previous.tenants;
+    }
+  });
+
+  it("serializes concurrent tenant updates and deletes one tenant only", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-policy-"));
+    tempDirs.push(root);
+    await Promise.all(Array.from({ length: 6 }, (_, index) => saveTenantPolicy(`tenant-${index}`, { retentionDays: 30 + index }, "admin", root)));
+    expect(Object.keys(await loadTenantPolicies(root))).toHaveLength(6);
+    expect(await deleteTenantPolicy("tenant-0", root)).toBe(true);
+    expect(await getTenantPolicy("tenant-0", root)).toEqual({});
+    expect((await getTenantPolicy("tenant-1", root)).retentionDays).toBe(31);
+    expect(await deleteTenantPolicy("tenant-0", root)).toBe(false);
   });
 });
