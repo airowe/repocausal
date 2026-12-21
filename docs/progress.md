@@ -1482,3 +1482,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 86.47% statements, 73.23% branches, 90.52% functions and 93.75% lines.
 - Code commit: `e03e45d`.
 - Verification: 310 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## MCP protocol coverage
+
+- Added tests for ping, notifications, invalid JSON-RPC versions, provider listing, incident review, path rejection and invalid tool arguments.
+- Coverage: 86.74% statements, 73.53% branches, 90.7% functions and 93.89% lines.
+- Code commit: `bc023fb`.
+- Verification: 313 Vitest checks with 3 opt-in skips and pnpm lint passed.
