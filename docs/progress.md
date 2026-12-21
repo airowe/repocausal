@@ -1404,3 +1404,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised coverage floors to 84% statements, 71% branches, 87% functions and 91% lines.
 - Code commit: `514711e`.
 - Verification: 289 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## Service map loading coverage
+
+- Added tests for environment precedence, unusable-value filtering, repository file fallback, absent files and malformed JSON.
+- Coverage: 84.39% statements, 71.64% branches, 88.26% functions and 91.4% lines.
+- Raised the function coverage floor to 88%.
+- Code commit: `6127377`.
+- Verification: 292 Vitest checks with 3 opt-in skips and pnpm lint passed.
