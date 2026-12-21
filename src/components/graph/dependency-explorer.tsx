@@ -37,7 +37,7 @@ export function DependencyExplorer() {
         <label className="mt-2 block text-[9px] uppercase tracking-[0.08em] text-faint">Tenant filter<input value={tenant} onChange={(event) => setTenant(event.target.value)} className="mt-1 h-8 w-full rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" /></label>
         {parseError && <div role="alert" className="mt-2 flex items-start gap-1.5 rounded border border-red/25 bg-red/[0.05] p-2 text-[9px] text-red"><AlertTriangle className="mt-0.5 size-3 shrink-0" /> {parseError}</div>}
       </aside>
-      <main className="space-y-4">
+      <section aria-label="Dependency graph results" className="space-y-4">
         <section className="panel rounded-lg p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Network className="size-4 text-cyan" /><h2 className="text-[13px] font-medium text-ink">Cross-repository graph</h2><Badge variant="outline">{nodes.length} nodes · {graph?.edges.length ?? 0} edges</Badge></div>{graph && graph.cycles.length > 0 && <Badge variant="amber">{graph.cycles.length} cycles</Badge>}</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -57,7 +57,7 @@ export function DependencyExplorer() {
           </section>
         </div>
         {graph && graph.cycles.length > 0 && <section className="rounded border border-amber/25 bg-amber/[0.04] p-3 text-[10px] text-amber"><div className="flex items-center gap-1.5 font-medium"><AlertTriangle className="size-3" /> Dependency cycles</div><div className="mono mt-1 text-[9px]">{graph.cycles.map((cycle) => cycle.join(" → ")).join(" · ")}</div></section>}
-      </main>
+      </section>
     </div>
   );
 }

@@ -74,7 +74,7 @@ export class IncidentCommander {
     if (existing) return existing;
     const approval = jobs
       .filter((job) => {
-        try { const payload = PayloadSchema.parse(job.payload); return payload.incidentId === incidentId && payload.tenant === tenant && payload.stage === "awaiting-approval"; }
+        try { const payload = PayloadSchema.parse(job.payload); return payload.incidentId === incidentId && payload.tenant === tenant && payload.stage === "awaiting-approval" && !["dead", "failed"].includes(job.status); }
         catch { return false; }
       })
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];

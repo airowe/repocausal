@@ -49,7 +49,7 @@ export class TestEnvironmentManager {
       recursive: true,
       filter: async (source) => {
         const base = path.basename(source);
-        if (["node_modules", ".next", "dist", "coverage", ".repocausal", "test-results", "playwright-report"].includes(base)) return false;
+        if (["node_modules", ".next", "dist", "coverage", ".repocausal", ".git", "test-results", "playwright-report"].includes(base)) return false;
         if (looksLikeSecretPath(path.relative(repository, source))) return false;
         const stat = await fs.lstat(source);
         return stat.isDirectory() || stat.isFile();

@@ -20,7 +20,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
         </div>
         <Badge variant="outline">{session.sub} · {session.role}</Badge>
       </header>
-      <main className="mx-auto max-w-6xl p-5">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl p-5">
         <div className="mb-5">
           <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">Connect a repository</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-muted">Discover installations authorized to the GitHub App. Repository access is scoped by the installation, and tokens are minted only when publishing.</p>

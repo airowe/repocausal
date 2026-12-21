@@ -12,7 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <a href="#main-content" className="skip-link">Skip to main content</a>
-        <div id="main-content" tabIndex={-1}>{children}</div>
+        {children}
       </body>
     </html>
   );

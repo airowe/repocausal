@@ -361,7 +361,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
           </aside>
 
           {selected && (
-            <main className="min-h-0 overflow-auto">
+            <main id="main-content" tabIndex={-1} className="min-h-0 overflow-auto">
               <div className="mx-auto max-w-4xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -512,7 +512,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
 
 function EmptyInbox() {
   return (
-    <div className="flex flex-1 items-center justify-center p-6">
+    <main id="main-content" tabIndex={-1} className="flex flex-1 items-center justify-center p-6">
       <div className="max-w-xl text-center">
         <Inbox className="mx-auto size-9 text-faint" />
         <h1 className="mt-3 text-[16px] font-medium text-ink">No incident signals yet</h1>
@@ -523,7 +523,7 @@ function EmptyInbox() {
         </div>
         <p className="mt-3 text-[9px] text-faint">Automatic Savant analysis is intentionally off. A webhook stores a normalized, redacted signal for review.</p>
       </div>
-    </div>
+    </main>
   );
 }
 

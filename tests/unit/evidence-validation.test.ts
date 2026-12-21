@@ -52,7 +52,11 @@ describe("model output validation", () => {
 
   it("rejects absolute and traversal paths", () => {
     expect(isSafeRelativePath("src/cache.ts")).toBe(true);
+    expect(isSafeRelativePath("..hidden")).toBe(true);
     expect(isSafeRelativePath("../secret")).toBe(false);
+    expect(isSafeRelativePath("src/..")).toBe(false);
+    expect(isSafeRelativePath("src/../secret")).toBe(false);
+    expect(isSafeRelativePath("src/secret\0.ts")).toBe(false);
     expect(isSafeRelativePath("/etc/passwd")).toBe(false);
     expect(parseDiffPaths(model.patch.diff)).toEqual(["src/cache.ts"]);
   });

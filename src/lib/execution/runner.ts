@@ -26,7 +26,7 @@ export const nodeCommandRunner: CommandRunner = {
         cwd: options.cwd,
         env: providerEnvironment(options.env) as NodeJS.ProcessEnv,
         timeout: options.timeoutMs ?? 120_000,
-        maxBuffer: 1_000_000,
+        maxBuffer: options.maxBuffer ?? 1_000_000,
         encoding: "utf8"
       });
       return { exitCode: 0, stdout: result.stdout, stderr: result.stderr, durationMs: Date.now() - started };

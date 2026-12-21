@@ -17,16 +17,18 @@ export default async function BenchmarksPage() {
         </div>
         <div className="flex items-center gap-2"><Badge variant="outline">Savant 1.4</Badge><Github className="size-4 text-faint" /></div>
       </header>
-      <div className="border-b border-line px-4 py-8">
-        <div className="mx-auto max-w-5xl">
-          <div className="flex items-center gap-2 text-amber"><BarChart3 className="size-4" /><span className="text-[10px] uppercase tracking-[0.12em]">Evaluation</span></div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">Long context versus fragmented retrieval.</h1>
-          <p className="mt-2 max-w-2xl text-[12px] leading-5 text-muted">Five deterministic debugging repositories, one shared Savant contract, and three context policies. Ground truth never enters the model input.</p>
+      <main id="main-content" tabIndex={-1}>
+        <div className="border-b border-line px-4 py-8">
+          <div className="mx-auto max-w-5xl">
+            <div className="flex items-center gap-2 text-amber"><BarChart3 className="size-4" /><span className="text-[10px] uppercase tracking-[0.12em]">Evaluation</span></div>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">Long context versus fragmented retrieval.</h1>
+            <p className="mt-2 max-w-2xl text-[12px] leading-5 text-muted">Five deterministic debugging repositories, one shared Savant contract, and three context policies. Ground truth never enters the model input.</p>
+          </div>
         </div>
-      </div>
-      <div className="h-[calc(100vh-190px)] min-h-[600px]">
-        <BenchmarkComparison report={dataset.benchmarkReport} />
-      </div>
+        <div className="h-[calc(100vh-190px)] min-h-[600px]">
+          <BenchmarkComparison report={dataset.benchmarkReport} />
+        </div>
+      </main>
     </div>
   );
 }

@@ -1,9 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execute = promisify(execFile);
+import { nodeCommandRunner } from "@/lib/execution/runner";
 
 export interface BlameCommit {
   sha: string;
@@ -66,7 +63,7 @@ export async function collectOwnership(input: {
   const filePath = path.relative(root, target).split(path.sep).join("/");
   if (!filePath || filePath.startsWith("..")) throw new Error("File is outside the git worktree");
 
-  const blame = await git(root, ["blame", "--line-porcelain", "-L", `${input.startLine},${input.endLine}`, "--", filePath]);
+  const blame = await git(root, ["blame", "--no-textconv", "--line-porcelain", "-L", `${input.startLine},${input.endLine}`, "--", filePath]);
   const commits = parseBlame(blame);
   for (const commit of commits) {
     const details = await git(root, ["show", "-s", "--format=%P%x00%aI%x00%s", commit.sha]);
@@ -184,8 +181,9 @@ function buildNotification(input: { incidentTitle?: string }, file: string, owne
 }
 
 async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execute("git", ["-C", cwd, ...args], { timeout: 20_000, maxBuffer: 8_000_000 });
-  return stdout;
+  const result = await nodeCommandRunner.run("git", ["-C", cwd, ...args], { cwd, timeoutMs: 20_000, maxBuffer: 8_000_000, env: { GIT_TERMINAL_PROMPT: "0" } });
+  if (result.exitCode !== 0) throw new Error(`git ${args[0] ?? ""} failed: ${result.stderr.slice(0, 500)}`);
+  return result.stdout;
 }
 
 function shellQuote(value: string): string {

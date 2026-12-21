@@ -30,4 +30,23 @@ describe("test environments", () => {
     expect(await manager.destroy(record.id)).toBe(true);
     expect(await manager.list()).toHaveLength(0);
   }, 60_000);
+
+  it("does not copy git metadata into the isolated checkout", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-env-no-git-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(path.join(source, ".git"), { recursive: true });
+    await fs.writeFile(path.join(source, ".git", "config"), "sentinel\n");
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    const patch = "--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\n+patched\n";
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.redGreen({
+      repositoryPath: source,
+      patch,
+      testCommand: "if grep -q patched file.txt; then test ! -e .git; else exit 1; fi"
+    });
+    expect(record.status).toBe("verified");
+    expect(record.evidence.map((item) => item.passed)).toEqual([false, true]);
+    await expect(fs.access(path.join(record.checkoutPath, ".git"))).rejects.toThrow();
+  });
 });

@@ -1,5 +1,5 @@
 import type { IncidentAnalysis } from "@/lib/contracts";
-import { parseDiffPaths } from "./verify-analysis";
+import { isSafeRelativePath, parseDiffPaths } from "./verify-analysis";
 
 export type ReviewDecision = "accept" | "review" | "reject";
 export type ReviewStatus = "pass" | "warn" | "fail";
@@ -99,7 +99,7 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
     finding("patch-missing", "high", "No repair to review", "The analysis explains a cause but does not propose a patch.", "Ask for a minimal patch or leave the incident as diagnosis-only.");
   } else if (diffPaths.length === 0) {
     check("patch-present", "Repair present", "warn", "A diff exists but no touched files could be parsed.", 8);
-  } else if (diffPaths.some((file) => !safeRelativePath(file))) {
+  } else if (diffPaths.some((file) => !isSafeRelativePath(file))) {
     check("patch-paths", "Patch path safety", "fail", "The patch references an absolute or traversal path.", 40);
     finding("patch-unsafe", "critical", "Unsafe patch path", "A generated diff attempted to escape the repository root.", "Do not apply the patch. Discard it and regenerate in a constrained checkout.");
   } else if (diffPaths.length > 5) {
@@ -197,7 +197,7 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
       { id: "ingest", label: "Context inspected", status: analysis.contextReceipt.filesIncluded.length > 0 ? "pass" : "fail", detail: `${analysis.contextReceipt.filesIncluded.length} files with a manifest receipt.` },
       { id: "localize", label: "Citations resolved", status: analysis.rootCause.verified && verifiedEvidence.length > 0 ? "pass" : "fail", detail: `${verifiedEvidence.length} evidence ranges verified.` },
       { id: "compete", label: "Hypotheses compared", status: analysis.hypotheses.length >= 2 ? "pass" : "warn", detail: `${analysis.hypotheses.length} hypotheses recorded.` },
-      { id: "repair", label: "Repair constrained", status: diffPaths.length > 0 && diffPaths.every(safeRelativePath) ? "pass" : "fail", detail: `${diffPaths.length} safe path(s).` },
+      { id: "repair", label: "Repair constrained", status: diffPaths.length > 0 && diffPaths.every(isSafeRelativePath) ? "pass" : "fail", detail: `${diffPaths.length} safe path(s).` },
       { id: "verify", label: "Behavior checked", status: verification?.passingAfter ? "pass" : verification?.patchApplied ? "warn" : "fail", detail: verification?.command ?? "No trusted test command recorded." },
       { id: "decide", label: "Decision synthesized", status: decision === "accept" ? "pass" : decision === "review" ? "warn" : "fail", detail: `${decision} at ${risk}% risk.` }
     ],
@@ -247,12 +247,6 @@ function classifyArea(file: string): string {
 
 function isTestPath(file: string): boolean {
   return /(?:^|\/)(?:test|tests|spec|specs|__tests__)\//.test(file) || /\.(?:test|spec)\.[^.]+$/.test(file);
-}
-
-function safeRelativePath(value: string): boolean {
-  if (!value || value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:/.test(value)) return false;
-  const normalized = value.replaceAll("\\", "/");
-  return normalized !== ".." && !normalized.startsWith("../") && !normalized.includes("/../");
 }
 
 function unique(values: string[]): string[] {

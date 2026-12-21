@@ -128,9 +128,9 @@ export function parseDiffPaths(diff: string): string[] {
 }
 
 export function isSafeRelativePath(value: string): boolean {
-  if (!value || value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:/.test(value)) return false;
+  if (!value || value.includes("\0") || value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:/.test(value)) return false;
   const normalized = value.replaceAll("\\", "/");
-  return normalized !== ".." && !normalized.startsWith("../") && !normalized.includes("/../");
+  return !normalized.split("/").some((segment) => segment === "..");
 }
 
 function resolveRange(

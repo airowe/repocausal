@@ -42,6 +42,8 @@ test("interactive controls keep names, labels, unique IDs and natural tab order"
 });
 
 async function expectStructuralAccessibility(page: Page, label: string) {
+  await page.goto(label);
+  await expect(page.locator("main"), `${label} should render one main landmark`).toHaveCount(1);
   const issues = await page.evaluate(() => {
     const visible = (element: Element) => element.getClientRects().length > 0;
     const ids = [...document.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id).filter(Boolean);
@@ -61,9 +63,9 @@ async function expectStructuralAccessibility(page: Page, label: string) {
       .map((element) => ({ element, value: Number(element.getAttribute("tabindex")) }))
       .filter(({ value }) => value > 0)
       .map(({ element, value }) => ({ value, tag: element.tagName, className: element.className, html: element.outerHTML.slice(0, 160) }));
-    return { duplicates, unnamed, positiveTabIndex };
+    return { duplicates, unnamed, positiveTabIndex, mainCount: document.querySelectorAll("main").length };
   });
-  expect(issues, `${label} has structural accessibility issues`).toEqual({ duplicates: [], unnamed: [], positiveTabIndex: [] });
+  expect(issues, `${label} has structural accessibility issues`).toEqual({ duplicates: [], unnamed: [], positiveTabIndex: [], mainCount: 1 });
 }
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
@@ -109,7 +111,7 @@ test("keyboard navigation can skip to content and open a causal node", async ({ 
   const skip = page.getByRole("link", { name: "Skip to main content" });
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
+  await expect.poll(() => page.evaluate(() => ({ id: document.activeElement?.id, tag: document.activeElement?.tagName, insideHeader: document.activeElement?.closest("header") !== null }))).toEqual({ id: "main-content", tag: "MAIN", insideHeader: false });
   const node = page.locator(".react-flow__node button").first();
   await node.focus();
   await page.keyboard.press("Enter");

@@ -45,4 +45,20 @@ describe("incident commander", () => {
     expect(failed.outcome).toBe("failed");
     expect(failed.reason).toContain("Invalid commander transition");
   });
+
+  it("does not approve canceled approval jobs and reuses an active publishing job", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-approve-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const commander = new IncidentCommander(queue, {});
+    const canceled = await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { tenant: "acme", incidentId: "inc-dead", stage: "awaiting-approval", data: {} } });
+    await queue.cancel(canceled.id, "operator canceled")
+    expect(await commander.approve("inc-dead", "admin", "acme")).toBeNull();
+
+    await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { tenant: "acme", incidentId: "inc-live", stage: "awaiting-approval", data: { root: true } } });
+    const approved = await commander.approve("inc-live", "admin", "acme");
+    expect(approved?.payload).toMatchObject({ stage: "publishing", data: { root: true, approvedBy: "admin" } });
+    expect((await commander.approve("inc-live", "admin", "acme"))?.id).toBe(approved?.id);
+    expect((await queue.list()).filter((job) => (job.payload as { incidentId?: string }).incidentId === "inc-live" && (job.payload as { stage?: string }).stage === "publishing")).toHaveLength(1);
+  });
 });

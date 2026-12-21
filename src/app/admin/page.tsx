@@ -80,7 +80,7 @@ export default async function AdminPage() {
         <Badge variant="outline">{session.sub} · {session.role}</Badge>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 p-5">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl space-y-5 p-5">
         <section>
           <div className="text-[10px] uppercase tracking-[0.12em] text-amber">Tenant administration</div>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-ink">{session.tenant}</h1>

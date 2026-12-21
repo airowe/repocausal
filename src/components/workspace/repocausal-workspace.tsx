@@ -251,7 +251,7 @@ export function RepoCausalWorkspace({ dataset, initialState, initialIntake }: { 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_330px]">
         <div className="hidden min-h-0 lg:flex"><RepositorySidebar analysis={analysis} selectedFilePath={selectedFilePath} onSelectFile={selectFile} onOpenReceipt={() => setActiveTab("context")} /></div>
 
-        <main className="min-h-0 min-w-0 bg-canvas max-lg:h-[70dvh]">
+        <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 bg-canvas max-lg:h-[70dvh]">
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as WorkspaceTab)} className="flex h-full min-h-0 flex-col">
             <TabsList className="shrink-0 justify-between overflow-x-auto px-2">
               <div className="flex items-center gap-1">

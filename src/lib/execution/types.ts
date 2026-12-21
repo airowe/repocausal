@@ -68,6 +68,7 @@ export interface CommandOptions {
   cwd: string;
   env?: Record<string, string | undefined>;
   timeoutMs?: number;
+  maxBuffer?: number;
 }
 
 export interface CommandRunner {
