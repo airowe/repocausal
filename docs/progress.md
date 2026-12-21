@@ -1601,3 +1601,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Corrected release signing to use the pushed registry manifest digest resolved with `docker buildx imagetools inspect`, not the local image ID.
 - Verified against a local Docker registry and reran actionlint (`8daf01e`).
+
+## On-call lifecycle and local-app benchmarks
+
+- Added acknowledgement and escalation capabilities to the typed incident store contract, implemented in both filesystem and PostgreSQL stores, with lifecycle helpers and status-history entries.
+- Preserved acknowledged/escalated/resolved metadata across repeated ingestion and merges; added resolution timestamps and reopened-state clearing.
+- Added responder/admin routes `POST /api/inbox/[id]/acknowledge` and `POST /api/inbox/[id]/escalate`, plus `/rca ack` and `/rca escalate` Slack commands.
+- Added inbox UI controls and lifecycle history; fixed a duplicate-key warning by stabilizing React keys.
+- Added RC-06 (ski-planner), RC-07 (sample-payments-api) and RC-08 (accountabilibuddy) sanitized local-app benchmarks, updated reviewed digests and validated all eight cases red-before/green-after.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test:coverage` (355 passed, 3 opt-in skips; 88.31% statements, 75.36% branches, 91.51% functions, 95.1% lines), `pnpm build`, `pnpm test:e2e` (22 passed).
+- Code commit: `f530a0a`.
+- Remaining external items: live PostgreSQL run for the new lifecycle SQL (PGlite passed), live IdP/device/cluster checks, and manual screen-reader review.
