@@ -1434,3 +1434,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 84.79% statements, 71.81% branches, 89.25% functions and 91.88% lines.
 - Code commit: `9f10db1`.
 - Verification: 294 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## PostgreSQL pool transaction coverage
+
+- Added mocked-pool tests for query delegation, transaction commit, rollback, connection release, URL-scoped pool caching and explicit shutdown.
+- Coverage: 85.1% statements, 71.89% branches, 89.53% functions and 92.22% lines.
+- Raised statement and line floors to 85% and 92%.
+- Code commit: `a7e855f`.
+- Verification: 297 Vitest checks with 3 opt-in skips and pnpm lint passed.
