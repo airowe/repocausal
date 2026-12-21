@@ -1419,3 +1419,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Coverage: 84.53% statements, 71.64% branches, 88.71% functions and 91.57% lines.
 - Code commit: `fbb3b9c`.
 - Verification: 293 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## PostgreSQL queue lifecycle coverage
+
+- Extended the PGlite queue test through heartbeat, cancellation, bounded tenant snapshot, full listing, tenant export and tenant deletion while preserving another tenant's job.
+- Coverage: 84.77% statements, 71.81% branches, 89.25% functions and 91.84% lines.
+- Raised the function coverage floor to 89%.
+- Code commit: `e2a3059`.
+- Verification: 293 Vitest checks with 3 opt-in skips and pnpm lint passed.
