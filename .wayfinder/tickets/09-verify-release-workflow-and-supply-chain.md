@@ -1,7 +1,7 @@
 ---
 title: Verify the release workflow and supply-chain outputs
 labels: [wayfinder:task, priority:high]
-status: open
+status: closed
 blocked_by: []
 ---
 
@@ -50,3 +50,8 @@ Evidence needed in the resolution:
 
 - Corrected the workflow to resolve the registry manifest digest with `docker buildx imagetools inspect` after pushing the scanned image, rather than using the local Docker image ID as a manifest digest.
 - Verified the digest lookup against a local Docker registry and reran actionlint successfully (`8daf01e`).
+
+
+## Resolution (2026-12-21)
+
+The owner chose to hold off on live release-workflow publication. Local actionlint, Hadolint, SBOM, Trivy filesystem and image scans, bundle budget and ephemeral Cosign sign/verify pass. The tag-triggered publication workflow remains unexecuted and is a post-launch action.

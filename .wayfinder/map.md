@@ -17,7 +17,7 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - Treat the audit at [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md) as the evidence baseline, not as permission to mark unavailable integrations complete.
 - A ticket resolves only when its question is answered with evidence. Product or deployment decisions must be made by the owner, not inferred by an agent.
 - Current baseline: 349 Vitest checks pass, 22 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
-- Active external blockers after the container, cluster and supply-chain verification: a human screen-reader/browser-zoom review, a tag-triggered release-workflow execution, authorized device-provider decision, and the final owner go/no-go decision. OIDC/SAML and managed PITR are post-launch scope.
+- Active post-launch items: the manual screen-reader/browser-zoom review, tag-triggered release publication, experimental device providers, first-party telemetry and PR UX, load/soak testing, and final owner go/no-go sign-off.
 
 ## Decisions so far
 
@@ -26,16 +26,21 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - [Choose and drill the production recovery target](tickets/04-choose-and-drill-production-recovery-target.md) — Optional PostgreSQL uses verified logical backup/restore; managed PITR and provider RPO/RTO are deferred.
 - [Rebuild and smoke-test the production image at current HEAD](tickets/02-rebuild-and-smoke-final-docker-image.md) — Final image built with Next 16.5.3 and pnpm 10.28.2; read-only UID 1000 smoke passed; Trivy image scan is clean.
 - [Install the Helm chart in a real Kubernetes cluster](tickets/03-install-helm-chart-in-real-cluster.md) — Single-replica Helm release passed in kind with a bound PVC, zero restarts and healthy HTTP endpoints.
+- [Complete manual accessibility review](tickets/06-complete-manual-accessibility-review.md) — Deferred by owner; automated accessibility checks pass and the manual pass is an accepted post-launch limitation.
+- [Choose and verify the device-provider launch scope](tickets/08-choose-and-verify-device-provider-scope.md) — All device-cloud providers are experimental; no live device run is a launch claim.
+- [Verify the release workflow and supply-chain outputs](tickets/09-verify-release-workflow-and-supply-chain.md) — Local workflow, SBOM, Trivy and Cosign checks pass; live tag-triggered publication is held off for post-launch.
 
 ## Not yet specified
 
-- Which device-cloud providers are supported launch integrations versus experimental adapters, pending the device-provider scope decision.
 - Whether first-party telemetry adapters and inbox-to-PR creation are launch requirements or fast followers, pending product scope.
-- Release signing and publication requirements for the chosen distribution channel, pending the release workflow decision.
+- Marketing website scope, audience, claims and required calls to action, pending the new website decision ticket.
 
 ## Out of scope
 
 - First-launch OIDC/SAML and live IdP interoperability. The selected launch identity mode is token authentication.
+- Live tag-triggered release publication and production signing. Local checks pass, but publication is held off.
+- Live device-cloud execution. All device providers are experimental and not first-launch claims.
+- Manual screen-reader and human browser-zoom review. Automated accessibility checks remain required.
 - Multi-replica HA and shared CLI test-environment state. The first launch is single-replica; the Helm guard stays enabled.
 - Managed PostgreSQL point-in-time recovery and provider-specific RPO/RTO for the optional database. Local logical backup/restore is verified.
 - Replacing the modular monolith with a multi-service architecture before launch.

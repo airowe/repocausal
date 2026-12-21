@@ -2,9 +2,7 @@
 title: Make the launch go/no-go decision
 labels: [wayfinder:grilling, priority:release-blocker]
 status: open
-blocked_by:
-  - 06-complete-manual-accessibility-review.md
-  - 09-verify-release-workflow-and-supply-chain.md
+blocked_by: []
 ---
 
 ## Question
@@ -35,3 +33,7 @@ The owner selected the single-replica self-hosted, token-auth, optional-PostgreS
 - Ticket 02 is resolved: final-HEAD image built and passed read-only smoke; Trivy image scan reported 0 HIGH/CRITICAL findings.
 - Ticket 03 is resolved: single-replica Helm installation passed in a disposable kind cluster with a bound PVC and zero restarts.
 - Remaining blockers are the human screen-reader review and the live release-workflow verification.
+
+## Evidence update (2026-12-21, owner decisions)
+
+The owner accepted deferral of the manual accessibility review, held off live release-workflow publication, and marked device-cloud providers experimental. The only remaining owner action for this ticket is the explicit launch go/no-go decision and any marketing-site scope decision.

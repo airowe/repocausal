@@ -1,7 +1,7 @@
 ---
 title: Choose and verify the device-provider launch scope
 labels: [wayfinder:grilling, priority:high]
-status: open
+status: closed
 blocked_by: []
 ---
 
@@ -21,3 +21,8 @@ Evidence needed in the resolution:
 
 - `revyl` v0.1.32 and `eas` 20.5.1 are present. `browserstack` is missing. BrowserStack credentials are unset.
 - No live device run was attempted because it may require external accounts or incur cost. BLOCKED on owner scope decision and credentials/authorization.
+
+
+## Resolution (2026-12-21)
+
+The owner chose to keep all device-cloud providers experimental for now. Revyl, Expo/EAS and BrowserStack are not first-launch claims, and no live device-provider run is authorized. Keep the adapters gated and clearly labeled experimental.
