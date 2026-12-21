@@ -1412,3 +1412,10 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Raised the function coverage floor to 88%.
 - Code commit: `6127377`.
 - Verification: 292 Vitest checks with 3 opt-in skips and pnpm lint passed.
+
+## PostgreSQL analysis cache coverage
+
+- Added tests for cache-key validation, mismatched record rejection, upsert delegation and newest-first listing through the PostgreSQL coordination adapter.
+- Coverage: 84.53% statements, 71.64% branches, 88.71% functions and 91.57% lines.
+- Code commit: `fbb3b9c`.
+- Verification: 293 Vitest checks with 3 opt-in skips and pnpm lint passed.
