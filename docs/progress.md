@@ -1596,3 +1596,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Installed the Helm chart at single replica in a disposable kind cluster; PVC bound, pod became ready with zero restarts and all HTTP smoke checks returned 200.
 - Code commit: `4cdd9c9`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 349 Vitest checks with 3 opt-in skips, `pnpm build`, `pnpm perf:bundle`, 22 Playwright checks, live PostgreSQL, live OCI, Helm lint/render/kubeconform, Trivy image scan, Cosign local sign/verify and actionlint/Hadolint passed.
+
+## Release workflow digest correction
+
+- Corrected release signing to use the pushed registry manifest digest resolved with `docker buildx imagetools inspect`, not the local image ID.
+- Verified against a local Docker registry and reran actionlint (`8daf01e`).

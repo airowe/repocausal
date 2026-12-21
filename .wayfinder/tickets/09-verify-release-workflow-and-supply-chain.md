@@ -46,3 +46,7 @@ Evidence needed in the resolution:
 - Cosign v3.1.7 signed and verified an ephemeral local SBOM bundle.
 - The workflow was corrected to scan the local image before pushing.
 - actionlint passes. The tag-triggered workflow itself remains unexecuted because publication was not authorized.
+## Additional evidence (2026-12-21, pushed digest)
+
+- Corrected the workflow to resolve the registry manifest digest with `docker buildx imagetools inspect` after pushing the scanned image, rather than using the local Docker image ID as a manifest digest.
+- Verified the digest lookup against a local Docker registry and reran actionlint successfully (`8daf01e`).
