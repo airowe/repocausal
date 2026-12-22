@@ -51,7 +51,7 @@ helm upgrade --install causehound deploy/helm/causehound \
 Expose it locally.
 
 ```bash
-kubectl -n causehound port-forward svc/causehound-causehound 3000:3000
+kubectl -n causehound port-forward svc/causehound 3000:3000
 ```
 
 Then open `http://localhost:3000` and sign in through `/login`.
