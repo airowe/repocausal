@@ -133,12 +133,12 @@ No email capture or contact form is required for the first version. If added lat
 - Keep marketing pages outside the authenticated Causehound application bundle.
 - Local links must be validated in CI.
 - Use a privacy-friendly analytics option only if the owner approves it.
-- Suggested primary domain: `causehound.dev` or `causehound.com`, to be confirmed by the owner.
+- Primary domain: `causehound.com` (acquired December 22, 2026).
 - Effective target: usable on a 320-pixel viewport and with keyboard navigation.
 
 ## Owner decisions still needed before building
 
-- Domain and hosting provider.
+- Hosting provider for `causehound.com`.
 - Whether the site is public before or after the self-hosted release.
 - Whether to include pricing, a contact form or waitlist.
 - Whether to add analytics and which privacy policy to use.

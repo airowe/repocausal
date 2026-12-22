@@ -1664,3 +1664,8 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Refreshed stale documentation: Kubernetes installation, load/soak/chaos, GitLab positioned comments, PostgreSQL field encryption, key rotation, opt-in live tests and audit design-risk statuses.
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (406 passed, 7 opt-in skips), `pnpm test:coverage` (88.94% statements, 76.54% branches, 91.36% functions, 95.29% lines), `pnpm build`, `pnpm test:e2e` (23 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached runs), live PostgreSQL 13 `pnpm test` (412 passed, 1 opt-in skip), and rebuilt Docker image `causehound:local` (`sha256:df1acb71fd9b8f94ddf0323e37e69ddd6ee9d6bb189dc6c1ce60ce7d0c0c4c16`, 97,011,816 bytes) with filesystem and PostgreSQL smoke tests.
 - Code commit: `86948c5`.
+
+## Domain acquisition
+
+- Owner acquired `causehound.com` on December 22, 2026. DNS was not configured at the time of checking (no A record and no HTTP response), and the marketing site has not been built.
+- Recorded the confirmed primary domain in [docs/marketing-site.md](../docs/marketing-site.md) and the wayfinder marketing-site ticket. Hosting provider, analytics/privacy, pricing/contact policy and public-link timing remain owner decisions.
