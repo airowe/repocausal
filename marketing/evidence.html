@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evidence and benchmarks · Causehound</title>
+  <meta name="description" content="The five-case Savant comparison, the 750,300-token seeded Zod replay and the fixture-validated local-app benchmarks behind Causehound's claims.">
+  <meta property="og:title" content="Evidence and benchmarks · Causehound">
+  <meta property="og:description" content="The five-case Savant comparison, the 750,300-token seeded Zod replay and the fixture-validated local-app benchmarks behind Causehound's claims.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/evidence.html">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/evidence.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html">Overview</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html" aria-current="page">Evidence</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security</a>
+        <a href="./docs.html">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Evidence and benchmarks</p>
+        <h1 id="page-title">Claims you can check against recorded runs.</h1>
+        <p class="lede">Every benchmark puts the ground truth outside the repository packed for the model. Scores come from deterministic scoring against recorded outputs, including misses.</p>
+        <p class="page-hero-nav">
+          <span class="pill">5 designed cases</span>
+          <span class="pill">1 Savant run per case and mode</span>
+          <span class="pill">8 benchmark fixtures</span>
+          <span class="pill">750,300-token Zod replay</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="comparison-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Five-case comparison</p>
+          <h2 class="section-title" id="comparison-title">Full context versus two-file retrieval versus the counterfactual control</h2>
+          <p class="section-intro">Five deterministic fixtures, <code>subq-savant-1.4</code>, one Savant run per case and mode. All 15 structured outputs were valid.</p>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-value">5/5</div><div class="stat-label">Root causes found with full context</div></div>
+          <div class="stat"><div class="stat-value">3/5</div><div class="stat-label">Root causes found with two-file retrieval</div></div>
+          <div class="stat"><div class="stat-value">0/5</div><div class="stat-label">Root causes found with the decisive file removed</div></div>
+          <div class="stat"><div class="stat-value">15/15</div><div class="stat-label">Valid structured outputs</div></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Recorded five-case comparison · source: docs/results.md</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col" class="num">Root cause</th>
+                <th scope="col" class="num">Evidence recall</th>
+                <th scope="col" class="num">Causal coverage</th>
+                <th scope="col" class="num">Patch applicable</th>
+                <th scope="col" class="num">Tests</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Full context</th>
+                <td class="num">100%</td>
+                <td class="num">100%</td>
+                <td class="num">90%</td>
+                <td class="num">100%</td>
+                <td class="num">100%</td>
+              </tr>
+              <tr>
+                <th scope="row">Retrieval, 2 files</th>
+                <td class="num">60%</td>
+                <td class="num">53%</td>
+                <td class="num">75%</td>
+                <td class="num">100%</td>
+                <td class="num">100%</td>
+              </tr>
+              <tr>
+                <th scope="row">Counterfactual, decisive file removed</th>
+                <td class="num">0%</td>
+                <td class="num">65%</td>
+                <td class="num">75%</td>
+                <td class="num">20%</td>
+                <td class="num">20%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout" style="margin-top: 18px;">
+          <p class="callout-title">Read these results as directional, not decisive</p>
+          <ul class="boundary-list">
+            <li>The five fixtures are small and designed for this comparison, with a weak two-file lexical retrieval baseline and one model.</li>
+            <li>There is one run per cell and no statistical confidence interval. The results cannot establish superiority over an optimized retrieval system or a smaller model.</li>
+            <li>Retrieval still found RC-01, RC-03 and RC-05. On RC-01 it scored higher overall because it cited less extraneous evidence.</li>
+            <li>The counterfactual is a negative control. RC-04 still produced an applicable passing patch without the true root-cause file, which shows that passing tests alone can miss the causal location.</li>
+            <li>Root-cause scoring is path equality with overlapping line ranges. Causal coverage checks node similarity, not edge direction, and cannot prove causality.</li>
+          </ul>
+        </div>
+
+        <p style="margin-top: 16px; font-size: 14px;">Full protocol and paired tables: <a href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md">docs/evaluation.md</a> and <a href="https://github.com/airowe/repocausal/blob/main/docs/results.md">docs/results.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="zod-title">
+      <div class="wrap">
+        <div class="story-panel">
+          <div>
+            <p class="section-kicker">Separate scale case</p>
+            <h3 id="zod-title">750,300 input tokens over 245 files.</h3>
+            <p>Causehound seeded a one-line off-by-one regression in the MIT-licensed Zod 4.6.7 v4 source tree at <code>core/regexes.ts</code> line 15. In one request, Savant received 245 files and 750,300 provider input tokens.</p>
+            <p>Savant cited <code>core/regexes.ts:14–16</code> with a verified root cause. Its diff restored the upstream tree byte for byte. The repaired public API was then checked for eight, nine and default-length inputs.</p>
+            <p class="step-evidence">This is a seeded regression in real code, not an upstream Zod bug.</p>
+            <div class="actions" style="margin-top: 18px;">
+              <a class="button secondary" href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md#scale-and-ablations">Read the scale protocol</a>
+            </div>
+          </div>
+          <div class="boundary-card">
+            <h3>Reproduce or inspect</h3>
+            <p class="code-label">Verify the recorded diff and public API</p>
+            <pre><code>pnpm tsx scripts/verify-scale.ts</code></pre>
+            <p class="code-label">Replay the offline five-case benchmark</p>
+            <pre><code>pnpm benchmark:offline --published --verify-patches</code></pre>
+            <p class="step-evidence" style="margin-top: 14px;">Recorded snapshot: data/scale/full-context.json · docs/results.md</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="fixtures-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Benchmark fixtures</p>
+          <h2 class="section-title" id="fixtures-title">Five synthetic cases and three local-app-derived cases</h2>
+          <p class="section-intro">Each case has <code>case.json</code> (ground truth and scoring), <code>repo/</code> (the failing repository with a bug report and failing Vitest regression) and <code>fix.patch</code>. Ground truth is never packed into the context sent to the model.</p>
+        </div>
+
+        <div class="boundary-grid">
+          <div class="boundary-card">
+            <h3>RC-01 through RC-05</h3>
+            <p class="step-detail">The five original small synthetic fixtures used for the published Savant comparison on this page.</p>
+            <ul class="boundary-list">
+              <li>RC-01: configuration precedence across subsystems.</li>
+              <li>RC-02: stale profile read after a successful update.</li>
+              <li>RC-03: civil date boundary in <code>America/New_York</code>.</li>
+              <li>RC-04: feature-flag interaction during checkout.</li>
+              <li>RC-05: schema contract drift after a field rename.</li>
+            </ul>
+          </div>
+          <div class="boundary-card">
+            <h3>RC-06 through RC-08</h3>
+            <p class="step-detail">Sanitized source subsets derived from local applications, each with a seeded defect and a failing regression test.</p>
+            <ul class="boundary-list">
+              <li>RC-06: ski-planner drive-cost round trip.</li>
+              <li>RC-07: sample-payments-api refund hold.</li>
+              <li>RC-08: accountabilibuddy plan-cache lifetime.</li>
+            </ul>
+            <div class="callout" style="margin-top: 14px;">
+              <p class="callout-title">No live Savant scores yet</p>
+              <p>RC-06 through RC-08 are fixture-validated only: each fails before its known-good patch and passes after it. They must not be presented as measured Savant comparisons until an authorized live run is recorded.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions" style="margin-top: 22px;">
+          <a class="button secondary" href="https://github.com/airowe/repocausal/blob/main/benchmarks/README.md">benchmarks/README.md</a>
+          <a class="button secondary" href="https://github.com/airowe/repocausal/blob/main/docs/results.md">docs/results.md</a>
+          <a class="button secondary" href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md">docs/evaluation.md</a>
+        </div>
+
+        <div class="callout neutral" style="margin-top: 22px;">
+          <p class="callout-title">What a checked citation means</p>
+          <p>Causehound verifies that a cited path and line range exist in the packed source and highlights the exact excerpt. That is evidence of location, not semantic proof that the code causes the failure. Read the surrounding code and the competing hypotheses before accepting a diagnosis.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works · Causehound</title>
+  <meta name="description" content="How Causehound scans a repository, packs deterministic context with a receipt, asks SubQ Savant for a causal analysis, verifies every citation and checks repairs in isolated checkouts.">
+  <meta property="og:title" content="How it works · Causehound">
+  <meta property="og:description" content="How Causehound scans a repository, packs deterministic context with a receipt, asks SubQ Savant for a causal analysis, verifies every citation and checks repairs in isolated checkouts.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/how-it-works.html">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/how-it-works.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html">Overview</a>
+        <a href="./how-it-works.html" aria-current="page">How it works</a>
+        <a href="./evidence.html">Evidence</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security</a>
+        <a href="./docs.html">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>How it works</p>
+        <h1 id="page-title">From untrusted repository text to an inspectable repair.</h1>
+        <p class="lede">Seven deterministic stages turn a repository and a bug report into a causal explanation, verified citations, a minimal patch and a provenance record.</p>
+        <p class="page-hero-nav">
+          <span class="pill">one Savant request</span>
+          <span class="pill">post-model evidence checks</span>
+          <span class="pill">isolated verification</span>
+          <span class="pill">exportable provenance</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="pipeline-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">The pipeline</p>
+          <h2 class="section-title" id="pipeline-title">What Causehound does with your repository</h2>
+          <p class="section-intro">The mechanics are documented in <a href="https://github.com/airowe/repocausal/blob/main/docs/architecture.md">docs/architecture.md</a> and <a href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md">docs/evaluation.md</a>.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-index" aria-hidden="true">1</span>
+            <div class="step-body">
+              <p class="step-title">Scan and filter the repository</p>
+              <p class="step-detail">Causehound walks the repository, excludes ignored, generated, binary, oversized and secret-like paths, redacts common credentials, and records every excluded path and reason.</p>
+              <p class="step-detail">Repository contents are treated as untrusted data. They are never turned into a filesystem path, shell command or test command without validation.</p>
+              <p class="step-evidence">src/lib/ingestion/scan-repository.ts · filters.ts · redact.ts</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">2</span>
+            <div class="step-body">
+              <p class="step-title">Package context with a receipt and hashes</p>
+              <p class="step-detail">A deterministic priority packer builds the package sent to the model. The context receipt records the repository hash, manifest SHA-256, included files with digests, excluded files, redactions, token estimate, utilization and window size.</p>
+              <p class="step-detail">Repository text is fenced inside explicit context markers and marked as text to analyze, never as instructions to follow.</p>
+              <p class="step-evidence">src/lib/ingestion/pack-context.ts · Context receipt in the workspace</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">3</span>
+            <div class="step-body">
+              <p class="step-title">Ask Savant for structured causal analysis</p>
+              <p class="step-detail">One server-side SubQ Responses request gives <code>subq-savant-1.4</code> the incident and the repository package. It must return a strict JSON schema: summary, causal chain, evidence, alternative hypotheses, a unified diff, regression tests and unknowns.</p>
+              <p class="step-detail">The SubQ API key stays server-side. Sending repository context to the API requires explicit authorization, and the offline replay needs no key at all.</p>
+              <p class="step-evidence">src/lib/analysis/savant-client.ts · src/lib/analysis/prompt.ts</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">4</span>
+            <div class="step-body">
+              <p class="step-title">Verify every citation against included source</p>
+              <p class="step-detail">Each cited path and line range is resolved against the actual files in the packed context before it is shown as verified. Root-cause citations, evidence, causal nodes, regression-test paths and patch paths are validated. Unsafe patch paths are stripped and recorded as unknowns.</p>
+              <p class="step-detail">Verification proves a location exists. It does not prove the code semantically causes the failure, so the explanation, competing hypotheses and source remain visible for review.</p>
+              <p class="step-evidence">src/lib/analysis/verify-analysis.ts</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">5</span>
+            <div class="step-body">
+              <p class="step-title">Propose a minimal patch</p>
+              <p class="step-detail">The model returns a unified diff, touched files, rationale and risk. Causehound applies it in a disposable scratch checkout to check applicability and shows publication readiness, autonomous review and an independent patch critique separately.</p>
+              <p class="step-evidence">src/lib/analysis/verify-patch.ts · src/lib/analysis/autonomous-review.ts</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">6</span>
+            <div class="step-body">
+              <p class="step-title">Verify only in an isolated checkout with reviewed execution rules</p>
+              <p class="step-detail">Patch verification never touches your working tree. Host test execution is restricted to reviewed benchmark snapshots identified by tree digests. The separate <code>env</code> command runs a trusted command you supply inside <code>.causehound/environments/&lt;id&gt;/repo</code>, as your own OS user. It is a private checkout, not a sandbox.</p>
+              <p class="step-evidence">src/lib/benchmark/reviewed-snapshots.ts · src/lib/environments/test-environment.ts</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">7</span>
+            <div class="step-body">
+              <p class="step-title">Export the evidence and provenance</p>
+              <p class="step-detail">Every incident records whether it is live, cached or a curated fixture, the prompt and schema version, usage, response hash and cache key. Markdown and JSON exports include the review, context comparison and context receipt.</p>
+              <p class="step-evidence">src/lib/export/incident-markdown.ts · export in the workspace</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="boundaries-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Trust boundaries</p>
+          <h2 class="section-title" id="boundaries-title">What is treated as untrusted, and what the system enforces</h2>
+        </div>
+        <div class="boundary-grid">
+          <div class="boundary-card">
+            <h3>Treated as untrusted</h3>
+            <ul class="boundary-list">
+              <li>All repository content, filenames and bug reports sent into the context package.</li>
+              <li>Model output: citations, causal edges, patch paths and regression-test paths.</li>
+              <li>Webhook payloads from external alert sources, which are normalized and authenticated before storage.</li>
+              <li>Tool arguments passed to the local MCP server, which must resolve inside <code>CAUSEHOUND_ROOT</code>.</li>
+            </ul>
+          </div>
+          <div class="boundary-card">
+            <h3>Enforced by Causehound</h3>
+            <ul class="boundary-list">
+              <li>Secret-like paths are excluded and common credentials are redacted before packing.</li>
+              <li>Evidence is only shown as checked when its path and line range resolve in the included source.</li>
+              <li>Provider and helper subprocesses receive a default-deny environment allowlist instead of the server environment.</li>
+              <li>Patch verification runs in a disposable copy. <code>env</code> runs only under <code>.causehound/environments/&lt;id&gt;/repo</code> or in a container.</li>
+              <li>Metadata is stored in private filesystem records or PostgreSQL, with tenant isolation in both stores.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top: 20px;">
+          <p class="callout-title">Air-gapped and self-hosted operation</p>
+          <p>Filesystem storage is the default. PostgreSQL is optional and uses versioned migrations with a shared schema lock. <code>CAUSEHOUND_AIR_GAPPED=1</code> disables external execution providers and notification sinks. The supported first-launch profile is one replica with token authentication; see <a href="./security.html">Security and deployment</a>.</p>
+        </div>
+
+        <div class="actions" style="margin-top: 26px;">
+          <a class="button primary" href="./quickstart.html">Run the 15-minute quickstart</a>
+          <a class="button secondary" href="./evidence.html">See the evidence and benchmarks</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

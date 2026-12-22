@@ -29,6 +29,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:coverage
+      - run: pnpm marketing:check
       - run: pnpm build
       - run: pnpm --silent sbom > causehound-sbom.cdx.json
       - uses: actions/upload-artifact@v4

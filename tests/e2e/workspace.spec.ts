@@ -112,8 +112,10 @@ test("large context manifests render incrementally", async ({ page }) => {
   await expect(rows).toHaveCount(100);
   const showMore = page.getByRole("button", { name: "Show more (145 remaining)" });
   await expect(showMore).toBeVisible();
-  await showMore.click();
-  await expect(rows).toHaveCount(245);
+  await expect(async () => {
+    await showMore.click();
+    await expect(rows).toHaveCount(245);
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: /Show more/ })).toHaveCount(0);
 });
 

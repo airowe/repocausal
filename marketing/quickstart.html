@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quickstart · Causehound</title>
+  <meta name="description" content="Run the offline RC-02 investigation in under 20 minutes without a Savant key, then inspect evidence, repair verification and exports.">
+  <meta property="og:title" content="Quickstart · Causehound">
+  <meta property="og:description" content="Run the offline RC-02 investigation in under 20 minutes without a Savant key, then inspect evidence, repair verification and exports.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/quickstart.html">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/quickstart.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html">Overview</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence</a>
+        <a href="./quickstart.html" aria-current="page">Quickstart</a>
+        <a href="./security.html">Security</a>
+        <a href="./docs.html">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>15-minute quickstart</p>
+        <h1 id="page-title">First useful result in 15 minutes, without a Savant key.</h1>
+        <p class="lede">This path uses the offline RC-02 replay. It makes no external request. You need Node 22.13 or newer, pnpm and Git.</p>
+        <p class="page-hero-nav">
+          <span class="pill">no API key</span>
+          <span class="pill">no external request</span>
+          <span class="pill">offline replay</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="start-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">0–2 minutes · start</p>
+          <h2 class="section-title" id="start-title">Two commands</h2>
+          <p class="section-intro">These commands install dependencies and start the local application. Neither modifies repository source files.</p>
+        </div>
+
+        <p class="code-label">Install and start the offline demo</p>
+        <pre><code>pnpm install --frozen-lockfile
+pnpm dev --hostname 127.0.0.1</code></pre>
+
+        <p style="margin-top: 16px;">Open <code>http://127.0.0.1:3000/?case=RC-02&amp;tab=graph</code>. You should see the RC-02 causal graph with a root-cause spine and contributing paths.</p>
+
+        <div class="callout neutral" style="margin-top: 20px;">
+          <p class="callout-title">What RC-02 is</p>
+          <p>A user update succeeds and the write is visible in the database, but the next profile read still returns the old email. <code>getUser</code> serves the cache first. <code>updateUser</code> writes only to <code>userStore</code> and never invalidates <code>userCache</code>, so the stale entry survives until process restart.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="walk-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">2–18 minutes · inspect</p>
+          <h2 class="section-title" id="walk-title">What to look at, in order</h2>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-index" aria-hidden="true">1</span>
+            <div class="step-body">
+              <p class="step-title">2–5 minutes · reproduce the story</p>
+              <p class="step-detail">Select the root-cause node, follow it into <strong>Source</strong>, and confirm that the cited file and line range exist in the repository sidebar.</p>
+              <p class="step-detail">A checked citation proves the location exists. Read the surrounding code before accepting the causal explanation.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">2</span>
+            <div class="step-body">
+              <p class="step-title">5–8 minutes · inspect the context</p>
+              <p class="step-detail">Open <strong>Context</strong> to review the manifest, token estimate, redactions and provenance hashes. Open <strong>Compare</strong> to see the full-context, retrieval and counterfactual replays. The counterfactual is a negative control.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">3</span>
+            <div class="step-body">
+              <p class="step-title">8–11 minutes · review the repair</p>
+              <p class="step-detail">Open <strong>Patch</strong> and <strong>Verify</strong>. Read the diff, rationale, publication readiness and check-run preview. Treat the independent critic as a second opinion, not ground truth.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">4</span>
+            <div class="step-body">
+              <p class="step-title">11–15 minutes · verify red to green</p>
+              <p class="step-detail">Run the isolation command below. The first should report a failing baseline and a passing repaired checkout. The second is a read-only review of the recorded incident.</p>
+              <p class="code-label">Runs the supplied test command in a private checkout</p>
+              <pre><code>pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo \
+  --patch benchmarks/RC-02-cache-invalidation/fix.patch \
+  --test-command 'vitest run --config "$CAUSEHOUND_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' \
+  --cleanup</code></pre>
+              <p class="code-label">Read-only review</p>
+              <pre><code>pnpm cli review data/demo/RC-02.json</code></pre>
+              <p class="step-detail">The review should return <code>ACCEPT</code> with its risk score, confidence and test-impact map.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index" aria-hidden="true">5</span>
+            <div class="step-body">
+              <p class="step-title">15–18 minutes · hand off</p>
+              <p class="step-detail">Export Markdown or JSON from the workspace. Keep the context receipt and verification record with the patch. If a CodeHost is configured, start with a dry run and require human review before publication.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="safety-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Command safety</p>
+          <h2 class="section-title" id="safety-title">What is read-only and what can execute code</h2>
+        </div>
+
+        <div class="boundary-grid">
+          <div class="boundary-card">
+            <h3>Read-only or offline browsing</h3>
+            <ul class="boundary-list">
+              <li><code>pnpm dev --hostname 127.0.0.1</code> — serves the UI. Browsing the replay, Judge Mode, source inspection and Markdown/JSON exports do not modify your repository or call Savant.</li>
+              <li><code>pnpm cli review data/demo/RC-02.json</code> — local deterministic review of a saved analysis.</li>
+              <li><code>pnpm cli scan &lt;repository&gt; --json</code> — scans and packs a repository locally and prints the receipt.</li>
+            </ul>
+          </div>
+          <div class="boundary-card">
+            <h3>Applies patches or runs commands in isolated checkouts</h3>
+            <ul class="boundary-list">
+              <li><code>pnpm cli env redgreen ... --test-command '...'</code> — copies the repository into <code>.causehound/environments/&lt;id&gt;/repo</code> and runs your trusted command there as your own OS user. It is a private checkout, not a sandbox. Use it only with code and commands you trust.</li>
+              <li><code>pnpm cli verify &lt;repository&gt; --patch &lt;file&gt; --test-command '...'</code> — applies the patch in a disposable scratch checkout. Test execution is restricted to reviewed benchmark snapshots.</li>
+              <li><code>pnpm benchmark:offline --published --verify-patches</code> — replays cached analyses and runs tests for reviewed benchmark snapshots in scratch checkouts. It never modifies the working tree.</li>
+              <li><code>pnpm cli analyze ... --authorize --verify-patch</code> — sends packed context to SubQ (requires <code>SUBQ_API_KEY</code> and explicit authorization) and checks the patch in a disposable checkout.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top: 20px;">
+          <p class="callout-title">Your working tree is never patched</p>
+          <p>The test command never comes from model output. To run your own trusted command, use <code>env redgreen</code> or the reviewed benchmark verifier. See <a href="https://github.com/airowe/repocausal/blob/main/docs/architecture.md">docs/architecture.md</a> for the execution boundary.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="real-bug-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Next step with a real bug</p>
+          <h2 class="section-title" id="real-bug-title">From webhook to reviewed repair</h2>
+        </div>
+        <ol class="steps">
+          <li class="step"><span class="step-index" aria-hidden="true">1</span><div class="step-body"><p class="step-title">Send or import the incident</p><p class="step-detail">Post a normalized signal to the authenticated webhook inbox, or open <strong>Investigate</strong> with a report.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">2</span><div class="step-body"><p class="step-title">Confirm the repository root</p><p class="step-detail">The requested repository path must resolve inside <code>CAUSEHOUND_ROOT</code>.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">3</span><div class="step-body"><p class="step-title">Authorize the remote analysis</p><p class="step-detail">Only after reviewing what will be sent to SubQ. Repository content is treated as untrusted data and fenced in the prompt.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">4</span><div class="step-body"><p class="step-title">Inspect evidence and alternatives</p><p class="step-detail">Read the competing hypotheses and exact source excerpts before looking at the patch.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">5</span><div class="step-body"><p class="step-title">Run the repair in isolation</p><p class="step-detail">Apply the patch only in a disposable checkout or a private environment, and run only trusted commands.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">6</span><div class="step-body"><p class="step-title">Export and review</p><p class="step-detail">Export the investigation and review the branch or pull request. Publication always needs human approval.</p></div></li>
+        </ol>
+
+        <div class="actions" style="margin-top: 26px;">
+          <a class="button primary" href="https://github.com/airowe/repocausal/blob/main/docs/quickstart.md">Read the full quickstart</a>
+          <a class="button secondary" href="./security.html">Security and deployment</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security and deployment · Causehound</title>
+  <meta name="description" content="Causehound's supported first-launch profile, security controls, accepted limitations and external verification gaps.">
+  <meta property="og:title" content="Security and deployment · Causehound">
+  <meta property="og:description" content="Causehound's supported first-launch profile, security controls, accepted limitations and external verification gaps.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/security.html">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/security.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html">Overview</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html" aria-current="page">Security</a>
+        <a href="./docs.html">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Security and deployment</p>
+        <h1 id="page-title">What is verified, what is limited, and what is not claimed.</h1>
+        <p class="lede">Causehound is deployed as a single-replica self-hosted service. This page lists the supported launch profile, the controls in place, and the gaps that remain external or accepted for the first launch.</p>
+        <p class="page-hero-nav">
+          <span class="pill">single replica</span>
+          <span class="pill">token authentication</span>
+          <span class="pill">filesystem default</span>
+          <span class="pill">optional PostgreSQL</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="profile-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Supported launch profile</p>
+          <h2 class="section-title" id="profile-title">The first-launch deployment</h2>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-value">1</div><div class="stat-label">Replica. The Helm guard fails if more than one replica is requested without an explicit unsafe override.</div></div>
+          <div class="stat"><div class="stat-value">Token</div><div class="stat-label">Admin and optional viewer access tokens with signed, HTTP-only, SameSite=Lax session cookies.</div></div>
+          <div class="stat"><div class="stat-value">Files</div><div class="stat-label">Private filesystem state under <code>.causehound</code> by default.</div></div>
+          <div class="stat"><div class="stat-value">Optional PG</div><div class="stat-label">PostgreSQL for the metadata and coordination stores with versioned migrations.</div></div>
+        </div>
+        <div class="callout">
+          <p class="callout-title">Air-gapped mode</p>
+          <p>Set <code>CAUSEHOUND_AIR_GAPPED=1</code> to disable external execution providers and notification sinks. Local checkout and local container providers remain available. No Slack, Teams, PagerDuty, device-cloud or CI provider should be selected in that mode.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="controls-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Controls</p>
+          <h2 class="section-title" id="controls-title">What the launch profile enforces</h2>
+        </div>
+        <div class="status-grid">
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Tenant-bound webhook credentials.</strong> Shared and per-source webhook secrets are bound to a tenant. A credential cannot address another tenant through the tenant header.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Signed sessions and revocation.</strong> Sessions are HMAC-signed with <code>CAUSEHOUND_SESSION_SECRET</code>, expire after 8 hours, and can be revoked. Logout revokes before clearing the cookie.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Same-origin mutation checks.</strong> Mutating routes and login compare the browser <code>Origin</code> with the request <code>Host</code>, so the supported self-hosted deployment works behind its bound address.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Untrusted repository content.</strong> Repository text is fenced and marked as text to analyze. Model output never becomes a path, shell command or test command without validation.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Evidence verification.</strong> Cited paths and line ranges are resolved against the packed source before being shown as checked.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Isolated patch checks.</strong> Diffs are applied only in disposable scratch checkouts. Host test execution is limited to reviewed benchmark snapshots by tree digest.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Subprocess environment allowlist.</strong> Provider and helper subprocesses receive a default-deny environment instead of the server's credentials.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Customer-managed encryption.</strong> Inbox incident fields are encrypted with AES-256-GCM using an operator-supplied 32-byte key, with admin key rotation.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Readiness and recovery.</strong> <code>/api/health</code> is liveness. <code>/api/health/ready</code> checks configuration and the configured stores. Logical PostgreSQL backup and checksum-verified restore are implemented.</div></div>
+          <div class="status-item"><span class="status-dot ok" aria-hidden="true"></span><div><strong>Hash-chained evidence ledger.</strong> Administrative changes are recorded, with Ed25519 signed-attestation support.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="audit" aria-labelledby="audit-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Accepted limitations and external gaps</p>
+          <h2 class="section-title" id="audit-title">What is deliberately not claimed for first launch</h2>
+          <p class="section-intro">These items are recorded in <a href="https://github.com/airowe/repocausal/blob/main/docs/audit-2026-12-19.md">docs/audit-2026-12-19.md</a> and <a href="https://github.com/airowe/repocausal/blob/main/docs/deployment.md">docs/deployment.md</a>. Fake-runner tests are not treated as live integration proof.</p>
+        </div>
+        <div class="status-grid">
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>OIDC/SAML and live IdP.</strong> Implemented and tested against a local standards-shaped issuer. No external identity provider has completed a real login, and SSO is not a first-launch claim.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>Multi-replica high availability.</strong> Not a supported first-launch topology. File-backed security state is not shared across pods.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>Managed PostgreSQL point-in-time recovery.</strong> Logical backup and restore are verified. Managed PITR and provider RPO/RTO were not exercised.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>Device-cloud execution.</strong> Revyl, Expo/EAS and BrowserStack adapters are experimental; no live device run is claimed.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>GitHub App live publication.</strong> The adapter is fake-tested and waits on installation credentials. GitLab positioned comments need caller-supplied base, start and head SHAs.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>Release publication and signing.</strong> Local SBOM, Trivy and Cosign sign/verify checks pass. Tag-triggered publication is held off and GHCR push needs registry authentication.</div></div>
+          <div class="status-item"><span class="status-dot warn" aria-hidden="true"></span><div><strong>Manual accessibility review.</strong> Automated axe, structural, keyboard, skip-link and 320/640px reflow checks pass. A human screen-reader and browser-zoom session is deferred post-launch.</div></div>
+          <div class="status-item"><span class="status-dot limit" aria-hidden="true"></span><div><strong>Semantic proof.</strong> A checked citation proves that the path and line range exist in the packed source. It does not prove the code semantically causes the failure.</div></div>
+          <div class="status-item"><span class="status-dot limit" aria-hidden="true"></span><div><strong>Containers are not a hostile-code boundary.</strong> The air-gapped policy and provider trust states are design controls, not a kernel boundary.</div></div>
+          <div class="status-item"><span class="status-dot limit" aria-hidden="true"></span><div><strong>Filesystem mode is for low thousands of incidents.</strong> <code>/inbox</code> and <code>/api/metrics</code> read all incident files in filesystem mode. Use PostgreSQL for larger volumes.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="evidence-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Evidence and operations</p>
+          <h2 class="section-title" id="evidence-title">Read the primary documents</h2>
+        </div>
+        <div class="link-grid">
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/deployment.md">
+            <h3>Deployment guide</h3>
+            <p>Docker, Helm, persistence, security defaults, health checks, PostgreSQL, backup and restore, and the supported launch profile.</p>
+            <span class="link-path">docs/deployment.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/audit-2026-12-19.md">
+            <h3>Independent-style audit report</h3>
+            <p>Severity-ranked findings, design risks, resolutions, verification record and remaining gaps.</p>
+            <span class="link-path">docs/audit-2026-12-19.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/container-security.md">
+            <h3>Container security</h3>
+            <p>Dockerfile policy, required non-root/read-only posture, optional Trivy and Cosign checks.</p>
+            <span class="link-path">docs/container-security.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/supply-chain.md">
+            <h3>Supply chain</h3>
+            <p>SBOM generation, Trivy scanning, keyless Cosign signing and attestation, and release workflow notes.</p>
+            <span class="link-path">docs/supply-chain.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/performance.md">
+            <h3>Performance and operating limits</h3>
+            <p>Measured load, soak and chaos results, plus context-window and bundle budgets.</p>
+            <span class="link-path">docs/performance.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/dpa.md">
+            <h3>DPA template</h3>
+            <p>Data processing terms template. Legal review remains with the operator.</p>
+            <span class="link-path">docs/dpa.md</span>
+          </a>
+        </div>
+
+        <div class="callout neutral" style="margin-top: 20px;">
+          <p class="callout-title">This website</p>
+          <p>This is a static site. It has no analytics, cookies or tracking scripts. No credentials, tenant data or generated logs belong in the marketing repository.</p>
+        </div>
+
+        <div class="actions" style="margin-top: 24px;">
+          <a class="button primary" href="./quickstart.html">Run the offline investigation</a>
+          <a class="button secondary" href="./evidence.html">Review the benchmark methodology</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

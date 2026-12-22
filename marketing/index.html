@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Causehound — find the real cause in your repository, with evidence you can inspect</title>
+  <meta name="description" content="Causehound gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.">
+  <meta property="og:title" content="Causehound — find the real cause in your repository, with evidence you can inspect">
+  <meta property="og:description" content="Causehound gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html" aria-current="page">Overview</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security</a>
+        <a href="./docs.html">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Repository-scale root-cause analysis</p>
+          <h1 id="hero-title">Find the real cause in your repository, <span class="accent">with evidence you can inspect.</span></h1>
+          <p class="lede">Causehound gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.</p>
+          <div class="actions">
+            <a class="button primary" href="./quickstart.html">Run the offline investigation</a>
+            <a class="button secondary" href="./security.html#audit">Read the audit and architecture</a>
+          </div>
+          <p class="hero-note">The offline replay needs no Savant key and makes no external request. First launch is single-replica, self-hosted, with token authentication, filesystem storage by default and optional PostgreSQL.</p>
+        </div>
+
+        <aside class="receipt" aria-label="Example context receipt for benchmark RC-02">
+          <div class="receipt-head">
+            <span class="receipt-title">Context receipt · RC-02</span>
+            <span class="receipt-badge">cached replay</span>
+          </div>
+          <div class="receipt-body">
+            <div class="receipt-rows">
+              <div class="receipt-row"><span class="receipt-label">mode</span><span class="receipt-value">full-context</span></div>
+              <div class="receipt-row"><span class="receipt-label">model</span><span class="receipt-value">subq-savant-1.4</span></div>
+              <div class="receipt-row"><span class="receipt-label">files included</span><span class="receipt-value">8</span></div>
+              <div class="receipt-row"><span class="receipt-label">estimated tokens</span><span class="receipt-value">1,041</span></div>
+              <div class="receipt-row"><span class="receipt-label">provider input</span><span class="receipt-value">1,509</span></div>
+              <div class="receipt-row"><span class="receipt-label">redactions</span><span class="receipt-value">0</span></div>
+              <div class="receipt-row"><span class="receipt-label">repository hash</span><span class="receipt-value">0b91498f61dd6f88</span></div>
+              <div class="receipt-row"><span class="receipt-label">manifest sha256</span><span class="receipt-value">ba06b2517010ba98</span></div>
+              <div class="receipt-row"><span class="receipt-label">citation check</span><span class="receipt-value ok">path + lines resolve</span></div>
+            </div>
+            <div class="receipt-divider"></div>
+            <p class="receipt-label" style="margin-bottom: 6px;">src/services/user-service.ts · lines 12–15</p>
+            <div class="receipt-code">
+              <div><span class="line-no">12</span>export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {</div>
+              <span class="hl"><span class="line-no">13</span>  const updated = userStore.update(id, patch);</span>
+              <span class="hl"><span class="line-no">14</span>  return updated;</span>
+              <div><span class="line-no">15</span>}</div>
+            </div>
+          </div>
+          <div class="receipt-foot">
+            <span>Cached Savant analysis · offline replay</span>
+            <span>src/services/user-service.ts:12–15</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="proof-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Why Causehound</p>
+          <h2 class="section-title" id="proof-title">Three things you can inspect</h2>
+        </div>
+        <div class="proof-grid">
+          <article class="proof-card">
+            <span class="proof-icon" aria-hidden="true">01</span>
+            <h3>Repository-scale context</h3>
+            <p>Deterministic scanning, filtering, secret exclusion, redaction and packing put the filtered repository in front of Savant in one request, with a receipt and hashes recording exactly what it could see.</p>
+            <a class="evidence-link" href="https://github.com/airowe/repocausal/blob/main/docs/architecture.md">docs/architecture.md</a>
+          </article>
+          <article class="proof-card">
+            <span class="proof-icon" aria-hidden="true">02</span>
+            <h3>Verified evidence</h3>
+            <p>Every cited path and line range is resolved against the included source before it is shown. A checked citation proves the location exists. It is not, by itself, proof that the code causes the failure.</p>
+            <a class="evidence-link" href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md">docs/evaluation.md</a>
+          </article>
+          <article class="proof-card">
+            <span class="proof-icon" aria-hidden="true">03</span>
+            <h3>Isolated repair checks</h3>
+            <p>Proposed diffs are applied only in disposable scratch checkouts. Test execution is limited to reviewed benchmark snapshots, or to trusted commands an operator explicitly supplies.</p>
+            <a class="evidence-link" href="https://github.com/airowe/repocausal/blob/main/docs/architecture.md">docs/architecture.md</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="rc02-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Worked example · RC-02</p>
+          <h2 class="section-title" id="rc02-title">A successful update, then a stale profile read.</h2>
+        </div>
+        <div class="story-panel">
+          <div>
+            <p><strong>The report:</strong> updating a user&rsquo;s email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.</p>
+            <p><strong>The diagnosis:</strong> <code>getUser</code> is cache-first. <code>updateUser</code> writes only to <code>userStore</code> and never deletes or refreshes the corresponding <code>userCache</code> entry, so later reads keep serving the stale record until the process restarts.</p>
+            <p>This is the offline demo case. It runs without a Savant key and makes no external request.</p>
+          </div>
+          <ol class="story-steps">
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">1</span><div><h4>Symptom</h4><p>Profile read returns the old email after a successful update.</p></div></li>
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">2</span><div><h4>Mechanism</h4><p><code>getUser</code> serves cached records without consulting the store.</p></div></li>
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">3</span><div><h4>Root cause</h4><p><code>updateUser</code> writes to <code>userStore</code> only, leaving the module-level <code>userCache</code> entry untouched.</p></div></li>
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">4</span><div><h4>Evidence</h4><p><code>src/services/user-service.ts:12–15</code> resolves in the packed source and is attached to a verified citation.</p></div></li>
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">5</span><div><h4>Repair</h4><p>The minimal diff invalidates the cache entry on update. The failing test passes after the patch, and fails before it, in an isolated checkout.</p></div></li>
+            <li class="story-step"><span class="story-step-num" aria-hidden="true">6</span><div><h4>Review and export</h4><p>Autonomous review reports risk and test impact. The investigation, context receipt and verification record export as Markdown or JSON.</p></div></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="profile-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Deployment profile</p>
+          <h2 class="section-title" id="profile-title">First-launch deployment profile</h2>
+        </div>
+        <div class="callout">
+          <p class="callout-title">Single replica, self-hosted, token auth</p>
+          <p>Single replica, self-hosted, token authentication, filesystem storage by default, optional PostgreSQL. Air-gapped execution policy and offline Judge Mode are available.</p>
+          <p>OIDC/SAML, multi-replica high availability, managed PostgreSQL point-in-time recovery and live device-cloud execution are not first-launch claims. See <a href="./security.html">Security and deployment</a> for the full limitation list.</p>
+        </div>
+
+        <div class="not-grid" style="margin-top: 18px;">
+          <div class="callout neutral">
+            <p class="callout-title">Built for engineers who need an explainable record</p>
+            <ul class="not-list">
+              <li>Staff, platform, backend and mobile engineers debugging failures that span files and services.</li>
+              <li>Small engineering teams and consultancies that need an exportable investigation trail.</li>
+              <li>Self-hosted and air-gapped organizations that cannot send repository context to a broad SaaS platform.</li>
+            </ul>
+          </div>
+          <div class="callout neutral">
+            <p class="callout-title">How it fits your stack</p>
+            <ul class="not-list">
+              <li>Causehound is an auditable investigation and repair-verification layer.</li>
+              <li>It sits alongside observability, incident-response and code-review tools, and does not claim to replace them.</li>
+              <li>Tenant-bound webhook intake accepts normalized signals from existing alert sources.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="actions" style="margin-top: 26px;">
+          <a class="button primary" href="./quickstart.html">Run the 15-minute quickstart</a>
+          <a class="button secondary" href="./evidence.html">Review the benchmark methodology</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

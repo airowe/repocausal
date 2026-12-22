@@ -9,6 +9,7 @@ const runtimeTraceExcludes = [
   "./dist/**/*",
   "./docs/**/*",
   "./extensions/**/*",
+  "./marketing/**/*",
   "./playwright-report/**/*",
   "./scripts/**/*",
   "./test-results/**/*",

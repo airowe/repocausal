@@ -8,6 +8,7 @@ describe("standalone runtime configuration", () => {
     const excludes = nextConfig.outputFileTracingExcludes?.["/*"] ?? [];
     expect(excludes).toContain("./tests/**/*");
     expect(excludes).toContain("./benchmarks/**/*");
+    expect(excludes).toContain("./marketing/**/*");
     expect(excludes).toContain("./.causehound/**/*");
     const includes = nextConfig.outputFileTracingIncludes?.["/*"] ?? [];
     expect(includes).toContain("./node_modules/.pnpm/pg@*/node_modules/pg/**/*");

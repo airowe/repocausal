@@ -1,6 +1,6 @@
 # Causehound marketing website scope
 
-Status: scoped for first launch. This is a product and communications deliverable, separate from the Causehound runtime.
+Status: implemented as a static site in [marketing/](../marketing/README.md). This is a product and communications deliverable, separate from the Causehound runtime.
 
 ## Decision
 
@@ -136,9 +136,9 @@ No email capture or contact form is required for the first version. If added lat
 - Primary domain: `causehound.com` (acquired December 22, 2026).
 - Effective target: usable on a 320-pixel viewport and with keyboard navigation.
 
-## Owner decisions still needed before building
+## Owner decisions still needed before publishing
 
-- Hosting provider for `causehound.com`.
+- Hosting provider for `causehound.com` (the site is static and has no build step).
 - Whether the site is public before or after the self-hosted release.
 - Whether to include pricing, a contact form or waitlist.
 - Whether to add analytics and which privacy policy to use.
@@ -147,3 +147,13 @@ No email capture or contact form is required for the first version. If added lat
 ## Done criterion
 
 A static site exists with the six sections above, every claim is traceable to a document or executable evidence, all links resolve, axe and 320/640-pixel checks pass, and no unsupported enterprise or model-superiority claim is published.
+
+## Implementation (2026-12-22)
+
+The site is implemented as dependency-free static HTML and CSS in [marketing/](../marketing/README.md): `index.html`, `how-it-works.html`, `evidence.html`, `quickstart.html`, `security.html`, `docs.html` and `404.html`, plus `styles.css`, `favicon.svg`, `robots.txt` and `sitemap.xml`. It has no analytics, cookies, JavaScript or build step.
+
+- `pnpm marketing:serve` serves the site at `http://127.0.0.1:4173`.
+- `pnpm marketing:check` validates every page, local link, in-page anchor, heading and `aria-labelledby` target. Add `--check-external` to also check external links.
+- `tests/unit/marketing-site.test.ts` runs the link and structure checks inside `pnpm test`.
+- `tests/e2e/marketing.spec.ts` runs axe scans, 320/640-pixel overflow checks, structural accessibility and skip-link focus checks inside `pnpm test:e2e`.
+- `.github/workflows/ci.yml` runs `pnpm marketing:check` on every push and pull request.

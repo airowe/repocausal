@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs and project links · Causehound</title>
+  <meta name="description" content="Links to Causehound architecture, quickstart, benchmark methodology, audit report, provider gateway, MCP server, DPA template and source repository.">
+  <meta property="og:title" content="Docs and project links · Causehound">
+  <meta property="og:description" content="Links to Causehound architecture, quickstart, benchmark methodology, audit report, provider gateway, MCP server, DPA template and source repository.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://causehound.com/docs.html">
+  <meta name="theme-color" content="#07090c">
+  <link rel="canonical" href="https://causehound.com/docs.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./index.html" aria-label="Causehound home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Causehound</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./index.html">Overview</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security</a>
+        <a href="./docs.html" aria-current="page">Docs</a>
+        <a class="nav-external" href="https://github.com/airowe/repocausal">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Docs and project links</p>
+        <h1 id="page-title">Every claim has a document behind it.</h1>
+        <p class="lede">Start with the quickstart, then read the architecture and the audit before relying on a capability. The repository is public and MIT licensed.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/airowe/repocausal">View the source on GitHub</a>
+          <a class="button secondary" href="./quickstart.html">Run the 15-minute quickstart</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="core-docs-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Core documents</p>
+          <h2 class="section-title" id="core-docs-title">Start here</h2>
+        </div>
+        <div class="link-grid">
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/README.md">
+            <h3>README</h3>
+            <p>What Causehound does, how it uses Savant, the local demo, development checks and deployment summary.</p>
+            <span class="link-path">README.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/quickstart.md">
+            <h3>Quickstart</h3>
+            <p>First useful result in 15 minutes with the offline RC-02 replay. No Savant key required.</p>
+            <span class="link-path">docs/quickstart.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/architecture.md">
+            <h3>Architecture</h3>
+            <p>Ingestion, context packing, model contracts, evidence verification, persistence, execution boundaries and data flow.</p>
+            <span class="link-path">docs/architecture.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/evaluation.md">
+            <h3>Benchmark methodology</h3>
+            <p>Cases, controls, scoring, counterfactuals, the 750,300-token Zod scale case and recorded results.</p>
+            <span class="link-path">docs/evaluation.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/results.md">
+            <h3>Recorded results</h3>
+            <p>Full-context, retrieval and counterfactual comparisons generated from saved runs.</p>
+            <span class="link-path">docs/results.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/benchmarks/README.md">
+            <h3>Benchmark fixtures</h3>
+            <p>RC-01 through RC-08: source, bug report, regression test, ground truth and known-good patch.</p>
+            <span class="link-path">benchmarks/README.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/audit-2026-12-19.md">
+            <h3>Audit report</h3>
+            <p>Severity-ranked findings, design risks, fixes, verification records and remaining gaps.</p>
+            <span class="link-path">docs/audit-2026-12-19.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/deployment.md">
+            <h3>Deployment</h3>
+            <p>Docker, Helm, persistence, health checks, PostgreSQL, backup and restore, and the supported launch profile.</p>
+            <span class="link-path">docs/deployment.md</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="integration-docs-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Integrations and operations</p>
+          <h2 class="section-title" id="integration-docs-title">Adapters, tools and legal</h2>
+        </div>
+        <div class="link-grid">
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/provider-gateway.md">
+            <h3>Provider gateway</h3>
+            <p>ExecutionGateway contract, local checkout, OCI container, CI and device-cloud adapters, and their trust states.</p>
+            <span class="link-path">docs/provider-gateway.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/mcp.md">
+            <h3>MCP server</h3>
+            <p>Model Context Protocol stdio server exposing local repository scan, evidence, ownership, audit and memory tools.</p>
+            <span class="link-path">docs/mcp.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/integrations.md">
+            <h3>Integrations</h3>
+            <p>Webhook intake for Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OpenTelemetry and generic reports, plus Slack operations.</p>
+            <span class="link-path">docs/integrations.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/performance.md">
+            <h3>Performance and limits</h3>
+            <p>Measured load, soak and chaos runs, operating limits and performance notes.</p>
+            <span class="link-path">docs/performance.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/supply-chain.md">
+            <h3>Supply chain</h3>
+            <p>SBOM, Trivy scanning, Cosign signing and release-gate details.</p>
+            <span class="link-path">docs/supply-chain.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/container-security.md">
+            <h3>Container security</h3>
+            <p>Dockerfile policy and optional scanner checks.</p>
+            <span class="link-path">docs/container-security.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/dpa.md">
+            <h3>DPA template</h3>
+            <p>Data Processing Addendum template for operators. Legal review remains with the operator.</p>
+            <span class="link-path">docs/dpa.md</span>
+          </a>
+          <a class="link-card" href="https://github.com/airowe/repocausal/blob/main/docs/competitive-landscape.md">
+            <h3>Competitive landscape</h3>
+            <p>Where Causehound fits relative to observability, incident, code-review and AI debugging tools.</p>
+            <span class="link-path">docs/competitive-landscape.md</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="cli-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Command line</p>
+          <h2 class="section-title" id="cli-title">The Huse CLI</h2>
+          <p class="section-intro">The durable investigation agent is Huse. The built CLI binary is <code>huse</code>; <code>pnpm cli</code> runs the source entrypoint during development.</p>
+        </div>
+        <p class="code-label">Inspect available commands</p>
+        <pre><code>pnpm cli --help
+pnpm cli huse --help
+pnpm cli security prune --json</code></pre>
+        <p style="margin-top: 14px; font-size: 14px;"><code>huse run</code>, <code>huse worker</code> and <code>huse approve</code> are also available directly at the top level, and the <code>huse|commander</code> group remains as a compatibility alias.</p>
+        <div class="actions" style="margin-top: 24px;">
+          <a class="button primary" href="https://github.com/airowe/repocausal">View the source on GitHub</a>
+          <a class="button secondary" href="./security.html#audit">Read the audit findings</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="./index.html" aria-label="Causehound home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="11.5" cy="11.5" r="3.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M14.2 14.2 17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Causehound</span>
+        </a>
+        <p class="footer-note">Repository-scale root-cause analysis with evidence you can inspect.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./evidence.html">Evidence &amp; benchmarks</a>
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./security.html">Security &amp; deployment</a>
+        <a href="./docs.html">Docs &amp; links</a>
+        <a href="https://github.com/airowe/repocausal">GitHub repository</a>
+      </nav>
+      <div class="footer-meta">
+        <span>causehound.com</span>
+        <span>No analytics or tracking.</span>
+        <span>MIT licensed source.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

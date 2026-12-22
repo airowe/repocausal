@@ -30,6 +30,8 @@
     "build:cli": "esbuild scripts/cli.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js && chmod +x dist/cli.js",
     "perf:probe": "tsx scripts/perf-probe.ts",
     "perf:bundle": "tsx scripts/bundle-budget.ts",
+    "marketing:check": "tsx scripts/check-marketing-site.ts",
+    "marketing:serve": "tsx scripts/serve-marketing.ts",
     "mcp": "tsx scripts/mcp.ts",
     "sbom": "tsx scripts/sbom.ts",
     "security:container": "tsx scripts/container-security.ts",
