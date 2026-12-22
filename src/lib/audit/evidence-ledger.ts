@@ -5,6 +5,7 @@ import { z } from "zod";
 import { sha256, stableStringify } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { storageSettings } from "@/lib/runtime/settings";
 
 export const EvidenceLedgerEntrySchema = z.object({
   sequence: z.number().int().positive(),
@@ -39,8 +40,9 @@ export class EvidenceLedger {
   private readonly preferPostgres: boolean;
 
   constructor(file?: string) {
-    this.file = file ?? process.env.CAUSEHOUND_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".causehound", "audit", "evidence-ledger.jsonl");
-    this.preferPostgres = Boolean(process.env.CAUSEHOUND_POSTGRES_URL) && !file && !process.env.CAUSEHOUND_EVIDENCE_LEDGER;
+    const settings = storageSettings();
+    this.file = file ?? settings.evidenceLedgerFile;
+    this.preferPostgres = Boolean(settings.postgresUrl) && !file && !settings.evidenceLedgerFileOverride;
   }
 
   async append(input: { kind: string; actor: string; tenant: string; subject: string; payload: unknown }): Promise<EvidenceLedgerEntry> {
@@ -128,7 +130,7 @@ export class EvidenceLedger {
   private async postgres(): Promise<PostgresCoordination | null> {
     if (!this.preferPostgres) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+    if (coordination) await coordination.migrate(storageSettings().postgresUrl!);
     return coordination;
   }
 }

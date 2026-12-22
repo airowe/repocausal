@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { storageSettings } from "@/lib/runtime/settings";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { ROLES, type Role } from "./session";
 
@@ -30,14 +31,15 @@ export function replaceTenantTeamMap(existing: TeamMap, tenant: string, submitte
 }
 
 export async function loadTeamMap(root = process.cwd()): Promise<TeamMap> {
-  if (process.env.CAUSEHOUND_TEAM_MAP) return TeamMapSchema.parse(JSON.parse(process.env.CAUSEHOUND_TEAM_MAP));
+  const configured = storageSettings().teamMap;
+  if (configured) return TeamMapSchema.parse(JSON.parse(configured));
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.getConfiguration(CONFIG_SCOPE) ?? {});
   return loadFileTeamMap(root);
 }
 
 export async function saveTeamMap(value: unknown, root = process.cwd()): Promise<TeamMap> {
-  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
+  if (storageSettings().teamMap) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
   const map = TeamMapSchema.parse(value);
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, () => map));
@@ -47,7 +49,7 @@ export async function saveTeamMap(value: unknown, root = process.cwd()): Promise
 }
 
 export async function updateTenantTeamMap(tenant: string, submitted: unknown, root = process.cwd()): Promise<{ teamMap: TeamMap; previousEntries: number }> {
-  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
+  if (storageSettings().teamMap) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
   let previousEntries = 0;
   const map = await mutateTeamMap(root, (current) => {
     previousEntries = Object.keys(teamMapForTenant(current, tenant)).length;
@@ -57,7 +59,7 @@ export async function updateTenantTeamMap(tenant: string, submitted: unknown, ro
 }
 
 export async function deleteTenantTeamMap(tenant: string, root = process.cwd()): Promise<number> {
-  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP");
+  if (storageSettings().teamMap) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP");
   let removed = 0;
   await mutateTeamMap(root, (current) => {
     removed = Object.keys(teamMapForTenant(current, tenant)).length;
@@ -103,8 +105,9 @@ function teamMapLockPath(root: string): string {
 }
 
 async function postgresTeamMap(root: string): Promise<PostgresCoordination | null> {
-  if (root !== process.cwd() || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
+  const { postgresUrl } = storageSettings();
+  if (root !== process.cwd() || !postgresUrl) return null;
   const postgres = await PostgresCoordination.fromEnvironment();
-  if (postgres) await postgres.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+  if (postgres) await postgres.migrate(postgresUrl);
   return postgres;
 }

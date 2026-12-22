@@ -1,5 +1,6 @@
 import type { IncidentSeverity, IncidentSource } from "@/lib/intake/types";
 import { isAirGapped } from "@/lib/runtime/policy";
+import { notificationSettings } from "@/lib/runtime/settings";
 
 export interface NotificationIncident {
   id: string;
@@ -71,10 +72,11 @@ export class PagerDutySink implements NotificationSink {
 
 export function sinksFromEnvironment(fetchImpl: Fetch = fetch): NotificationSink[] {
   if (isAirGapped()) return [];
+  const settings = notificationSettings();
   const sinks: NotificationSink[] = [];
-  if (process.env.CAUSEHOUND_SLACK_WEBHOOK_URL) sinks.push(new SlackSink(process.env.CAUSEHOUND_SLACK_WEBHOOK_URL, fetchImpl));
-  if (process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL) sinks.push(new TeamsSink(process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL, fetchImpl));
-  if (process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY) sinks.push(new PagerDutySink(process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY, fetchImpl));
+  if (settings.slackWebhookUrl) sinks.push(new SlackSink(settings.slackWebhookUrl, fetchImpl));
+  if (settings.teamsWebhookUrl) sinks.push(new TeamsSink(settings.teamsWebhookUrl, fetchImpl));
+  if (settings.pagerdutyRoutingKey) sinks.push(new PagerDutySink(settings.pagerdutyRoutingKey, fetchImpl));
   return sinks;
 }
 
@@ -110,7 +112,7 @@ async function postJson(sink: string, url: string, body: unknown, fetchImpl: Fet
       const text = (await response.text()).slice(0, 500);
       if ((response.status === 429 || response.status >= 500) && attempt < 2) {
         const retryAfter = response.headers.get("retry-after");
-        const base = Number(process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS ?? 250);
+        const base = Number(notificationSettings().retryBaseMs ?? 250);
         const delay = retryAfter !== null ? Number(retryAfter) * 1_000 : base * 2 ** attempt;
         await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, Math.max(0, delay))));
         continue;

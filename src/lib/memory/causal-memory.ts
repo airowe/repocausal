@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { IncidentAnalysis } from "@/lib/contracts";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { authSettings, storageSettings } from "@/lib/runtime/settings";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 const EntrySchema = z.object({
@@ -26,11 +27,12 @@ export class CausalMemory {
   private readonly preferPostgres: boolean;
 
   constructor(file?: string) {
-    this.file = file ?? process.env.CAUSEHOUND_MEMORY_FILE ?? path.join(process.cwd(), ".causehound", "memory", "causal-memory.json");
-    this.preferPostgres = Boolean(process.env.CAUSEHOUND_POSTGRES_URL) && !file && !process.env.CAUSEHOUND_MEMORY_FILE;
+    const settings = storageSettings();
+    this.file = file ?? settings.memoryFile;
+    this.preferPostgres = Boolean(settings.postgresUrl) && !file && !settings.memoryFileOverride;
   }
 
-  async remember(analysis: IncidentAnalysis, tenant = process.env.CAUSEHOUND_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
+  async remember(analysis: IncidentAnalysis, tenant = authSettings().tenant): Promise<CausalMemoryEntry> {
     const id = sha256([tenant, analysis.caseId ?? analysis.id, analysis.provenance.responseHash, analysis.rootCause.filePath].join(":")).slice(0, 24);
     const entry: CausalMemoryEntry = {
       id,
@@ -112,7 +114,7 @@ export class CausalMemory {
   private async postgres(): Promise<PostgresCoordination | null> {
     if (!this.preferPostgres) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+    if (coordination) await coordination.migrate(storageSettings().postgresUrl!);
     return coordination;
   }
 

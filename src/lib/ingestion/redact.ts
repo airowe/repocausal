@@ -1,3 +1,5 @@
+import { savantSettings } from "@/lib/runtime/settings";
+
 const REDACTION = "[REDACTED]";
 
 interface RedactionRule {
@@ -35,7 +37,7 @@ const RULES: RedactionRule[] = [
 export function redactSecrets(input: string): { content: string; redactions: number } {
   let content = input;
   let redactions = 0;
-  const providerKey = process.env.SUBQ_API_KEY;
+  const providerKey = savantSettings().apiKey;
   if (providerKey && content.includes(providerKey)) {
     const parts = content.split(providerKey);
     redactions += parts.length - 1;

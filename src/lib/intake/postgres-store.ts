@@ -1,7 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
-import { acknowledgeIncident, buildTriage, escalateIncident, transitionIncidentStatus, type IncidentStore, type TenantArchiveSummary } from "./store";
+import {
+  acknowledgeIncident,
+  addIncidentNote,
+  applySignalToIncident,
+  assignIncident,
+  buildTriage,
+  createIncidentFromSignal,
+  escalateIncident,
+  mergeIncidents,
+  splitIncidentEvents,
+  transitionIncidentStatus,
+  updateIncidentSeverity,
+  updateIncidentTags,
+  validateIncidentTags,
+  type IncidentStore,
+  type TenantArchiveSummary
+} from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
 import type { SqlClient } from "@/lib/db/postgres";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
@@ -70,50 +86,35 @@ export class PostgresIncidentStore implements IncidentStore {
     const legacyDedupeKey = legacyIncidentDedupeKey(signal);
     const tenantDedupeKey = tenantIncidentDedupeKey(signal, tenant);
     const tenantId = incidentIdForDedupeKey(tenantDedupeKey);
-    const existing = await this.db.query<{ id: string; dedupe_key: string }>(
-      `SELECT id, dedupe_key FROM causehound_incidents
-       WHERE tenant=$1 AND (dedupe_key=$2 OR dedupe_key=$3 OR id=$4)
-       ORDER BY CASE WHEN dedupe_key=$3 THEN 0 WHEN id=$4 THEN 1 ELSE 2 END LIMIT 1`,
-      [tenant, legacyDedupeKey, tenantDedupeKey, tenantId]
-    );
-    const dedupeKey = existing.rows[0]?.dedupe_key ?? tenantDedupeKey;
-    const id = existing.rows[0]?.id ?? tenantId;
     const rawPayloadHash = sha256(stableStringify(rawPayload));
-    const document: StoredIncident = {
-      ...signal, id, tenant, dedupeKey,
-      rawPayloadHash,
-      events: [{ id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId }],
-      receivedAt: now, firstSeenAt: now, lastSeenAt: now,
-      occurrences: 1, status: "new", mergedInto: null, assignee: null,
-      acknowledgedAt: null, acknowledgedBy: null, escalations: [], resolvedAt: null, resolvedBy: null,
-      notes: [],
-      statusHistory: [{ status: "new", at: now, by: "webhook" }],
-      triage: buildTriage(signal)
-    };
-    const result = await this.db.query<{ document: StoredIncident }>(`
-      INSERT INTO causehound_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-      ON CONFLICT (tenant, dedupe_key) DO UPDATE SET
-        last_seen_at = EXCLUDED.last_seen_at,
-        source = EXCLUDED.source,
-        document = EXCLUDED.document || jsonb_build_object(
-          'occurrences', (causehound_incidents.document->>'occurrences')::int + 1,
-          'status', causehound_incidents.document->'status',
-          'mergedInto', causehound_incidents.document->'mergedInto',
-          'receivedAt', causehound_incidents.document->'receivedAt',
-          'firstSeenAt', causehound_incidents.document->'firstSeenAt',
-          'statusHistory', causehound_incidents.document->'statusHistory',
-          'assignee', causehound_incidents.document->'assignee',
-          'acknowledgedAt', causehound_incidents.document->'acknowledgedAt',
-          'acknowledgedBy', causehound_incidents.document->'acknowledgedBy',
-          'escalations', COALESCE(causehound_incidents.document->'escalations','[]'::jsonb),
-          'resolvedAt', causehound_incidents.document->'resolvedAt',
-          'resolvedBy', causehound_incidents.document->'resolvedBy',
-          'notes', causehound_incidents.document->'notes',
-          'tags', (causehound_incidents.document->'tags') || (EXCLUDED.document->'tags')
-        )
-      RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(this.encode(document))]);
-    return this.decode(StoredIncidentSchema.parse(result.rows[0].document));
+    const event = { id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId };
+    const triage = buildTriage(signal);
+    return this.withTransaction(async (db) => {
+      await db.query("SELECT pg_advisory_xact_lock($1::bigint)", [advisoryKey(`incident:${tenant}:${tenantDedupeKey}`)]);
+      const existing = await db.query<{ id: string; dedupe_key: string; document: StoredIncident }>(
+        `SELECT id, dedupe_key, document FROM causehound_incidents
+         WHERE tenant=$1 AND (dedupe_key=$2 OR dedupe_key=$3 OR id=$4)
+         ORDER BY CASE WHEN dedupe_key=$3 THEN 0 WHEN id=$4 THEN 1 ELSE 2 END LIMIT 1 FOR UPDATE`,
+        [tenant, legacyDedupeKey, tenantDedupeKey, tenantId]
+      );
+      const row = existing.rows[0];
+      if (row) {
+        const current = this.decode(StoredIncidentSchema.parse(row.document));
+        const next = applySignalToIncident(current, signal, { rawPayloadHash, event, triage, now });
+        const updated = await db.query<{ document: StoredIncident }>(
+          "UPDATE causehound_incidents SET source=$3, status=$4, merged_into=$5, last_seen_at=$6, document=$7::jsonb WHERE id=$1 AND tenant=$2 RETURNING document",
+          [current.id, tenant, next.source, next.status, next.mergedInto, now, JSON.stringify(this.encode(next))]
+        );
+        return this.decode(StoredIncidentSchema.parse(updated.rows[0].document));
+      }
+      const document = createIncidentFromSignal(signal, { id: tenantId, tenant, dedupeKey: tenantDedupeKey, rawPayloadHash, event, triage, now });
+      const inserted = await db.query<{ document: StoredIncident }>(
+        `INSERT INTO causehound_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING document`,
+        [document.id, tenant, document.dedupeKey, document.source, document.status, document.mergedInto, now, JSON.stringify(this.encode(document))]
+      );
+      return this.decode(StoredIncidentSchema.parse(inserted.rows[0].document));
+    });
   }
 
   async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
@@ -143,24 +144,92 @@ export class PostgresIncidentStore implements IncidentStore {
   }
 
   async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
-    await this.db.query("BEGIN");
-    try {
-      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE", [sourceId, targetId, tenant ?? null]);
-      if (selected.rows.length !== 2) throw new Error("merge targets not found");
-      const source = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === sourceId)?.document));
-      const target = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === targetId)?.document));
-      if (source.mergedInto) throw new Error("source already merged");
-      const now = new Date().toISOString();
-      const nextTarget = { ...target, occurrences: target.occurrences + source.occurrences, tags: { ...target.tags, ...source.tags }, statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }] };
-      const nextSource = { ...source, status: "ignored" as const, mergedInto: target.id, statusHistory: [...source.statusHistory, { status: "ignored" as const, at: now, by: `${actor} merged into ${target.id}` }] };
-      await this.db.query("UPDATE causehound_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(this.encode(nextTarget)), null]);
-      await this.db.query("UPDATE causehound_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(this.encode(nextSource)), target.id]);
-      await this.db.query("COMMIT");
-      return nextTarget;
-    } catch (error) {
-      await this.db.query("ROLLBACK");
-      throw error;
-    }
+    if (sourceId === targetId || !/^[a-f0-9]{16}$/.test(sourceId) || !/^[a-f0-9]{16}$/.test(targetId)) return null;
+    return this.withTransaction(async (db) => {
+      const selected = await db.query<{ document: StoredIncident }>(
+        "SELECT document FROM causehound_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE",
+        [sourceId, targetId, tenant ?? null]
+      );
+      if (selected.rows.length !== 2) return null;
+      const decoded = selected.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+      const source = decoded.find((incident) => incident.id === sourceId);
+      const target = decoded.find((incident) => incident.id === targetId);
+      if (!source || !target || source.mergedInto) return null;
+      const merged = mergeIncidents(target, source, actor);
+      await db.query(
+        "UPDATE causehound_incidents SET status=$3, merged_into=$4, last_seen_at=$5, document=$2::jsonb WHERE id=$1 AND tenant=$6",
+        [merged.target.id, JSON.stringify(this.encode(merged.target)), merged.target.status, merged.target.mergedInto, merged.target.lastSeenAt, merged.target.tenant]
+      );
+      await db.query(
+        "UPDATE causehound_incidents SET status='ignored', merged_into=$3, last_seen_at=$4, document=$2::jsonb WHERE id=$1 AND tenant=$5",
+        [merged.source.id, JSON.stringify(this.encode(merged.source)), merged.target.id, merged.source.lastSeenAt, merged.source.tenant]
+      );
+      return merged.target;
+    });
+  }
+
+  async split(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    if (!/^[a-f0-9]{16}$/.test(id) || eventIds.length === 0) return null;
+    return this.withTransaction(async (db) => {
+      const selected = await db.query<{ document: StoredIncident }>(
+        "SELECT document FROM causehound_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) FOR UPDATE",
+        [id, tenant ?? null]
+      );
+      if (!selected.rows[0]) return null;
+      const source = this.decode(StoredIncidentSchema.parse(selected.rows[0].document));
+      const result = splitIncidentEvents(source, eventIds, actor);
+      if (!result) return null;
+      const target = await db.query<{ id: string }>("SELECT id FROM causehound_incidents WHERE id=$1", [result.detached.id]);
+      if (target.rows[0]) return null;
+      await db.query(
+        "UPDATE causehound_incidents SET status=$3, last_seen_at=$4, document=$2::jsonb WHERE id=$1 AND tenant=$5",
+        [source.id, JSON.stringify(this.encode(result.source)), result.source.status, result.source.lastSeenAt, source.tenant]
+      );
+      const inserted = await db.query<{ id: string }>(
+        "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
+        [result.detached.id, result.detached.tenant, result.detached.dedupeKey, result.detached.source, result.detached.status, result.detached.mergedInto, result.detached.lastSeenAt, JSON.stringify(this.encode(result.detached))]
+      );
+      if (!inserted.rows[0]) throw new Error("Split target already exists");
+      return result.detached;
+    });
+  }
+
+  async updateSeverity(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => updateIncidentSeverity(incident, severity, actor));
+  }
+
+  async updateTags(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
+    validateIncidentTags(tags);
+    return this.mutateIncident(id, tenant, (incident) => updateIncidentTags(incident, tags, remove, actor));
+  }
+
+  async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    return this.mutateIncident(id, tenant, (incident) => assignIncident(incident, assignee, actor));
+  }
+
+  async addNote(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
+    if (!body.trim() || body.trim().length > 8_000) throw new Error("Note must be between 1 and 8000 characters");
+    return this.mutateIncident(id, tenant, (incident) => addIncidentNote(incident, body, actor));
+  }
+
+  async rotateEncryption(tenant?: string): Promise<number> {
+    if (!this.cipher) throw new Error("Customer-managed key is not configured");
+    return this.withTransaction(async (db) => {
+      const rows = await db.query<{ document: StoredIncident }>(
+        "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) ORDER BY last_seen_at DESC",
+        [tenant ?? null]
+      );
+      let count = 0;
+      for (const row of rows.rows) {
+        const incident = this.decode(StoredIncidentSchema.parse(row.document));
+        await db.query(
+          "UPDATE causehound_incidents SET document=$3::jsonb WHERE id=$1 AND tenant=$2",
+          [incident.id, incident.tenant, JSON.stringify(this.encode(incident))]
+        );
+        count += 1;
+      }
+      return count;
+    });
   }
 
   private encode(document: StoredIncident): StoredIncident {
@@ -220,11 +289,12 @@ export class PostgresIncidentStore implements IncidentStore {
     let restored = 0;
     let skipped = 0;
     for (const value of archive.rows[0].payload) {
-      const incident = StoredIncidentSchema.parse(value);
+      const stored = StoredIncidentSchema.parse(value);
+      const incident = this.decode(stored);
       if (incident.tenant !== tenant) { skipped += 1; continue; }
       const inserted = await this.db.query<{ id: string }>(
         "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
-        [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(incident)]
+        [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(this.encode(incident))]
       );
       if (inserted.rows[0]) restored += 1; else skipped += 1;
     }
@@ -300,4 +370,8 @@ function mapSensitive(document: StoredIncident, transform: (path: string, value:
   out.links = out.links.map((link, index) => ({ label: transform(`links.${index}.label`, link.label), url: transform(`links.${index}.url`, link.url) }));
   out.triage = { ...out.triage, suggestedQuery: transform("triage.suggestedQuery", out.triage.suggestedQuery) };
   return out;
+}
+
+function advisoryKey(value: string): string {
+  return BigInt(`0x${sha256(value).slice(0, 15)}`).toString();
 }

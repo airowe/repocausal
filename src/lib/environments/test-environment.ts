@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { looksLikeSecretPath } from "@/lib/ingestion/redact";
 import { isSafeRelativePath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
+import { storageSettings } from "@/lib/runtime/settings";
 
 const execute = promisify(execFile);
 
@@ -33,7 +34,7 @@ export interface TestEnvironmentRecord {
 }
 
 export class TestEnvironmentManager {
-  constructor(private readonly root = process.env.CAUSEHOUND_ENV_DIR ?? path.join(process.cwd(), ".causehound", "environments")) {}
+  constructor(private readonly root = storageSettings().environmentDir) {}
 
   async redGreen(input: { repositoryPath: string; patch: string; testCommand: string; timeoutMs?: number }): Promise<TestEnvironmentRecord> {
     const repository = await fs.realpath(input.repositoryPath);

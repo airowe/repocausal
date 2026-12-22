@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { providerSettings } from "@/lib/runtime/settings";
 import { z } from "zod";
 
 const InstallationSchema = z.object({
@@ -27,7 +28,7 @@ export interface GitHubAppConfig {
   now?: () => number;
 }
 
-export function githubAppInstallUrl(slug = process.env.GITHUB_APP_SLUG): string | null {
+export function githubAppInstallUrl(slug = providerSettings().githubAppSlug): string | null {
   if (!slug || !/^[a-zA-Z0-9-]+$/.test(slug)) return null;
   return `https://github.com/apps/${slug}/installations/new`;
 }
@@ -45,8 +46,7 @@ export class GitHubAppClient {
   }
 
   static fromEnvironment(fetchImpl?: typeof fetch): GitHubAppClient | null {
-    const appId = process.env.GITHUB_APP_ID;
-    const privateKey = process.env.GITHUB_APP_PRIVATE_KEY;
+    const { githubAppId: appId, githubAppPrivateKey: privateKey } = providerSettings();
     return appId && privateKey ? new GitHubAppClient({ appId, privateKey, fetchImpl }) : null;
   }
 

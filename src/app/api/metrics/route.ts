@@ -7,12 +7,13 @@ import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metr
 import { providerAvailability, providerAvailabilitySamples } from "@/lib/metrics/provider-metrics";
 import { tenantPauseSamples } from "@/lib/metrics/control-metrics";
 import { loadTenantPolicies } from "@/lib/tenants/policy";
+import { metricsSettings } from "@/lib/runtime/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const token = process.env.CAUSEHOUND_METRICS_TOKEN;
+  const token = metricsSettings().metricsToken;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
   const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), providerAvailability.load(), loadTenantPolicies()]);

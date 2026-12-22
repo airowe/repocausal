@@ -4,6 +4,7 @@ import path from "node:path";
 import ignore, { type Ignore } from "ignore";
 import { sha256 } from "@/lib/hash";
 import { mapLimit } from "@/lib/concurrency";
+import { providerSettings } from "@/lib/runtime/settings";
 import { DEFAULT_IGNORES, categorizeFile, isLikelyGenerated, priorityFor } from "./filters";
 import { looksLikeSecretPath, redactSecrets } from "./redact";
 import { estimateTokens } from "./token-estimate";
@@ -174,7 +175,7 @@ function toPosix(value: string): string {
 }
 
 function scanConcurrency(): number {
-  const value = Number(process.env.CAUSEHOUND_SCAN_CONCURRENCY ?? 8);
+  const value = Number(providerSettings().scanConcurrency ?? 8);
   return Number.isInteger(value) ? Math.max(1, Math.min(32, value)) : 8;
 }
 

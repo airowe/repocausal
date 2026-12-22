@@ -1,11 +1,13 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { storageSettings } from "@/lib/runtime/settings";
 
 export type ServiceMap = Record<string, string>;
 
 export async function loadServiceMap(root = process.cwd()): Promise<ServiceMap> {
-  if (process.env.CAUSEHOUND_SERVICE_MAP) {
-    const parsed = JSON.parse(process.env.CAUSEHOUND_SERVICE_MAP) as unknown;
+  const configured = storageSettings().serviceMap;
+  if (configured) {
+    const parsed = JSON.parse(configured) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("CAUSEHOUND_SERVICE_MAP must be a JSON object");
     return normalizeMap(parsed as Record<string, unknown>);
   }

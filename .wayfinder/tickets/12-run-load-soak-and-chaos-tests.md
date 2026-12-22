@@ -9,7 +9,7 @@ blocked_by: [01-launch-topology-and-identity-baseline.md]
 
 At the target launch concurrency and queue depth, what are the measured latency, error rate, memory and recovery times for webhook intake, SSE, Huse workers and PostgreSQL?
 
-Existing tests cover behavior and bounded snapshots, but there is no load, soak or chaos suite.
+At audit time, existing tests covered behavior and bounded snapshots, but there was no load, soak or chaos suite.
 
 Evidence needed in the resolution:
 

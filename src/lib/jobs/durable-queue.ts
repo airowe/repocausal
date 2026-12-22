@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { mapLimit } from "@/lib/concurrency";
+import { storageSettings } from "@/lib/runtime/settings";
 
 export const JobSchema = z.object({
   id: z.string(),
@@ -81,7 +82,7 @@ const JobIndexSchema = z.object({
 
 export class FileJobQueue implements DurableJobQueue {
   constructor(
-    private readonly root = process.env.CAUSEHOUND_JOB_DIR ?? path.join(process.cwd(), ".causehound", "jobs"),
+    private readonly root = storageSettings().jobDir,
     private readonly now: () => number = Date.now
   ) {}
 

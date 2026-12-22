@@ -5,6 +5,7 @@ import { z } from "zod";
 import { NotificationPolicySchema } from "@/lib/notifications/policy";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { storageSettings } from "@/lib/runtime/settings";
 
 export const TenantPolicySchema = z.object({
   region: z.string().min(1).max(120).optional(),
@@ -72,8 +73,9 @@ async function loadFilePolicies(root: string): Promise<Record<string, TenantPoli
 }
 
 async function postgresPolicies(root: string): Promise<PostgresCoordination | null> {
-  if (root !== process.cwd() || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
+  const { postgresUrl } = storageSettings();
+  if (root !== process.cwd() || !postgresUrl) return null;
   const postgres = await PostgresCoordination.fromEnvironment();
-  if (postgres) await postgres.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+  if (postgres) await postgres.migrate(postgresUrl);
   return postgres;
 }

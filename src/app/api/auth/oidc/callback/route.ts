@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/runtime/settings";
 import { NextResponse, type NextRequest } from "next/server";
 import { completeOidcLogin, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const response = NextResponse.redirect(new URL(destination, request.url));
-    response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
+    response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: isProduction(), path: "/", maxAge: SESSION_TTL_SECONDS });
     for (const name of ["causehound_oidc_state", "causehound_oidc_verifier", "causehound_oidc_nonce", "causehound_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });
     return response;
   } catch (error) { return apiErrorResponse(error, { status: 502, code: "OIDC_CALLBACK_FAILED", message: "OIDC login could not be completed." }); }

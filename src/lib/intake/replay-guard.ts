@@ -2,13 +2,14 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { DEFAULT_WEBHOOK_REPLAY_TTL_MS, storageSettings, webhookSettings } from "@/lib/runtime/settings";
 
 export interface ReplayGuard { checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> }
 
 export class FileReplayGuard implements ReplayGuard {
   constructor(
-    private readonly root = process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR ?? path.join(process.cwd(), ".causehound", "webhook-replays"),
-    private readonly ttlMs = Number(process.env.CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000),
+    private readonly root = storageSettings().replayDir,
+    private readonly ttlMs = Number(webhookSettings().replayTtlMs ?? DEFAULT_WEBHOOK_REPLAY_TTL_MS),
     private readonly now: () => number = Date.now
   ) {}
 
@@ -34,6 +35,25 @@ export class FileReplayGuard implements ReplayGuard {
     }
     return { duplicate: true, expiresAt: new Date(this.now() + this.ttlMs).toISOString() };
   }
+
+  async pruneExpired(): Promise<number> {
+    const now = this.now();
+    const names = await fs.readdir(this.root).catch(() => [] as string[]);
+    let removed = 0;
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue;
+      const file = path.join(this.root, name);
+      try {
+        const parsed = JSON.parse(await fs.readFile(file, "utf8")) as { expiresAt?: string };
+        const expiresAt = Date.parse(parsed.expiresAt ?? "");
+        if (Number.isFinite(expiresAt) && expiresAt <= now) {
+          await fs.rm(file, { force: true });
+          removed += 1;
+        }
+      } catch { /* leave malformed records for the next delivery */ }
+    }
+    return removed;
+  }
 }
 
 class PostgresReplayGuard implements ReplayGuard {
@@ -44,9 +64,11 @@ class PostgresReplayGuard implements ReplayGuard {
 }
 
 export async function createReplayGuard(): Promise<ReplayGuard> {
-  if (!process.env.CAUSEHOUND_POSTGRES_URL) return new FileReplayGuard();
+  const { postgresUrl } = storageSettings();
+  const ttlMs = Number(webhookSettings().replayTtlMs ?? DEFAULT_WEBHOOK_REPLAY_TTL_MS);
+  if (!postgresUrl) return new FileReplayGuard();
   const coordination = await PostgresCoordination.fromEnvironment();
   if (!coordination) return new FileReplayGuard();
-  await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
-  return new PostgresReplayGuard(coordination, Number(process.env.CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000));
+  await coordination.migrate(postgresUrl);
+  return new PostgresReplayGuard(coordination, ttlMs);
 }

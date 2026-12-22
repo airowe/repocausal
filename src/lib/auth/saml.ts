@@ -1,3 +1,5 @@
+import { runtimeEnvironment } from "@/lib/runtime/config";
+
 export interface SamlSpConfig {
   entityId: string;
   acsUrl: string;
@@ -7,7 +9,7 @@ export interface SamlSpConfig {
   idpCertificate: string | null;
 }
 
-export function samlConfigFromEnv(env: Record<string, string | undefined> = process.env): SamlSpConfig | null {
+export function samlConfigFromEnv(env: Record<string, string | undefined> = runtimeEnvironment()): SamlSpConfig | null {
   const entityId = env.CAUSEHOUND_SAML_ENTITY_ID;
   const acsUrl = env.CAUSEHOUND_SAML_ACS_URL;
   if (!entityId || !acsUrl) return null;

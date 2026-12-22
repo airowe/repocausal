@@ -14,16 +14,19 @@ class FakeSql implements SqlClient {
 }
 
 describe("PostgreSQL incident store adapter", () => {
-  it("declares the schema and sends tenant-scoped upserts", async () => {
+  it("declares the schema and sends tenant-scoped inserts under a transaction and advisory lock", async () => {
     const signal = normalizeIncident("generic", { id: "x", title: "t" });
     const now = new Date().toISOString();
-    const document = { ...signal, id: "a".repeat(16), tenant: "acme", dedupeKey: "a".repeat(64), rawPayloadHash: "b".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
+    const document = { ...signal, id: "a".repeat(16), tenant: "acme", dedupeKey: "a".repeat(64), rawPayloadHash: "b".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
     const sql = new FakeSql((text) => text.includes("INSERT INTO causehound_incidents") ? [{ document }] : []);
     const store = new PostgresIncidentStore(sql);
     await store.ingest(normalizeIncident("generic", { id: "x", title: "t" }), {}, "acme");
     expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS causehound_incidents");
-    expect(sql.calls[1].text).toContain("ON CONFLICT (tenant, dedupe_key)");
-    expect(sql.calls[1].values?.[1]).toBe("acme");
+    expect(sql.calls.some((call) => call.text.includes("pg_advisory_xact_lock"))).toBe(true);
+    expect(sql.calls.some((call) => call.text.includes("FOR UPDATE"))).toBe(true);
+    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO causehound_incidents"));
+    expect(insert?.values?.[1]).toBe("acme");
+    expect(sql.calls.some((call) => call.text === "COMMIT")).toBe(true);
   });
 
   it("encrypts sensitive JSONB fields while returning a decrypted incident", async () => {
@@ -32,24 +35,30 @@ describe("PostgreSQL incident store adapter", () => {
     const stored = await store.ingest(normalizeIncident("generic", { id: "sensitive-1", title: "Sensitive title", description: "Sensitive body" }), {}, "acme");
     expect(stored.title).toBe("Sensitive title");
     expect(stored.description).toBe("Sensitive body");
-    const serialized = String(sql.calls[1].values?.[7]);
+    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO causehound_incidents"));
+    const serialized = String(insert?.values?.[7]);
     expect(serialized).not.toContain("Sensitive title");
     expect(serialized).not.toContain("Sensitive body");
     expect(serialized).toContain("__causehound_encrypted");
   });
 
   it("reuses a legacy same-tenant identity instead of duplicating it after upgrade", async () => {
-    const legacy = { id: "e".repeat(16), dedupe_key: "f".repeat(64) };
-    const sql = new FakeSql((text, values) => {
+    const signal = normalizeIncident("generic", { id: "legacy", title: "Legacy" });
+    const now = new Date().toISOString();
+    const document = { ...signal, id: "e".repeat(16), tenant: "acme", dedupeKey: "f".repeat(64), rawPayloadHash: "0".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null, acknowledgedAt: null, acknowledgedBy: null, escalations: [], resolvedAt: null, resolvedBy: null, notes: [], statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "Legacy", dedupeConfidence: "high" } };
+    const legacy = { id: "e".repeat(16), dedupe_key: "f".repeat(64), document };
+    const sql = new FakeSql((text) => {
       if (text.includes("SELECT id, dedupe_key")) return [legacy];
-      if (text.includes("INSERT INTO causehound_incidents")) return [{ document: JSON.parse(String(values?.[7])) }];
+      if (text.includes("UPDATE causehound_incidents")) return [{ document }];
       return [];
     });
     const stored = await new PostgresIncidentStore(sql).ingest(normalizeIncident("generic", { id: "legacy", title: "Legacy" }), {}, "acme");
-    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO causehound_incidents"))!;
-    expect(insert.values?.[0]).toBe(legacy.id);
-    expect(insert.values?.[2]).toBe(legacy.dedupe_key);
     expect(stored.id).toBe(legacy.id);
+    expect(stored.dedupeKey).toBe(legacy.dedupe_key);
+    const update = sql.calls.find((call) => call.text.includes("UPDATE causehound_incidents"));
+    expect(update?.values?.[0]).toBe(legacy.id);
+    expect(update?.values?.[1]).toBe("acme");
+    expect(sql.calls.some((call) => call.text.includes("INSERT INTO causehound_incidents"))).toBe(false);
   });
 
   it("passes tenant filters to read and locked update queries", async () => {

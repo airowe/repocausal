@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { NotificationIncident } from "./sinks";
+import { notificationSettings } from "@/lib/runtime/settings";
 
 export const NotificationPolicyRuleSchema = z.object({
   id: z.string().min(1),
@@ -53,7 +54,7 @@ export function evaluateNotificationPolicy(input: {
   return { decision: "notify", matchedRuleId: rule.id, sinkIds, reasons };
 }
 
-export function loadNotificationPolicy(value = process.env.CAUSEHOUND_NOTIFICATION_POLICY): NotificationPolicy {
+export function loadNotificationPolicy(value = notificationSettings().policy): NotificationPolicy {
   if (!value) return { defaultAction: "notify", rules: [] };
   return NotificationPolicySchema.parse(JSON.parse(value));
 }

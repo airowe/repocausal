@@ -39,7 +39,6 @@ export async function POST(request: Request) {
     if (intent.kind === "tag" || intent.kind === "untag") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to change incident tags from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.updateTags !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident tags are unavailable." }, { status: 501 });
       const tags = intent.kind === "tag" ? { [intent.key]: intent.value } : {};
       const remove = intent.kind === "untag" ? [intent.key] : [];
       const updated = await store.updateTags(intent.incidentId, tags, remove, `slack:${command.userName}`, tenant);
@@ -51,28 +50,24 @@ export async function POST(request: Request) {
     if (intent.kind === "severity") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to change incident severity from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.updateSeverity !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Severity updates are unavailable." }, { status: 501 });
       const updated = await store.updateSeverity(intent.incidentId, intent.severity, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: updated ? `${intent.incidentId} severity set to ${updated.severity}.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "note") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to add incident notes from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.addNote !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident notes are unavailable." }, { status: 501 });
       const noted = await store.addNote(intent.incidentId, intent.note, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: noted ? `Added note to ${intent.incidentId}. ${noted.notes.length} note(s) recorded.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "assign") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to assign incidents from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.assign !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident assignment is unavailable." }, { status: 501 });
       const assigned = await store.assign(intent.incidentId, intent.assignee, `slack:${command.userName}`, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: assigned ? `${intent.incidentId} assigned to ${assigned.assignee}.` : `Incident ${intent.incidentId} was not found.` });
     }
     if (intent.kind === "ack") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to acknowledge incidents from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.acknowledge !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident acknowledgement is unavailable." }, { status: 501 });
       const actor = `slack:${command.userName}`;
       const updated = await store.acknowledge(intent.incidentId, actor, tenant, intent.assignee ?? actor);
       return NextResponse.json({ response_type: "ephemeral", text: updated ? `${intent.incidentId} acknowledged by ${actor}; assigned to ${updated.assignee}.` : `Incident ${intent.incidentId} was not found.` });
@@ -80,7 +75,6 @@ export async function POST(request: Request) {
     if (intent.kind === "escalate") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to escalate incidents from Slack." }, { status: 403 });
       const store = await getIncidentStore(tenant);
-      if (typeof store.escalate !== "function") return NextResponse.json({ response_type: "ephemeral", text: "Incident escalation is unavailable." }, { status: 501 });
       const actor = `slack:${command.userName}`;
       const updated = await store.escalate(intent.incidentId, intent.target ?? "on-call", intent.reason ?? null, actor, tenant);
       return NextResponse.json({ response_type: "ephemeral", text: updated ? `${intent.incidentId} escalated to ${updated.assignee}.` : `Incident ${intent.incidentId} was not found.` });

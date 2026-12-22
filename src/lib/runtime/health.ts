@@ -7,6 +7,7 @@ import { DataCipher } from "@/lib/security/data-cipher";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { regionSettings } from "@/lib/runtime/regions";
 import { runtimeEnvironment, type RuntimeEnvironment } from "@/lib/runtime/config";
+import { validateRuntimeSettings } from "@/lib/runtime/validate";
 
 export interface ReadinessCheck {
   name: string;
@@ -46,10 +47,7 @@ export function deploymentPosture(env: RuntimeEnvironment = runtimeEnvironment()
 export async function readinessSnapshot(env: RuntimeEnvironment = runtimeEnvironment()): Promise<ReadinessSnapshot> {
   const checks: ReadinessCheck[] = [];
   checks.push(await measure("configuration", async () => {
-    regionSettings(undefined, undefined, env);
-    if (env.CAUSEHOUND_CMK || env.CAUSEHOUND_CMK_FILE) DataCipher.fromEnvironment(env);
-    oidcConfigFromEnv(env);
-    samlConfigFromEnv(env);
+    validateRuntimeSettings(env);
   }));
 
   const postgresUrl = env.CAUSEHOUND_POSTGRES_URL;

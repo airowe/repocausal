@@ -6,6 +6,7 @@ import { ROLES, type Role } from "./session";
 import { samlConfigFromEnv, type SamlSpConfig } from "./saml";
 import { applyTeamMap, type TeamMap } from "./team-map";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
+import { authSettings, storageSettings } from "@/lib/runtime/settings";
 
 export interface SamlIdentity { sub: string; email: string | null; name: string | null; role: Role; tenant: string; groups: string[] }
 
@@ -13,7 +14,7 @@ export const SAML_REQUEST_TTL_MS = 10 * 60_000;
 
 export class FileSamlCache implements CacheProvider {
   constructor(
-    private readonly root = process.env.CAUSEHOUND_SAML_CACHE_DIR ?? path.join(process.cwd(), ".causehound", "saml-cache"),
+    private readonly root = storageSettings().samlCacheDir,
     private readonly keyExpirationMs = SAML_REQUEST_TTL_MS,
     private readonly now: () => number = Date.now
   ) {}
@@ -53,6 +54,31 @@ export class FileSamlCache implements CacheProvider {
       await fs.unlink(file).catch(() => undefined);
       return this.saveIfAbsentAsync(key, value, expiresAtMs);
     }
+  }
+  async pruneExpired(): Promise<number> {
+    const now = this.now();
+    const names = await fs.readdir(this.root).catch(() => [] as string[]);
+    let removed = 0;
+    for (const name of names) {
+      const file = path.join(this.root, name);
+      if (name.endsWith(".consume")) {
+        const stat = await fs.stat(file).catch(() => null);
+        if (stat && now - stat.mtimeMs >= this.keyExpirationMs) {
+          await fs.rm(file, { force: true });
+          removed += 1;
+        }
+        continue;
+      }
+      if (!name.endsWith(".json")) continue;
+      try {
+        const item = JSON.parse(await fs.readFile(file, "utf8")) as { expiresAt?: number };
+        if (typeof item.expiresAt === "number" && item.expiresAt <= now) {
+          await fs.rm(file, { force: true });
+          removed += 1;
+        }
+      } catch { /* leave malformed entries for the next login */ }
+    }
+    return removed;
   }
   private async read(key: string): Promise<{ value: string; expiresAt?: number } | null> {
     try {
@@ -125,20 +151,20 @@ export function samlClientFromEnv(): SAML | null {
     rejectReplayedAssertions: true,
     requestIdExpirationPeriodMs: SAML_REQUEST_TTL_MS,
     disableRequestedAuthnContext: true,
-    cacheProvider: process.env.CAUSEHOUND_POSTGRES_URL && !process.env.CAUSEHOUND_SAML_CACHE_DIR ? new PostgresSamlCache() : new FileSamlCache()
+    cacheProvider: storageSettings().postgresUrl && !storageSettings().samlCacheDirOverride ? new PostgresSamlCache() : new FileSamlCache()
   });
 }
 
 export function samlIdentity(profile: Profile, teamMap: TeamMap = {}): SamlIdentity {
-  const groupsValue = profile[process.env.CAUSEHOUND_SAML_GROUP_CLAIM ?? "groups"] ?? profile.memberOf;
+  const groupsValue = profile[authSettings().samlGroupClaim ?? "groups"] ?? profile.memberOf;
   const groups = Array.isArray(groupsValue) ? groupsValue.map(String) : typeof groupsValue === "string" ? groupsValue.split(/[ ,]+/).filter(Boolean) : [];
-  const tenantValue = profile[process.env.CAUSEHOUND_SAML_TENANT_CLAIM ?? "tenant"];
+  const tenantValue = profile[authSettings().samlTenantClaim ?? "tenant"];
   const base = {
     sub: profile.nameID,
     email: profile.email ?? profile.mail ?? (profile.nameID.includes("@") ? profile.nameID : null),
     name: typeof profile.displayName === "string" ? profile.displayName : profile.nameID,
     role: "viewer" as Role,
-    tenant: typeof tenantValue === "string" && tenantValue ? tenantValue : process.env.CAUSEHOUND_TENANT_ID ?? "default",
+    tenant: typeof tenantValue === "string" && tenantValue ? tenantValue : authSettings().tenant,
     groups
   };
   return applyTeamMap(base, teamMap);
@@ -148,6 +174,6 @@ export function roleRank(role: Role): number { return ROLES.indexOf(role); }
 
 async function defaultSamlStore(): Promise<PostgresCoordination | null> {
   const store = await PostgresCoordination.fromEnvironment();
-  if (store) await store.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+  if (store) await store.migrate(storageSettings().postgresUrl!);
   return store;
 }

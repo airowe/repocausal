@@ -23,7 +23,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!body.success) return NextResponse.json({ error: "Escalation target is required." }, { status: 400 });
   const { id } = await context.params;
   const store = await getIncidentStore(session.tenant);
-  if (typeof store.escalate !== "function") return NextResponse.json({ error: "The configured store does not support incident escalation." }, { status: 501 });
   try {
     const incident = await store.escalate(id, body.data.target, body.data.reason ?? null, session.sub, session.tenant);
     return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident not found." }, { status: 404 });

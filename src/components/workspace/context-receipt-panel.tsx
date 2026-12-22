@@ -9,10 +9,14 @@ import { Progress } from "@/components/ui/progress";
 import { formatBytes, formatNumber } from "@/lib/utils";
 import { projectContextBudget, projectContextExclusions } from "@/lib/analysis/comparison-insights";
 
+const INITIAL_VISIBLE_FILES = 100;
+const FILE_PAGE_SIZE = 200;
+
 export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }) {
   const [showExcluded, setShowExcluded] = useState(false);
   const [budgetPct, setBudgetPct] = useState(100);
   const [excludedPaths, setExcludedPaths] = useState<string[]>([]);
+  const [visibleFileCount, setVisibleFileCount] = useState(INITIAL_VISIBLE_FILES);
   const receipt = analysis.contextReceipt;
   const excludedCounts = receipt.filesExcluded.reduce<Record<string, number>>((counts, file) => {
     counts[file.reason] = (counts[file.reason] ?? 0) + 1;
@@ -261,7 +265,7 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
                 </tr>
               </thead>
               <tbody>
-                {receipt.filesIncluded.map((file) => (
+                {receipt.filesIncluded.slice(0, visibleFileCount).map((file) => (
                   <tr key={file.path} className="border-t border-line/70">
                     <td className="mono max-w-[280px] truncate px-4 py-2 text-muted">{file.path}</td>
                     <td className="px-3 py-2 text-faint">{file.category}</td>
@@ -271,6 +275,13 @@ export function ContextReceiptPanel({ analysis }: { analysis: IncidentAnalysis }
                 ))}
               </tbody>
             </table>
+            {receipt.filesIncluded.length > visibleFileCount && (
+              <div className="border-t border-line px-4 py-2 text-center">
+                <Button variant="ghost" size="sm" onClick={() => setVisibleFileCount((count) => count + FILE_PAGE_SIZE)}>
+                  Show more ({receipt.filesIncluded.length - visibleFileCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
         </section>
 

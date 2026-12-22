@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, createVerify, randomBytes, type JsonWebKey } from "node:crypto";
 import type { Role } from "./session";
+import { runtimeEnvironment } from "@/lib/runtime/config";
 
 export interface OidcConfig {
   issuer: string;
@@ -32,7 +33,7 @@ export interface OidcIdentity {
   groups: string[];
 }
 
-export function oidcConfigFromEnv(env: Record<string, string | undefined> = process.env): OidcConfig | null {
+export function oidcConfigFromEnv(env: Record<string, string | undefined> = runtimeEnvironment()): OidcConfig | null {
   const issuer = env.CAUSEHOUND_OIDC_ISSUER;
   const clientId = env.CAUSEHOUND_OIDC_CLIENT_ID;
   const clientSecret = env.CAUSEHOUND_OIDC_CLIENT_SECRET;

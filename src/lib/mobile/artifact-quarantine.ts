@@ -3,6 +3,7 @@ import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { PostgresCoordination, type PostgresArtifact, type PostgresArtifactMetadata } from "@/lib/persistence/postgres-coordination";
+import { DEFAULT_MAX_ARTIFACT_BYTES, storageSettings } from "@/lib/runtime/settings";
 
 export interface QuarantinedArtifact {
   id: string;
@@ -19,8 +20,8 @@ export interface QuarantinedArtifact {
 
 export class ArtifactQuarantine {
   constructor(
-    private readonly root = process.env.CAUSEHOUND_QUARANTINE_DIR ?? path.join(process.cwd(), ".causehound", "quarantine"),
-    private readonly maxBytes = Number(process.env.CAUSEHOUND_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024),
+    private readonly root = storageSettings().quarantineDir,
+    private readonly maxBytes = Number(storageSettings().maxArtifactBytes ?? DEFAULT_MAX_ARTIFACT_BYTES),
     private readonly shared?: PostgresCoordination
   ) {}
 
@@ -193,9 +194,10 @@ export class ArtifactQuarantine {
 
   private async postgres(): Promise<PostgresCoordination | null> {
     if (this.shared) return this.shared;
-    if (process.env.CAUSEHOUND_ARTIFACT_BACKEND === "file" || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
+    const { artifactBackend, postgresUrl } = storageSettings();
+    if (artifactBackend === "file" || !postgresUrl) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+    if (coordination) await coordination.migrate(postgresUrl);
     return coordination;
   }
 }

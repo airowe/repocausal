@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { storageSettings } from "@/lib/runtime/settings";
 import { IncidentInbox } from "@/lib/intake/store";
 import { EvidenceLedger } from "./evidence-ledger";
 
@@ -15,7 +16,7 @@ export interface AuditEntry {
   detail: string;
 }
 
-export async function collectAuditEntries(inboxRoot = process.env.CAUSEHOUND_INBOX_DIR ?? path.join(process.cwd(), ".causehound", "inbox")): Promise<AuditEntry[]> {
+export async function collectAuditEntries(inboxRoot = storageSettings().inboxDir): Promise<AuditEntry[]> {
   const inbox = new IncidentInbox(inboxRoot);
   const incidents = await inbox.list(10_000, { includeMerged: true });
   const entries: AuditEntry[] = [];

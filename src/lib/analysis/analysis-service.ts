@@ -1,4 +1,5 @@
 import { redactSecrets } from "@/lib/ingestion/redact";
+import { savantSettings } from "@/lib/runtime/settings";
 import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
@@ -37,7 +38,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
   const progress = (stage: AnalysisProgress["stage"], message: string) => options.onProgress?.({ stage, message, at: new Date().toISOString() });
   const bugReport = redactSecrets(options.bugReport).content;
   const mode = options.mode ?? "full-context";
-  const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+  const model = savantSettings().model;
   progress("scan", "Scanning and filtering the repository");
   const scan = await scanRepository(options.repositoryPath);
   if (mode === "counterfactual" && !options.omitPaths?.some(name => scan.files.some(file=>file.path===name))) {

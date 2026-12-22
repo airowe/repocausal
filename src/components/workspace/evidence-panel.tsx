@@ -54,6 +54,7 @@ export function EvidencePanel({ analysis, selectedEvidenceId, onSelectEvidence }
             <h3 className="text-[10px] font-medium uppercase tracking-[0.1em] text-faint">Evidence chain</h3>
             <span className="mono text-[9px] text-faint">{analysis.evidence.filter(item => item.verified).length} checked</span>
           </div>
+          <p className="mb-2 text-[9px] leading-3.5 text-faint">Checked means the cited path and line range resolve in the packed source. Causality is still a hypothesis to review.</p>
           <div className="space-y-1.5">
             {analysis.evidence.map((item, index) => (
               <button

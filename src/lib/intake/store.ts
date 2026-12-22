@@ -6,6 +6,7 @@ import { DataCipher } from "@/lib/security/data-cipher";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { mapLimit } from "@/lib/concurrency";
+import { storageSettings } from "@/lib/runtime/settings";
 
 
 const LIST_CONCURRENCY = 32;
@@ -39,69 +40,38 @@ export interface IncidentStore {
   listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]>;
   getTenantArchive(id: string, tenant: string): Promise<unknown | null>;
   restoreTenantArchive(id: string, tenant: string, actor: string): Promise<TenantRestoreResult | null>;
-  split?(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
-  updateSeverity?(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null>;
-  updateTags?(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
-  assign?(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
-  acknowledge?(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null>;
-  escalate?(id: string, target: string, reason: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
-  addNote?(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
-  rotateEncryption?(tenant?: string): Promise<number>;
+  split(id: string, eventIds: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  updateSeverity(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  updateTags(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null>;
+  assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  acknowledge(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null>;
+  escalate(id: string, target: string, reason: string | null, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  addNote(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
+  rotateEncryption(tenant?: string): Promise<number>;
 }
 
-export function transitionIncidentStatus(incident: StoredIncident, status: IncidentStatus, actor: string, at = new Date().toISOString()): StoredIncident {
-  const resolved = status === "resolved";
-  const reopened = status === "triaged" || status === "investigating";
-  return {
-    ...incident,
-    status,
-    resolvedAt: resolved ? at : reopened ? null : incident.resolvedAt,
-    resolvedBy: resolved ? actor : reopened ? null : incident.resolvedBy,
-    statusHistory: [...incident.statusHistory, { status, at, by: actor }]
-  };
-}
+import {
+  acknowledgeIncident,
+  addIncidentNote,
+  applySignalToIncident,
+  assignIncident,
+  buildTriage,
+  createIncidentFromSignal,
+  escalateIncident,
+  mergeIncidents,
+  splitIncidentEvents,
+  transitionIncidentStatus,
+  updateIncidentSeverity,
+  updateIncidentTags,
+  validateIncidentTags
+} from "./incident-operations";
 
-export function acknowledgeIncident(incident: StoredIncident, actor: string, assignee?: string | null, at = new Date().toISOString()): StoredIncident {
-  const nextAssignee = assignee === undefined ? incident.assignee : normalizeAssignee(assignee);
-  const assignment = assignee === undefined ? "" : nextAssignee ? `; assigned ${nextAssignee}` : "; unassigned";
-  return {
-    ...incident,
-    status: "investigating",
-    acknowledgedAt: incident.acknowledgedAt ?? at,
-    acknowledgedBy: incident.acknowledgedBy ?? actor,
-    assignee: nextAssignee,
-    resolvedAt: null,
-    resolvedBy: null,
-    statusHistory: [...incident.statusHistory, { status: "investigating", at, by: `${actor} acknowledged${assignment}` }]
-  };
-}
-
-export function escalateIncident(incident: StoredIncident, target: string, reason: string | null, actor: string, at = new Date().toISOString()): StoredIncident {
-  const cleanTarget = target.trim();
-  if (!cleanTarget || cleanTarget.length > 320 || /[\r\n]/.test(cleanTarget)) throw new Error("Invalid escalation target");
-  const cleanReason = reason?.trim().slice(0, 1_000) || null;
-  const escalation = {
-    id: sha256(`${incident.id}:${at}:${cleanTarget}:${incident.escalations.length}`).slice(0, 16),
-    at,
-    by: actor,
-    target: cleanTarget,
-    reason: cleanReason
-  };
-  return {
-    ...incident,
-    status: "investigating",
-    assignee: cleanTarget,
-    resolvedAt: null,
-    resolvedBy: null,
-    escalations: [...incident.escalations, escalation].slice(-100),
-    statusHistory: [...incident.statusHistory, { status: "investigating", at, by: `${actor} escalated to ${cleanTarget}${cleanReason ? `: ${cleanReason}` : ""}` }]
-  };
-}
+export * from "./incident-operations";
 
 export class IncidentInbox implements IncidentStore {
   private readonly cipher: DataCipher | null;
   constructor(
-    private readonly root = process.env.CAUSEHOUND_INBOX_DIR ?? path.join(process.cwd(), ".causehound", "inbox"),
+    private readonly root = storageSettings().inboxDir,
     cipher: DataCipher | null = DataCipher.fromEnvironment()
   ) {
     this.cipher = cipher;
@@ -127,59 +97,8 @@ export class IncidentInbox implements IncidentStore {
       const event = { id: sha256(`${rawPayloadHash}:${now}:${signal.externalId}`).slice(0, 16), at: now, rawPayloadHash, externalId: signal.externalId };
       const triage = buildTriage(signal);
       const stored: StoredIncident = existing
-        ? {
-            ...existing,
-            title: signal.title,
-            description: signal.description || existing.description,
-            severity: higherSeverity(existing.severity, signal.severity),
-            service: signal.service ?? existing.service,
-            repositoryHint: signal.repositoryHint ?? existing.repositoryHint,
-            environment: signal.environment ?? existing.environment,
-            release: signal.release ?? existing.release,
-            platform: signal.platform !== "unknown" ? signal.platform : existing.platform,
-            fingerprint: signal.fingerprint ?? existing.fingerprint,
-            stackTrace: signal.stackTrace ?? existing.stackTrace,
-            tags: { ...existing.tags, ...signal.tags },
-            links: dedupeLinks([...existing.links, ...signal.links]),
-            occurredAt: signal.occurredAt ?? existing.occurredAt,
-            lastSeenAt: now,
-            occurrences: existing.occurrences + 1,
-            events: [...existing.events, event].slice(-100),
-            rawPayloadHash,
-            triage,
-            statusHistory: existing.statusHistory,
-            mergedInto: existing.mergedInto,
-            assignee: existing.assignee,
-            acknowledgedAt: existing.acknowledgedAt,
-            acknowledgedBy: existing.acknowledgedBy,
-            escalations: existing.escalations,
-            resolvedAt: existing.resolvedAt,
-            resolvedBy: existing.resolvedBy,
-            notes: existing.notes
-          }
-        : {
-            ...signal,
-            id,
-            tenant,
-            dedupeKey,
-            rawPayloadHash,
-            receivedAt: now,
-            firstSeenAt: now,
-            lastSeenAt: now,
-            occurrences: 1,
-            events: [event],
-            status: "new",
-            mergedInto: null,
-            assignee: null,
-            acknowledgedAt: null,
-            acknowledgedBy: null,
-            escalations: [],
-            resolvedAt: null,
-            resolvedBy: null,
-            notes: [],
-            statusHistory: [{ status: "new", at: now, by: "webhook" }],
-            triage
-          };
+        ? applySignalToIncident(existing, signal, { rawPayloadHash, event, triage, now })
+        : createIncidentFromSignal(signal, { id, tenant, dedupeKey, rawPayloadHash, event, triage, now });
       await writePrivateJson(file, StoredIncidentSchema.parse(stored), this.cipher);
       return stored;
     } finally {
@@ -226,22 +145,7 @@ export class IncidentInbox implements IncidentStore {
       const source = await readIncident(files.find((file) => file.includes(sourceId))!, this.cipher);
       const target = await readIncident(files.find((file) => file.includes(targetId))!, this.cipher);
       if (!source || !target || source.mergedInto || (tenant && (source.tenant !== tenant || target.tenant !== tenant))) return null;
-      const now = new Date().toISOString();
-      const nextTarget: StoredIncident = {
-        ...target,
-        occurrences: target.occurrences + source.occurrences,
-        events: [...target.events, ...source.events].slice(-100),
-        tags: { ...target.tags, ...source.tags },
-        links: dedupeLinks([...target.links, ...source.links]),
-        escalations: [...target.escalations, ...source.escalations].slice(-100),
-        statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }]
-      };
-      const nextSource: StoredIncident = {
-        ...source,
-        mergedInto: target.id,
-        status: "ignored",
-        statusHistory: [...source.statusHistory, { status: "ignored", at: now, by: `${actor} merged into ${target.id}` }]
-      };
+      const { target: nextTarget, source: nextSource } = mergeIncidents(target, source, actor);
       await writePrivateJson(files.find((file) => file.includes(targetId))!, StoredIncidentSchema.parse(nextTarget), this.cipher);
       await writePrivateJson(files.find((file) => file.includes(sourceId))!, StoredIncidentSchema.parse(nextSource), this.cipher);
       return nextTarget;
@@ -257,59 +161,29 @@ export class IncidentInbox implements IncidentStore {
     try {
       const source = await readIncident(file, this.cipher);
       if (!source || (tenant && source.tenant !== tenant)) return null;
-      const selectedIds = new Set(eventIds);
-      const selected = source.events.filter((event) => selectedIds.has(event.id));
-      if (selected.length !== selectedIds.size) return null;
-      const remaining = source.events.filter((event) => !selectedIds.has(event.id));
-      const newId = sha256([source.id, ...[...selectedIds].sort()].join(":")).slice(0, 16);
-      const targetFile = path.join(this.root, "incidents", `${newId}.json`);
+      const result = splitIncidentEvents(source, eventIds, actor);
+      if (!result) return null;
+      const targetFile = path.join(this.root, "incidents", `${result.detached.id}.json`);
       if (await readIncident(targetFile, this.cipher)) return null;
-      const now = new Date().toISOString();
-      const nextSource: StoredIncident = {
-        ...source,
-        occurrences: Math.max(0, source.occurrences - selected.length),
-        events: remaining,
-        status: remaining.length === 0 ? "ignored" : source.status,
-        statusHistory: [...source.statusHistory, { status: remaining.length === 0 ? "ignored" : source.status, at: now, by: `${actor} split ${selected.length} event(s)` }]
-      };
-      const detached: StoredIncident = {
-        ...source,
-        id: newId,
-        dedupeKey: sha256(`${source.dedupeKey}:${[...selectedIds].sort().join(":")}`),
-        occurrences: selected.length,
-        events: selected,
-        firstSeenAt: selected[0].at,
-        lastSeenAt: selected.at(-1)!.at,
-        status: "new",
-        mergedInto: null,
-        statusHistory: [{ status: "new", at: now, by: `${actor} split from ${source.id}` }]
-      };
-      await writePrivateJson(file, StoredIncidentSchema.parse(nextSource), this.cipher);
-      await writePrivateJson(targetFile, StoredIncidentSchema.parse(detached), this.cipher);
-      return detached;
+      await writePrivateJson(file, StoredIncidentSchema.parse(result.source), this.cipher);
+      await writePrivateJson(targetFile, StoredIncidentSchema.parse(result.detached), this.cipher);
+      return result.detached;
     } finally {
       await release();
     }
   }
 
   async updateSeverity(id: string, severity: StoredIncident["severity"], actor: string, tenant?: string): Promise<StoredIncident | null> {
-    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, severity, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} set severity ${severity}` }] }));
+    return this.mutateIncident(id, tenant, (incident) => updateIncidentSeverity(incident, severity, actor));
   }
 
   async updateTags(id: string, tags: Record<string, string>, remove: string[], actor: string, tenant?: string): Promise<StoredIncident | null> {
-    for (const [key, value] of Object.entries(tags)) {
-      if (!key.trim() || key.length > 100 || value.length > 500 || /[\r\n]/.test(key + value)) throw new Error("Invalid tag");
-    }
-    return this.mutateIncident(id, tenant, (incident) => {
-      const next = Object.fromEntries(Object.entries(incident.tags).filter(([key]) => !remove.includes(key)));
-      for (const [key, value] of Object.entries(tags)) next[key.trim()] = value.trim();
-      return { ...incident, tags: next, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} updated tags` }] };
-    });
+    validateIncidentTags(tags);
+    return this.mutateIncident(id, tenant, (incident) => updateIncidentTags(incident, tags, remove, actor));
   }
 
   async assign(id: string, assignee: string | null, actor: string, tenant?: string): Promise<StoredIncident | null> {
-    const normalized = normalizeAssignee(assignee);
-    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, assignee: normalized, statusHistory: [...incident.statusHistory, { status: incident.status, at: new Date().toISOString(), by: `${actor} assigned ${normalized ?? "unassigned"}` }] }));
+    return this.mutateIncident(id, tenant, (incident) => assignIncident(incident, assignee, actor));
   }
 
   async acknowledge(id: string, actor: string, tenant?: string, assignee?: string | null): Promise<StoredIncident | null> {
@@ -321,9 +195,8 @@ export class IncidentInbox implements IncidentStore {
   }
 
   async addNote(id: string, body: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
-    const text = body.trim();
-    if (!text || text.length > 8_000) throw new Error("Note must be between 1 and 8000 characters");
-    return this.mutateIncident(id, tenant, (incident) => ({ ...incident, notes: [...incident.notes, { id: sha256(`${incident.id}:${Date.now()}:${text}`).slice(0, 16), at: new Date().toISOString(), by: actor, body: text }].slice(-200) }));
+    if (!body.trim() || body.trim().length > 8_000) throw new Error("Note must be between 1 and 8000 characters");
+    return this.mutateIncident(id, tenant, (incident) => addIncidentNote(incident, body, actor));
   }
 
   private async mutateIncident(id: string, tenant: string | undefined, change: (incident: StoredIncident) => StoredIncident): Promise<StoredIncident | null> {
@@ -456,34 +329,6 @@ export class IncidentInbox implements IncidentStore {
   }
 }
 
-export function buildTriage(signal: IncidentSignal): StoredIncident["triage"] {
-  const likelyMobile = ["crashlytics", "bugsnag"].includes(signal.source) || ["ios", "android", "react-native", "flutter"].includes(signal.platform);
-  const hasStackTrace = Boolean(signal.stackTrace?.trim());
-  const signalKinds = [
-    hasStackTrace ? "crash" : null,
-    likelyMobile ? "mobile" : null,
-    ["datadog", "pagerduty"].includes(signal.source) ? "alert" : null,
-    signal.source === "github" ? "issue" : null,
-    signal.source === "opentelemetry" ? "telemetry" : null
-  ].filter((item): item is string => Boolean(item));
-  const suggestedQuery = [
-    signal.title,
-    signal.description,
-    signal.stackTrace,
-    signal.repositoryHint ? `Repository hint: ${signal.repositoryHint}` : null,
-    signal.service ? `Service: ${signal.service}` : null,
-    signal.platform !== "unknown" ? `Platform: ${signal.platform}` : null
-  ].filter(Boolean).join("\n\n").slice(0, 12_000);
-  return {
-    likelyMobile,
-    hasStackTrace,
-    requiresHumanReview: ["critical", "high"].includes(signal.severity) || !signal.repositoryHint || !hasStackTrace,
-    signalKinds: signalKinds.length ? signalKinds : ["report"],
-    suggestedQuery,
-    dedupeConfidence: signal.fingerprint || signal.externalId !== "unknown" ? "high" : signal.service ? "medium" : "low"
-  };
-}
-
 async function readIncident(file: string, cipher: DataCipher | null): Promise<StoredIncident | null> {
   try {
     const serialized = await fs.readFile(file, "utf8");
@@ -505,23 +350,4 @@ async function writePrivateJson(file: string, value: unknown, cipher: DataCipher
   const content = cipher ? cipher.encrypt(serialized, path.basename(file)) : serialized;
   await fs.writeFile(temp, `${content}\n`, { mode: 0o600 });
   await fs.rename(temp, file);
-}
-
-function dedupeLinks(links: StoredIncident["links"]): StoredIncident["links"] {
-  const seen = new Set<string>();
-  return links.filter((link) => {
-    if (seen.has(link.url)) return false;
-    seen.add(link.url);
-    return true;
-  }).slice(0, 10);
-}
-
-function higherSeverity(left: StoredIncident["severity"], right: StoredIncident["severity"]): StoredIncident["severity"] {
-  const rank = { info: 0, low: 1, medium: 2, high: 3, critical: 4 } as const;
-  return rank[right] > rank[left] ? right : left;
-}
-
-function normalizeAssignee(assignee: string | null | undefined): string | null {
-  if (assignee && (assignee.length > 320 || /[\r\n]/.test(assignee))) throw new Error("Invalid assignee");
-  return assignee?.trim() || null;
 }

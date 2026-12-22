@@ -68,4 +68,18 @@ describe("health routes", () => {
     expect(response.status).toBe(503);
     expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("error");
   });
+
+  it("reports invalid webhook tenant secrets as a configuration error", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-ready-"));
+    tempDirs.push(root);
+    delete process.env.CAUSEHOUND_POSTGRES_URL;
+    process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
+    process.env.CAUSEHOUND_JOB_DIR = path.join(root, "jobs");
+    process.env.CAUSEHOUND_QUARANTINE_DIR = path.join(root, "quarantine");
+    process.env.CAUSEHOUND_TENANT_WEBHOOK_SECRETS = "[]";
+    const response = await READY();
+    const body = await response.json();
+    expect(response.status).toBe(503);
+    expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("error");
+  });
 });

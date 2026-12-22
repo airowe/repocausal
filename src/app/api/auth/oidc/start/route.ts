@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/runtime/settings";
 import { NextResponse } from "next/server";
 import { createOidcAuthorization, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { apiErrorResponse } from "@/lib/http/api-error";
@@ -14,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
     const nextParam = new URL(request.url).searchParams.get("next");
     const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/inbox";
     const response = NextResponse.redirect(flow.url);
-    const secure = process.env.NODE_ENV === "production";
+    const secure = isProduction();
     response.cookies.set("causehound_oidc_state", flow.state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
     response.cookies.set("causehound_oidc_verifier", flow.verifier, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
     response.cookies.set("causehound_oidc_nonce", flow.nonce, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });

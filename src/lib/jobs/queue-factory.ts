@@ -1,11 +1,12 @@
 import { FileJobQueue, type DurableJobQueue } from "./durable-queue";
 import { PostgresJobQueue } from "./postgres-queue";
 import { getSqlClient } from "@/lib/db/postgres";
+import { storageSettings } from "@/lib/runtime/settings";
 
 const migrated = new Set<string>();
 
 export async function getJobQueue(): Promise<DurableJobQueue> {
-  const url = process.env.CAUSEHOUND_POSTGRES_URL;
+  const url = storageSettings().postgresUrl;
   if (!url) return new FileJobQueue();
   const client = await getSqlClient(url);
   if (!client) return new FileJobQueue();

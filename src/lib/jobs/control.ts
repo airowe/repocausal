@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { storageSettings } from "@/lib/runtime/settings";
 
 const ControlEntrySchema = z.object({
   paused: z.boolean(),
@@ -70,7 +71,7 @@ export async function deleteQueueControlTenant(tenant: string, file?: string): P
 }
 
 function targetFile(file?: string): string {
-  return file ?? process.env.CAUSEHOUND_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".causehound", "jobs", "control.json");
+  return file ?? storageSettings().jobControlFile;
 }
 
 function controlScope(tenant?: string): string {
@@ -78,9 +79,10 @@ function controlScope(tenant?: string): string {
 }
 
 async function postgresControl(file?: string): Promise<PostgresCoordination | null> {
-  if (file || process.env.CAUSEHOUND_JOB_CONTROL_FILE || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
+  const settings = storageSettings();
+  if (file || settings.jobControlFileOverride || !settings.postgresUrl) return null;
   const coordination = await PostgresCoordination.fromEnvironment();
-  if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+  if (coordination) await coordination.migrate(settings.postgresUrl);
   return coordination;
 }
 

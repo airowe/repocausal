@@ -5,13 +5,12 @@ Audited December 20, 2026 against the roadmap and the current test suite.
 ## Blocked on external credentials or infrastructure
 
 - **Live GitHub App installation.** App JWT, token exchange, repository discovery and API publication are implemented and fake-tested. No real installation token has been used.
-- **GitLab inline comments.** Merge requests and commit statuses work. GitLab requires base, start and head SHAs for a positioned diff comment, which the publication contract does not yet carry.
+- **GitLab inline comments in automated publication.** Positioned inline comments work through `codehost comment --provider gitlab` when base, start and head SHAs are supplied. The automated repair-publication flow (`codehost publish` / `publishRepair`) is GitHub-focused and does not yet populate GitLab position SHAs.
 - **Live device-cloud execution.** Revyl and Expo adapters exist. No authorized simulator or physical-device run has happened.
 - **BrowserStack.** The Maestro adapter exists and is fake-HTTP tested. No authorized BrowserStack run has happened.
-- **Managed PostgreSQL recovery.** Live PostgreSQL 13 store and control-plane tests plus a logical backup/restore have passed. Managed-service point-in-time recovery still needs provider credentials and a disposable restore target.
+- **Managed PostgreSQL recovery.** Live PostgreSQL 13 store and control-plane tests plus a logical backup/restore have passed. The single-replica Helm chart was installed and smoke-tested in a disposable kind cluster (PVC bound, zero restarts, HTTP 200). Managed-service point-in-time recovery still needs provider credentials and a disposable restore target.
 - **Live IdP.** OIDC discovery, PKCE, nonce, JWKS ID-token validation, userinfo, group mapping and tenant claims are implemented. A local standards-shaped issuer is tested. No external identity provider has completed a real login.
-- **KMS-backed customer key.** AES-256-GCM with an operator-supplied 32-byte key is implemented. Key custody, rotation and recovery are operator processes.
-- **Kubernetes installation.** Helm v4.3.3 lints and renders the chart, including fail-closed replica guards. No Kubernetes cluster is available to install it.
+- **KMS-backed customer key.** AES-256-GCM with an operator-supplied 32-byte key is implemented, including admin key rotation from a comma-separated new/previous key. Key custody, scheduling and recovery are operator processes; there is no per-tenant KMS key.
 
 ## Product gaps
 
@@ -33,14 +32,14 @@ Audited December 20, 2026 against the roadmap and the current test suite.
 - The release workflow defines SBOM generation, Trivy scanning and keyless Cosign signing/attestation. It has not been executed in this environment.
 - Webhook rate limits and replay keys use files locally or PostgreSQL when configured. Multi-pod deployments still depend on every security record using the shared backend.
 - The evidence ledger is hash-chained with signed-attestation support. No external audit sink is implemented.
-- No field-level encryption in PostgreSQL beyond application-level inbox encryption.
-- No per-tenant KMS key or key-rotation workflow.
+- Field-level encryption in PostgreSQL covers sensitive fields in the incident document (`title`, `description`, `notes`, `escalations`, tags, links, triage query and status-history actors). Job payloads, evidence-ledger payloads and coordination records are not per-field encrypted.
+- One deployment-wide customer key exists. Key rotation is available for incident documents (filesystem and PostgreSQL), but there is no per-tenant KMS key or automated rotation schedule.
 - A DPA template and tenant-region routing exist. Legal review, managed residency enforcement and a complete customer-managed retention console remain incomplete.
 - Docker containers are not treated as a complete hostile-code boundary. The air-gapped policy and provider trust states are design controls, not a kernel boundary.
 
 ## Testing gaps
 
-- One opt-in live OCI test is skipped without `CAUSEHOUND_DOCKER_CONTRACT=1`.
+- Opt-in live checks are skipped unless their environment is provided: `CAUSEHOUND_TEST_POSTGRES_URL` runs the live PostgreSQL incident-store, control-plane and shared store-contract tests, and `CAUSEHOUND_DOCKER_CONTRACT=1` runs the live OCI test.
 - External provider adapters are tested with fake runners or fake HTTP.
 - Load, soak and chaos harnesses exist (`pnpm load:test`, `pnpm chaos:test`) and have been run against filesystem and local PostgreSQL 13 servers. Results are in [performance](performance.md#load-soak-and-chaos-measurements). No multi-replica or managed-PostgreSQL soak exists because first launch is single replica.
 - Tenant isolation is tested in filesystem, embedded PostgreSQL and live local PostgreSQL stores.
@@ -50,8 +49,8 @@ Audited December 20, 2026 against the roadmap and the current test suite.
 ## Performance gaps
 
 - The production route was measured at 273 KB compressed JS and roughly 25–30 ms warm TTFB after code splitting and dataset memoization.
-- Large context tables still render every manifest row when opened. Virtualization or incremental loading would help multi-million-token repositories.
+- Large context manifests render the first 100 files and load 200 more per action instead of rendering every row at once.
 - Ingestion uses bounded parallel file reads. Further tuning should follow a measured large-repository profile.
 - Live analysis streams server progress events, but not token-level model output.
-- PostgreSQL has tenant/time, tenant/status and tenant/dedupe indexes. Source-specific access still needs query-plan evidence.
+- PostgreSQL has tenant/time, tenant/status and tenant/dedupe indexes. `/api/metrics` still derives per-source counts after listing incidents, so very large incident tables will grow the scrape cost; add a server-side aggregate or source index if that becomes a deployment bottleneck.
 - The CI workflow runs the committed bundle-budget gate.

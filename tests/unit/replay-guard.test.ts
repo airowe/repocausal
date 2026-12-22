@@ -21,6 +21,20 @@ describe("webhook replay guard", () => {
     expect((await fs.readdir(root)).every((name) => name.endsWith(".json"))).toBe(true);
   });
 
+  it("prunes expired replay records and keeps active ones", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-replay-prune-"));
+    tempDirs.push(root);
+    let now = Date.parse("2026-12-17T12:00:00Z");
+    const guard = new FileReplayGuard(root, 1_000, () => now);
+    expect((await guard.checkAndRemember("expired-delivery")).duplicate).toBe(false);
+    expect((await guard.checkAndRemember("live-delivery")).duplicate).toBe(false);
+    now += 1_001;
+    expect((await guard.checkAndRemember("live-delivery")).duplicate).toBe(false);
+    expect(await guard.pruneExpired()).toBe(1);
+    expect((await fs.readdir(root)).filter((name) => name.endsWith(".json"))).toHaveLength(1);
+    expect(await guard.pruneExpired()).toBe(0);
+  });
+
   it("rejects an empty replay key", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-replay-"));
     tempDirs.push(root);

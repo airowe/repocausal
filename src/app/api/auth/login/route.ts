@@ -4,6 +4,7 @@ import { authenticateAccessToken, createSession, SESSION_COOKIE, SESSION_TTL_SEC
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { apiErrorResponse } from "@/lib/http/api-error";
 import { checkRateLimit, clientAddress } from "@/lib/http/rate-limit";
+import { isProduction } from "@/lib/runtime/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     response.cookies.set(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isProduction(),
       path: "/",
       maxAge: SESSION_TTL_SECONDS
     });

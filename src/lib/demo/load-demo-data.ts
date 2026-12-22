@@ -9,13 +9,14 @@ import {
 } from "@/lib/contracts";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
+import { isProduction, metricsSettings } from "@/lib/runtime/settings";
 import type { DemoDataset, DemoInvestigation } from "./types";
 import type { OwnershipReport } from "@/lib/ownership/ownership";
 
 let productionDataset: Promise<DemoDataset> | null = null;
 
 export function loadDemoDataset(): Promise<DemoDataset> {
-  if (process.env.NODE_ENV === "production" && !process.env.CAUSEHOUND_DISABLE_DATA_CACHE) {
+  if (isProduction() && !metricsSettings().disableDataCache) {
     productionDataset ??= loadDemoDatasetUncached();
     return productionDataset;
   }

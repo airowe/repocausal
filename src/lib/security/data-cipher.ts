@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { runtimeEnvironment } from "@/lib/runtime/config";
 
 const EnvelopeSchema = z.object({
   __causehound_encrypted: z.literal(1),
@@ -17,7 +18,7 @@ export class DataCipher {
     if (this.keys.length === 0 || this.keys.some((item) => item.length !== 32)) throw new Error("Customer-managed keys must be exactly 32 bytes");
   }
 
-  static fromEnvironment(env: Record<string, string | undefined> = process.env): DataCipher | null {
+  static fromEnvironment(env: Record<string, string | undefined> = runtimeEnvironment()): DataCipher | null {
     const value = env.CAUSEHOUND_CMK
       ?? (env.CAUSEHOUND_CMK_FILE ? readFileSync(env.CAUSEHOUND_CMK_FILE, "utf8") : null);
     if (!value) return null;

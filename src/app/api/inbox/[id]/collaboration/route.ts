@@ -18,9 +18,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!body.success) return NextResponse.json({ error: "Provide an assignee or note." }, { status: 400 });
   const { id } = await context.params;
   const store = await getIncidentStore(session.tenant);
-  if (body.data.assignee !== undefined && typeof store.assign !== "function") return NextResponse.json({ error: "The configured store does not support assignment." }, { status: 501 });
-  if (body.data.note && typeof store.addNote !== "function") return NextResponse.json({ error: "The configured store does not support notes." }, { status: 501 });
-  if ((body.data.tags || body.data.removeTags) && typeof store.updateTags !== "function") return NextResponse.json({ error: "The configured store does not support tags." }, { status: 501 });
   let incident = await store.get(id, session.tenant);
   if (!incident) return NextResponse.json({ error: "Incident not found." }, { status: 404 });
   if (body.data.assignee !== undefined) incident = await store.assign!(id, body.data.assignee, session.sub, session.tenant);

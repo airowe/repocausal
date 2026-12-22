@@ -27,7 +27,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!body.success) return NextResponse.json({ error: "Invalid acknowledge request.", issues: body.error.issues }, { status: 400 });
   const { id } = await context.params;
   const store = await getIncidentStore(session.tenant);
-  if (typeof store.acknowledge !== "function") return NextResponse.json({ error: "The configured store does not support incident acknowledgement." }, { status: 501 });
   try {
     const incident = await store.acknowledge(id, session.sub, session.tenant, body.data.assignee);
     return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident not found." }, { status: 404 });

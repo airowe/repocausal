@@ -130,6 +130,17 @@ pnpm cli audit export --json --out audit.json
 
 The inbox is stored under `CAUSEHOUND_INBOX_DIR`. The audit file is `audit/deletions.jsonl` under the same root.
 
+## Security record retention
+
+Expired session revocations, rate-limit windows, webhook replay keys and SAML request state can be pruned on demand from the CLI. Run it from cron or a Kubernetes CronJob:
+
+```bash
+pnpm cli security prune
+pnpm cli security prune --json
+```
+
+It uses PostgreSQL when `CAUSEHOUND_POSTGRES_URL` is set (and also sweeps `CAUSEHOUND_SESSION_REVOCATION_FILE` when that override is configured), and otherwise sweeps the local filesystem stores.
+
 ## Remaining enterprise work
 
 The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, tenant-claim scoping, AES-256-GCM inbox encryption with an operator-supplied customer key, and a PostgreSQL control plane are implemented. A local PostgreSQL 13 server has exercised the live adapters and backup/restore path. An IdP client registration is still required to exercise SSO end to end.

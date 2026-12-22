@@ -32,6 +32,7 @@ import { createDefaultGateway } from "../src/lib/execution/adapters";
 import type { ProviderCapability } from "../src/lib/execution/types";
 import { backupPostgres, restorePostgres } from "../src/lib/db/postgres-backup";
 import { PostgresCoordination } from "../src/lib/persistence/postgres-coordination";
+import { pruneExpiredSecurityRecords } from "../src/lib/maintenance/security-retention";
 
 const program = new Command()
   .name("huse")
@@ -179,6 +180,17 @@ postgres
     if (!coordination) throw new Error("CAUSEHOUND_POSTGRES_URL is required");
     await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
     console.log(JSON.stringify(await coordination.pruneExpired(), null, 2));
+  });
+
+const security = program.command("security").description("Security record maintenance");
+
+security
+  .command("prune")
+  .description("remove expired session revocations, rate-limit windows, webhook replay keys and SAML state")
+  .option("--json", "print machine-readable output")
+  .action(async (options: { json?: boolean }) => {
+    const result = await pruneExpiredSecurityRecords();
+    console.log(options.json ? JSON.stringify(result, null, 2) : `Pruned ${result.revokedSessions} revocation(s), ${result.rateLimits} rate-limit window(s), ${result.webhookReplays} replay key(s) and ${result.samlCache} SAML state record(s) from ${result.backend}.`);
   });
 
 const memory = program.command("memory").description("Remember and search causal incidents");

@@ -1,12 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import type { IncidentSignal } from "@/lib/intake/types";
+import { authSettings, webhookSettings } from "@/lib/runtime/settings";
 
 export interface SlackCommand { command: string; text: string; userId: string; userName: string; teamId: string; channelId: string; channelName: string; responseUrl: string }
 export type SlackVerification = { ok: true } | { ok: false; status: number; error: string };
 
 export function verifySlackSignature(headers: Headers, rawBody: string, now = Date.now()): SlackVerification {
-  const secret = process.env.SLACK_SIGNING_SECRET;
+  const secret = webhookSettings().slackSigningSecret;
   if (!secret) return { ok: false, status: 503, error: "Slack signing secret is not configured." };
   const timestamp = headers.get("x-slack-request-timestamp");
   const provided = headers.get("x-slack-signature");
@@ -24,8 +25,8 @@ export function parseSlackCommand(rawBody: string): SlackCommand {
 }
 
 export function tenantForSlackTeam(teamId: string): string {
-  const map = JSON.parse(process.env.CAUSEHOUND_SLACK_TEAM_TENANTS ?? "{}") as Record<string, unknown>;
-  return typeof map[teamId] === "string" ? map[teamId] as string : process.env.CAUSEHOUND_TENANT_ID ?? "default";
+  const map = JSON.parse(webhookSettings().slackTeamTenants ?? "{}") as Record<string, unknown>;
+  return typeof map[teamId] === "string" ? map[teamId] as string : authSettings().tenant;
 }
 
 export function incidentFromSlack(command: SlackCommand): IncidentSignal {
@@ -110,6 +111,6 @@ export function parseSlackIntent(text: string): SlackIntent {
   return { kind: "intake", text: value };
 }
 
-export function slackCanApprove(userId: string, allowlist = process.env.CAUSEHOUND_SLACK_APPROVER_IDS): boolean {
+export function slackCanApprove(userId: string, allowlist = webhookSettings().slackApproverIds): boolean {
   return Boolean(userId && allowlist?.split(",").map((item) => item.trim()).filter(Boolean).includes(userId));
 }

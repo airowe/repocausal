@@ -1,6 +1,7 @@
 import { reserveRequest } from "./budget";
 import { ModelAnalysisSchema, type ModelAnalysis, type Usage } from "@/lib/contracts";
 import { buildAnalysisPrompt } from "./prompt";
+import { savantSettings } from "@/lib/runtime/settings";
 import { MODEL_ANALYSIS_JSON_SCHEMA } from "./model-json-schema";
 
 export interface SavantRequest {
@@ -34,10 +35,11 @@ export class SavantError extends Error {
 }
 
 export async function analyzeWithSavant(request: SavantRequest): Promise<SavantResult> {
-  const apiKey = process.env.SUBQ_API_KEY;
+  const settings = savantSettings();
+  const apiKey = settings.apiKey;
   if (!apiKey) throw new SavantError("SUBQ_API_KEY is not configured on the server", null, false);
-  const baseUrl = (process.env.SUBQ_BASE_URL ?? "https://api.subq.ai/v1").replace(/\/$/, "");
-  const model = request.model ?? process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+  const baseUrl = settings.baseUrl;
+  const model = request.model ?? settings.model;
   const prompt = buildAnalysisPrompt({
     context: request.context,
     bugReport: request.bugReport,

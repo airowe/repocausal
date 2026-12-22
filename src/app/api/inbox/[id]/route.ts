@@ -23,7 +23,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!incident) return NextResponse.json({ error: "Incident not found." }, { status: 404 });
   if (body.data.status) incident = await store.updateStatus(id, body.data.status, session.sub, session.tenant);
   if (body.data.severity) {
-    if (typeof store.updateSeverity !== "function") return NextResponse.json({ error: "The configured store does not support severity updates." }, { status: 501 });
     incident = await store.updateSeverity(id, body.data.severity, session.sub, session.tenant);
   }
   return incident ? NextResponse.json({ incident }) : NextResponse.json({ error: "Incident update failed." }, { status: 404 });

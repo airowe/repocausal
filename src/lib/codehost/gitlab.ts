@@ -1,4 +1,5 @@
 import type { CodeHost, CodeHostAvailability, CodeHostDescriptor, CodeHostPublication, PublicationResult } from "./types";
+import { providerSettings } from "@/lib/runtime/settings";
 
 export interface GitLabConfig {
   token?: string;
@@ -15,9 +16,10 @@ export class GitLabCodeHost implements CodeHost {
   private readonly fetchImpl: typeof fetch;
 
   constructor(config: GitLabConfig = {}) {
-    this.token = config.token ?? process.env.GITLAB_TOKEN ?? "";
-    this.projectId = config.projectId ?? process.env.GITLAB_PROJECT_ID ?? "";
-    this.baseUrl = (config.baseUrl ?? process.env.GITLAB_URL ?? "https://gitlab.com").replace(/\/$/, "");
+    const settings = providerSettings();
+    this.token = config.token ?? settings.gitlabToken ?? "";
+    this.projectId = config.projectId ?? settings.gitlabProjectId ?? "";
+    this.baseUrl = (config.baseUrl ?? settings.gitlabUrl).replace(/\/$/, "");
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 

@@ -105,6 +105,18 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await expect(page.getByText(/projected out/)).toBeVisible();
 });
 
+test("large context manifests render incrementally", async ({ page }) => {
+  await page.goto("/?case=ZOD-01&tab=context");
+  await expect(page.getByText("Auditable context receipt")).toBeVisible();
+  const rows = page.locator('section:has-text("Included manifest") tbody tr');
+  await expect(rows).toHaveCount(100);
+  const showMore = page.getByRole("button", { name: "Show more (145 remaining)" });
+  await expect(showMore).toBeVisible();
+  await showMore.click();
+  await expect(rows).toHaveCount(245);
+  await expect(page.getByRole("button", { name: /Show more/ })).toHaveCount(0);
+});
+
 test("keyboard navigation can skip to content and open a causal node", async ({ page }) => {
   await page.goto("/?case=RC-02&tab=graph");
   await page.keyboard.press("Tab");

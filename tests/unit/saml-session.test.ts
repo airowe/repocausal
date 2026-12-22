@@ -70,6 +70,24 @@ describe("SAML session support", () => {
     expect(await cache.consumeAsync("request-1")).toBeNull();
   });
 
+  it("prunes expired SAML entries and orphaned consume files", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-saml-prune-"));
+    tempDirs.push(root);
+    let now = 1_000;
+    const cache = new FileSamlCache(root, 100, () => now);
+    await cache.saveAsync("expired", "a");
+    now = 1_050;
+    await cache.saveAsync("live", "b");
+    const orphan = path.join(root, "orphan.consume");
+    await fs.writeFile(orphan, "{}");
+    await fs.utimes(orphan, new Date(1_000), new Date(1_000));
+    expect(await cache.pruneExpired()).toBe(0);
+    now = 1_101;
+    expect(await cache.pruneExpired()).toBe(2);
+    expect((await fs.readdir(root)).filter((name) => name.endsWith(".json"))).toHaveLength(1);
+    expect(await cache.pruneExpired()).toBe(0);
+  });
+
   it("uses the request TTL for PostgreSQL-backed saveAsync", async () => {
     const store = { saveSamlCache: vi.fn(async () => true) };
     const cache = new PostgresSamlCache(async () => store as unknown as PostgresCoordination, 100, () => 1_000);

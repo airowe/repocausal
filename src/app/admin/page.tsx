@@ -21,6 +21,7 @@ import { HuseActivity, type HuseActivityItem } from "@/components/admin/huse-act
 import { getTenantPolicy } from "@/lib/tenants/policy";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { SetupChecklist, type SetupCheck } from "@/components/admin/setup-checklist";
+import { authSettings, metricsSettings, securitySettings, storageSettings, webhookSettings } from "@/lib/runtime/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -51,12 +52,14 @@ export default async function AdminPage() {
       : [];
   });
   const ledger = await new EvidenceLedger().verify().catch((error) => ({ valid: false, entries: 0, errors: [error instanceof Error ? error.message : "Ledger unavailable"] }));
-  const postgres = Boolean(process.env.CAUSEHOUND_POSTGRES_URL);
+  const postgres = Boolean(storageSettings().postgresUrl);
   const cmk = Boolean(DataCipher.fromEnvironment());
   const oidc = Boolean(oidcConfigFromEnv());
   const saml = samlConfigFromEnv();
-  const webhook = Boolean(process.env.CAUSEHOUND_WEBHOOK_SECRET || process.env.CAUSEHOUND_TENANT_WEBHOOK_SECRETS || process.env.CAUSEHOUND_GITHUB_WEBHOOK_SECRET);
-  const retention = Number(process.env.CAUSEHOUND_INBOX_RETENTION_DAYS ?? 0);
+  const webhookConfig = webhookSettings();
+  const webhook = Boolean(webhookConfig.sharedSecret || webhookConfig.tenantSecrets || webhookConfig.githubSecret);
+  const retention = Number(authSettings().inboxRetentionDays ?? 0);
+  const metricsToken = metricsSettings().metricsToken;
   const readyProviders = providers.filter((provider) => provider.available).length;
   const setupChecks: SetupCheck[] = [
     { label: "Access control", detail: "An admin session, role check and signed session secret are active.", status: "ready" },
@@ -65,7 +68,7 @@ export default async function AdminPage() {
     { label: "Customer encryption", detail: cmk ? "A customer-managed key is loaded." : "Add a customer-managed key if incident content must be encrypted at rest.", status: cmk ? "ready" : "recommended" },
     { label: "Single sign-on", detail: oidc || Boolean(saml) ? "OIDC or SAML configuration is present." : "Token login works. Configure SSO for managed identities.", status: oidc || Boolean(saml) ? "ready" : "recommended" },
     { label: "Retention", detail: retention >= 1 ? `${retention}-day inbox retention is configured.` : "Set tenant or environment retention before collecting production incidents.", status: retention >= 1 ? "ready" : "recommended" },
-    { label: "Metrics", detail: process.env.CAUSEHOUND_METRICS_TOKEN ? "The Prometheus bearer token is configured." : "Add a metrics token to scrape queue, incident and provider gauges.", status: process.env.CAUSEHOUND_METRICS_TOKEN ? "ready" : "recommended" },
+    { label: "Metrics", detail: metricsToken ? "The Prometheus bearer token is configured." : "Add a metrics token to scrape queue, incident and provider gauges.", status: metricsToken ? "ready" : "recommended" },
     { label: "Execution provider", detail: readyProviders > 0 ? `${readyProviders} provider(s) report available.` : "No execution provider is available in this environment.", status: readyProviders > 0 ? "ready" : "recommended" },
     { label: "Replica posture", detail: postgres ? "Keep one replica until the remaining file-backed stores are shared or excluded." : "Use one replica. File-backed replay, session and inbox state cannot coordinate across pods.", status: "recommended" }
   ];
@@ -122,7 +125,7 @@ export default async function AdminPage() {
           <QuickLink href="/connect" icon={<Workflow />} title="Code host" detail="GitHub App installations and repositories." />
         </div>
 
-        <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} ledger={ledger} canAttest={Boolean(process.env.CAUSEHOUND_LEDGER_SIGNING_KEY)} />
+        <TenantDataControls tenant={session.tenant} archives={archives} keyCount={DataCipher.fromEnvironment()?.keyCount ?? 0} ledger={ledger} canAttest={Boolean(securitySettings().ledgerSigningKey)} />
 
         <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
 

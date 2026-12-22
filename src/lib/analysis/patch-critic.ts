@@ -1,5 +1,6 @@
 import { ModelPatchCritiqueSchema, type IncidentAnalysis, type ModelPatchCritique, type Usage } from "@/lib/contracts";
 import { reserveRequest } from "./budget";
+import { savantSettings } from "@/lib/runtime/settings";
 import { extractOutputText, extractUsage, SavantError } from "./savant-client";
 
 export const CRITIC_PROMPT_VERSION = "causehound.critic.v2";
@@ -41,11 +42,12 @@ const CRITIC_SCHEMA = {
 } as const;
 
 export async function critiquePatch(analysis: IncidentAnalysis): Promise<PatchCritiqueResult> {
-  const apiKey = process.env.SUBQ_API_KEY;
+  const settings = savantSettings();
+  const apiKey = settings.apiKey;
   if (!apiKey) throw new SavantError("SUBQ_API_KEY is not configured", null, false);
   await reserveRequest();
-  const baseUrl = (process.env.SUBQ_BASE_URL ?? "https://api.subq.ai/v1").replace(/\/$/, "");
-  const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+  const baseUrl = settings.baseUrl;
+  const model = settings.model;
   const startedAt = Date.now();
   const response = await fetch(`${baseUrl}/responses`, {
     method: "POST",

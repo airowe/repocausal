@@ -1,21 +1,23 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sha256 } from "@/lib/hash";
+import { authSettings, webhookSettings } from "@/lib/runtime/settings";
 
 export type WebhookAuthorization = { ok: true; source: string; tenant: string } | { ok: false; status: number; error: string };
 
 interface TenantSecret { tenant: string; secret: string }
 
 export function verifyWebhookAuthorization(headers: Headers, rawBody?: string): WebhookAuthorization {
+  const settings = webhookSettings();
   const githubSignature = headers.get("x-hub-signature-256");
-  if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", process.env.CAUSEHOUND_GITHUB_WEBHOOK_SECRET));
+  if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", settings.githubSecret));
 
   const sentrySignature = headers.get("sentry-hook-signature");
-  if (sentrySignature) return withRequestedTenant(headers, verifyVendor("sentry", sentrySignature, rawBody, "Sentry", process.env.CAUSEHOUND_SENTRY_CLIENT_SECRET));
+  if (sentrySignature) return withRequestedTenant(headers, verifyVendor("sentry", sentrySignature, rawBody, "Sentry", settings.sentrySecret));
 
   const source = normalizeSource(headers.get("x-causehound-source") ?? "generic");
   const genericSignature = headers.get("x-causehound-signature");
   if (genericSignature) {
-    const secret = secretList(process.env[`CAUSEHOUND_${source.toUpperCase().replaceAll("-", "_")}_WEBHOOK_SECRET`]);
+    const secret = secretList(settings.sourceSecret(source));
     return withRequestedTenant(headers, verifyVendor(source, genericSignature.replace(/^sha256=/i, ""), rawBody, `${source} webhook`, secret.join(",")));
   }
 
@@ -43,7 +45,7 @@ function verifyBearer(headers: Headers): WebhookAuthorization {
   const source = normalizeSource(headers.get("x-causehound-source") ?? "generic");
   const credentials = credentialResult(source);
   if (!credentials.ok) return credentials;
-  const shared = secretList(process.env.CAUSEHOUND_WEBHOOK_SECRET).map((secret) => ({ tenant: defaultTenant(), secret }));
+  const shared = secretList(webhookSettings().sharedSecret).map((secret) => ({ tenant: defaultTenant(), secret }));
   const candidates = [...credentials.entries, ...shared];
   if (candidates.length === 0) return { ok: false, status: 503, error: "Webhook ingestion is not configured." };
   const authorization = headers.get("authorization") ?? "";
@@ -82,7 +84,7 @@ function credentialResult(source: string): { ok: true; entries: TenantSecret[] }
 }
 
 function tenantSecrets(source: string): TenantSecret[] {
-  const raw = process.env.CAUSEHOUND_TENANT_WEBHOOK_SECRETS;
+  const raw = webhookSettings().tenantSecrets;
   if (!raw) return [];
   const parsed = JSON.parse(raw) as unknown;
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Tenant webhook secrets must be an object");
@@ -110,7 +112,7 @@ function addTenantSecrets(entries: TenantSecret[], tenant: string, value: unknow
 }
 
 function defaultTenant(): string {
-  return process.env.CAUSEHOUND_TENANT_ID?.trim() || "default";
+  return authSettings().tenant.trim() || "default";
 }
 
 function hmacMatches(body: string, secret: string, providedHex: string): boolean {

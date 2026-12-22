@@ -1,5 +1,6 @@
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import type { ProviderDescriptor } from "@/lib/execution/types";
+import { metricsSettings } from "@/lib/runtime/settings";
 
 export function providerAvailabilitySamples(providers: ProviderDescriptor[]): Array<{ provider: string; isolation: string; available: number }> {
   return providers.map((provider) => ({ provider: provider.id, isolation: provider.isolation, available: provider.available ? 1 : 0 }));
@@ -13,7 +14,7 @@ export interface ProviderAvailabilityLoader {
 // Probing every provider CLI costs seconds, so reporting surfaces share a short-lived snapshot.
 export function createProviderAvailabilityLoader(
   loader: () => Promise<ProviderDescriptor[]> = () => createDefaultGateway().providers(),
-  ttlMs = Number(process.env.CAUSEHOUND_PROVIDER_AVAILABILITY_TTL_MS ?? 30_000),
+  ttlMs = metricsSettings().providerAvailabilityTtlMs,
   now: () => number = Date.now
 ): ProviderAvailabilityLoader {
   let cached: { at: number; providers: Promise<ProviderDescriptor[]> } | null = null;

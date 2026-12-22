@@ -64,7 +64,7 @@ describe("embedded PostgreSQL incident store", () => {
       const merged = await store.merge(source.id, target.id, "admin", tenant);
       expect(merged?.occurrences).toBe(2);
       expect((await store.get(source.id, tenant))?.mergedInto).toBe(target.id);
-      await expect(store.merge(source.id, target.id, "admin", tenant)).rejects.toThrow("already merged");
+      expect(await store.merge(source.id, target.id, "admin", tenant)).toBeNull();
       expect((await store.exportTenant(tenant)).length).toBe(2);
     } finally {
       await db.close();

@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { isPathInside } from "@/lib/security/path-containment";
 import { nodeCommandRunner } from "@/lib/execution/runner";
 
 export interface BlameCommit {
@@ -55,8 +56,7 @@ export async function collectOwnership(input: {
   }
   const repository = await fs.realpath(input.repositoryPath);
   const target = await fs.realpath(path.resolve(repository, input.filePath));
-  const relativeToRepository = path.relative(repository, target);
-  if (relativeToRepository.startsWith("..") || path.isAbsolute(relativeToRepository)) throw new Error("File is outside the repository");
+  if (!isPathInside(repository, target)) throw new Error("File is outside the repository");
   const stat = await fs.stat(target);
   if (!stat.isFile()) throw new Error("Target is not a regular file");
   const root = (await git(repository, ["rev-parse", "--show-toplevel"])).trim();

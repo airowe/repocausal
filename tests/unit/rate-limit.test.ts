@@ -22,6 +22,19 @@ describe("file rate limiter", () => {
     expect(await limiter.check("webhook:ip", 2, 100)).toMatchObject({ allowed: true, remaining: 1 });
     expect((await fs.stat(path.join(root, (await fs.readdir(root)).find((name) => name.endsWith('.json'))!))).mode & 0o777).toBe(0o600);
   });
+
+  it("prunes expired rate-limit windows and keeps active ones", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rate-prune-"));
+    tempDirs.push(root);
+    let now = 10_000;
+    const limiter = new FileRateLimiter(root, () => now);
+    await limiter.check("expired", 2, 100);
+    await limiter.check("live", 2, 5_000);
+    now = 10_101;
+    expect(await limiter.pruneExpired()).toBe(1);
+    expect((await fs.readdir(root)).filter((name) => name.endsWith(".json"))).toHaveLength(1);
+    expect(await limiter.pruneExpired()).toBe(0);
+  });
 });
 
 describe("client identity", () => {

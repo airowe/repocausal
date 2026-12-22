@@ -14,7 +14,6 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   const store = await getIncidentStore(session.tenant);
-  if (typeof store.rotateEncryption !== "function") return NextResponse.json({ error: "The configured store does not support key rotation." }, { status: 501 });
   const rotated = await store.rotateEncryption(session.tenant);
   const audit = await recordAdminChange({ kind: "customer-key-rotation", actor: session.sub, tenant: session.tenant, subject: "inbox-encryption", payload: { rotated } });
   return NextResponse.json({ rotated, audit });

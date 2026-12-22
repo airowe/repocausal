@@ -1,5 +1,6 @@
 import type { ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
+import { providerSettings } from "@/lib/runtime/settings";
 
 type Descriptor = Omit<ProviderDescriptor, "available" | "unavailableReason">;
 
@@ -21,8 +22,9 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
   ) {}
 
   async availability() {
-    const username = this.credentials.username ?? process.env.BROWSERSTACK_USERNAME;
-    const accessKey = this.credentials.accessKey ?? process.env.BROWSERSTACK_ACCESS_KEY;
+    const settings = providerSettings();
+    const username = this.credentials.username ?? settings.browserstackUsername;
+    const accessKey = this.credentials.accessKey ?? settings.browserstackAccessKey;
     return username && accessKey ? { available: true } : { available: false, reason: "BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY are required" };
   }
 
@@ -98,8 +100,9 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
   }
 
   private authorization(): string {
-    const username = this.credentials.username ?? process.env.BROWSERSTACK_USERNAME ?? "";
-    const accessKey = this.credentials.accessKey ?? process.env.BROWSERSTACK_ACCESS_KEY ?? "";
+    const settings = providerSettings();
+    const username = this.credentials.username ?? settings.browserstackUsername ?? "";
+    const accessKey = this.credentials.accessKey ?? settings.browserstackAccessKey ?? "";
     return `Basic ${Buffer.from(`${username}:${accessKey}`).toString("base64")}`;
   }
 

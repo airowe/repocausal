@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/runtime/settings";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import { samlClientFromEnv, samlIdentity } from "@/lib/auth/saml-session";
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const next = request.cookies.get("causehound_saml_next")?.value ?? "/inbox";
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const redirect = NextResponse.redirect(new URL(destination, request.url));
-    redirect.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
+    redirect.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: isProduction(), path: "/", maxAge: SESSION_TTL_SECONDS });
     redirect.cookies.set("causehound_saml_next", "", { path: "/", maxAge: 0 });
     return redirect;
   } catch (error) { return apiErrorResponse(error, { status: 401, code: "SAML_ASSERTION_INVALID", message: "SAML assertion validation failed." }); }
