@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("tenant data controls", () => {
   it("exports and archive-deletes one tenant without touching another", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-tenant-data-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-tenant-data-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(root);
     await inbox.ingest(normalizeIncident("generic", { id: "a", title: "Acme incident" }), {}, "acme");

@@ -23,7 +23,7 @@ class FakeRunner implements CommandRunner {
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
 async function environmentRoot() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-safety-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-safety-"));
   tempDirs.push(root);
   return root;
 }
@@ -61,7 +61,7 @@ describe("provider readiness", () => {
   });
 
   it("does not pass application or ambient credentials to provider processes", async () => {
-    const names = ["SUBQ_API_KEY", "REPOCAUSAL_WEBHOOK_SECRET", "REPOCAUSAL_SESSION_SECRET", "REPOCAUSAL_CMK", "REPOCAUSAL_POSTGRES_URL", "GITHUB_APP_PRIVATE_KEY", "SLACK_SIGNING_SECRET", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "CUSTOM_PASSWORD"];
+    const names = ["SUBQ_API_KEY", "CAUSEHOUND_WEBHOOK_SECRET", "CAUSEHOUND_SESSION_SECRET", "CAUSEHOUND_CMK", "CAUSEHOUND_POSTGRES_URL", "GITHUB_APP_PRIVATE_KEY", "SLACK_SIGNING_SECRET", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "CUSTOM_PASSWORD"];
     const previous = names.map((name) => process.env[name]);
     names.forEach((name) => { process.env[name] = "sentinel-value"; });
     try {
@@ -140,7 +140,7 @@ describe("red/green evidence", () => {
 
   it.each([
     [{ exitCode: 1, stderr: "permission denied" }, "failed"],
-    [{ exitCode: 1, stderr: "Error: No such container: repocausal-x" }, "confirmed"],
+    [{ exitCode: 1, stderr: "Error: No such container: causehound-x" }, "confirmed"],
     [{ exitCode: 0 }, "confirmed"]
   ])("reports container removal %o as cleanup %s", async (removal, cleanup) => {
     const runner = new FakeRunner((command) => command.startsWith("docker rm") ? removal : {});
@@ -156,7 +156,7 @@ describe("red/green evidence", () => {
   });
 
   it("applies the patch when the environment lives inside another Git repository", async () => {
-    const parent = path.resolve(".repocausal");
+    const parent = path.resolve(".causehound");
     await fs.mkdir(parent, { recursive: true });
     const root = await fs.mkdtemp(path.join(parent, "nested-"));
     tempDirs.push(root);

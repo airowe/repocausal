@@ -14,19 +14,19 @@ import { normalizeIncident } from "@/lib/intake/normalize";
 let root = "";
 let acmeId = "";
 let betaId = "";
-const previous = { inbox: process.env.REPOCAUSAL_INBOX_DIR, pg: process.env.REPOCAUSAL_POSTGRES_URL };
+const previous = { inbox: process.env.CAUSEHOUND_INBOX_DIR, pg: process.env.CAUSEHOUND_POSTGRES_URL };
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lifecycle-route-"));
-  process.env.REPOCAUSAL_INBOX_DIR = root;
-  delete process.env.REPOCAUSAL_POSTGRES_URL;
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lifecycle-route-"));
+  process.env.CAUSEHOUND_INBOX_DIR = root;
+  delete process.env.CAUSEHOUND_POSTGRES_URL;
   const inbox = new IncidentInbox(root);
   acmeId = (await inbox.ingest(normalizeIncident("generic", { id: "route-acme", title: "Route lifecycle" }), {}, "acme")).id;
   betaId = (await inbox.ingest(normalizeIncident("generic", { id: "route-beta", title: "Other tenant" }), {}, "beta")).id;
   auth.session.mockReset().mockResolvedValue({ sub: "alice@example.com", role: "responder", tenant: "acme", exp: Math.floor(Date.now() / 1000) + 3600 });
 });
 afterEach(async () => {
-  if (previous.inbox === undefined) delete process.env.REPOCAUSAL_INBOX_DIR; else process.env.REPOCAUSAL_INBOX_DIR = previous.inbox;
-  if (previous.pg === undefined) delete process.env.REPOCAUSAL_POSTGRES_URL; else process.env.REPOCAUSAL_POSTGRES_URL = previous.pg;
+  if (previous.inbox === undefined) delete process.env.CAUSEHOUND_INBOX_DIR; else process.env.CAUSEHOUND_INBOX_DIR = previous.inbox;
+  if (previous.pg === undefined) delete process.env.CAUSEHOUND_POSTGRES_URL; else process.env.CAUSEHOUND_POSTGRES_URL = previous.pg;
   await fs.rm(root, { recursive: true, force: true });
 });
 

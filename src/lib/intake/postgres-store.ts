@@ -9,7 +9,7 @@ import { runMigrations } from "@/lib/db/migrations";
 export type { SqlClient, SqlResult } from "@/lib/db/postgres";
 
 export const POSTGRES_SCHEMA = `
-CREATE TABLE IF NOT EXISTS repocausal_incidents (
+CREATE TABLE IF NOT EXISTS causehound_incidents (
   id text PRIMARY KEY,
   tenant text NOT NULL,
   dedupe_key text NOT NULL UNIQUE,
@@ -19,10 +19,10 @@ CREATE TABLE IF NOT EXISTS repocausal_incidents (
   last_seen_at timestamptz NOT NULL,
   document jsonb NOT NULL
 );
-CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_seen ON repocausal_incidents (tenant, last_seen_at DESC);
-CREATE INDEX IF NOT EXISTS repocausal_incidents_tenant_status ON repocausal_incidents (tenant, status);
-CREATE UNIQUE INDEX IF NOT EXISTS repocausal_incidents_tenant_dedupe ON repocausal_incidents (tenant, dedupe_key);
-CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
+CREATE INDEX IF NOT EXISTS causehound_incidents_tenant_seen ON causehound_incidents (tenant, last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS causehound_incidents_tenant_status ON causehound_incidents (tenant, status);
+CREATE UNIQUE INDEX IF NOT EXISTS causehound_incidents_tenant_dedupe ON causehound_incidents (tenant, dedupe_key);
+CREATE TABLE IF NOT EXISTS causehound_audit_deletions (
   incident_id text NOT NULL,
   tenant text NOT NULL,
   source text NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS repocausal_audit_deletions (
   deleted_at timestamptz NOT NULL,
   reason text NOT NULL
 );
-CREATE TABLE IF NOT EXISTS repocausal_tenant_archives (
+CREATE TABLE IF NOT EXISTS causehound_tenant_archives (
   id text PRIMARY KEY,
   tenant text NOT NULL,
   archived_at timestamptz NOT NULL,
@@ -38,14 +38,14 @@ CREATE TABLE IF NOT EXISTS repocausal_tenant_archives (
   document_count integer NOT NULL,
   payload jsonb NOT NULL
 );
-CREATE TABLE IF NOT EXISTS repocausal_audit_tenant_deletions (
+CREATE TABLE IF NOT EXISTS causehound_audit_tenant_deletions (
   tenant text NOT NULL,
   actor text NOT NULL,
   deleted integer NOT NULL,
   archive_id text NOT NULL,
   deleted_at timestamptz NOT NULL
 );
-CREATE TABLE IF NOT EXISTS repocausal_audit_tenant_restorations (
+CREATE TABLE IF NOT EXISTS causehound_audit_tenant_restorations (
   tenant text NOT NULL,
   actor text NOT NULL,
   restored integer NOT NULL,
@@ -62,7 +62,7 @@ export class PostgresIncidentStore implements IncidentStore {
   ) {}
 
   async migrate(): Promise<void> {
-    await runMigrations(this.db, "repocausal-incidents", [{ version: "001-initial", statements: sqlStatements(POSTGRES_SCHEMA) }]);
+    await runMigrations(this.db, "causehound-incidents", [{ version: "001-initial", statements: sqlStatements(POSTGRES_SCHEMA) }]);
   }
 
   async ingest(signal: IncidentSignal, rawPayload: unknown, tenant = "default"): Promise<StoredIncident> {
@@ -71,7 +71,7 @@ export class PostgresIncidentStore implements IncidentStore {
     const tenantDedupeKey = tenantIncidentDedupeKey(signal, tenant);
     const tenantId = incidentIdForDedupeKey(tenantDedupeKey);
     const existing = await this.db.query<{ id: string; dedupe_key: string }>(
-      `SELECT id, dedupe_key FROM repocausal_incidents
+      `SELECT id, dedupe_key FROM causehound_incidents
        WHERE tenant=$1 AND (dedupe_key=$2 OR dedupe_key=$3 OR id=$4)
        ORDER BY CASE WHEN dedupe_key=$3 THEN 0 WHEN id=$4 THEN 1 ELSE 2 END LIMIT 1`,
       [tenant, legacyDedupeKey, tenantDedupeKey, tenantId]
@@ -91,26 +91,26 @@ export class PostgresIncidentStore implements IncidentStore {
       triage: buildTriage(signal)
     };
     const result = await this.db.query<{ document: StoredIncident }>(`
-      INSERT INTO repocausal_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
+      INSERT INTO causehound_incidents (id, tenant, dedupe_key, source, status, merged_into, last_seen_at, document)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
       ON CONFLICT (tenant, dedupe_key) DO UPDATE SET
         last_seen_at = EXCLUDED.last_seen_at,
         source = EXCLUDED.source,
         document = EXCLUDED.document || jsonb_build_object(
-          'occurrences', (repocausal_incidents.document->>'occurrences')::int + 1,
-          'status', repocausal_incidents.document->'status',
-          'mergedInto', repocausal_incidents.document->'mergedInto',
-          'receivedAt', repocausal_incidents.document->'receivedAt',
-          'firstSeenAt', repocausal_incidents.document->'firstSeenAt',
-          'statusHistory', repocausal_incidents.document->'statusHistory',
-          'assignee', repocausal_incidents.document->'assignee',
-          'acknowledgedAt', repocausal_incidents.document->'acknowledgedAt',
-          'acknowledgedBy', repocausal_incidents.document->'acknowledgedBy',
-          'escalations', COALESCE(repocausal_incidents.document->'escalations','[]'::jsonb),
-          'resolvedAt', repocausal_incidents.document->'resolvedAt',
-          'resolvedBy', repocausal_incidents.document->'resolvedBy',
-          'notes', repocausal_incidents.document->'notes',
-          'tags', (repocausal_incidents.document->'tags') || (EXCLUDED.document->'tags')
+          'occurrences', (causehound_incidents.document->>'occurrences')::int + 1,
+          'status', causehound_incidents.document->'status',
+          'mergedInto', causehound_incidents.document->'mergedInto',
+          'receivedAt', causehound_incidents.document->'receivedAt',
+          'firstSeenAt', causehound_incidents.document->'firstSeenAt',
+          'statusHistory', causehound_incidents.document->'statusHistory',
+          'assignee', causehound_incidents.document->'assignee',
+          'acknowledgedAt', causehound_incidents.document->'acknowledgedAt',
+          'acknowledgedBy', causehound_incidents.document->'acknowledgedBy',
+          'escalations', COALESCE(causehound_incidents.document->'escalations','[]'::jsonb),
+          'resolvedAt', causehound_incidents.document->'resolvedAt',
+          'resolvedBy', causehound_incidents.document->'resolvedBy',
+          'notes', causehound_incidents.document->'notes',
+          'tags', (causehound_incidents.document->'tags') || (EXCLUDED.document->'tags')
         )
       RETURNING document`, [id, tenant, dedupeKey, signal.source, "new", null, now, JSON.stringify(this.encode(document))]);
     return this.decode(StoredIncidentSchema.parse(result.rows[0].document));
@@ -118,7 +118,7 @@ export class PostgresIncidentStore implements IncidentStore {
 
   async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
     const result = await this.db.query<{ document: StoredIncident }>(
-      "SELECT document FROM repocausal_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3",
+      "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3",
       [options.tenant ?? null, Boolean(options.includeMerged), limit]
     );
     return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
@@ -126,7 +126,7 @@ export class PostgresIncidentStore implements IncidentStore {
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
-    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2)", [id, tenant ?? null]);
+    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2)", [id, tenant ?? null]);
     return result.rows[0] ? this.decode(StoredIncidentSchema.parse(result.rows[0].document)) : null;
   }
 
@@ -145,7 +145,7 @@ export class PostgresIncidentStore implements IncidentStore {
   async merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null> {
     await this.db.query("BEGIN");
     try {
-      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE", [sourceId, targetId, tenant ?? null]);
+      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id IN ($1,$2) AND ($3::text IS NULL OR tenant=$3) FOR UPDATE", [sourceId, targetId, tenant ?? null]);
       if (selected.rows.length !== 2) throw new Error("merge targets not found");
       const source = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === sourceId)?.document));
       const target = this.decode(StoredIncidentSchema.parse(selected.rows.find((row) => row.document.id === targetId)?.document));
@@ -153,8 +153,8 @@ export class PostgresIncidentStore implements IncidentStore {
       const now = new Date().toISOString();
       const nextTarget = { ...target, occurrences: target.occurrences + source.occurrences, tags: { ...target.tags, ...source.tags }, statusHistory: [...target.statusHistory, { status: target.status, at: now, by: `${actor} merged ${source.id}` }] };
       const nextSource = { ...source, status: "ignored" as const, mergedInto: target.id, statusHistory: [...source.statusHistory, { status: "ignored" as const, at: now, by: `${actor} merged into ${target.id}` }] };
-      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(this.encode(nextTarget)), null]);
-      await this.db.query("UPDATE repocausal_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(this.encode(nextSource)), target.id]);
+      await this.db.query("UPDATE causehound_incidents SET document=$2::jsonb, merged_into=$3 WHERE id=$1", [target.id, JSON.stringify(this.encode(nextTarget)), null]);
+      await this.db.query("UPDATE causehound_incidents SET document=$2::jsonb, status='ignored', merged_into=$3 WHERE id=$1", [source.id, JSON.stringify(this.encode(nextSource)), target.id]);
       await this.db.query("COMMIT");
       return nextTarget;
     } catch (error) {
@@ -174,30 +174,30 @@ export class PostgresIncidentStore implements IncidentStore {
   }
 
   async exportTenant(tenant: string): Promise<StoredIncident[]> {
-    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC", [tenant]);
+    const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC", [tenant]);
     return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
   }
 
   async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
     await this.db.query("BEGIN");
     try {
-      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC FOR UPDATE", [tenant]);
+      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC FOR UPDATE", [tenant]);
       if (selected.rows.length === 0) {
         await this.db.query("COMMIT");
         return { deleted: 0, archivePath: null };
       }
       const archiveId = randomUUID();
       await this.db.query(
-        "INSERT INTO repocausal_tenant_archives (id,tenant,archived_at,actor,document_count,payload) VALUES ($1,$2,now(),$3,$4,$5::jsonb)",
+        "INSERT INTO causehound_tenant_archives (id,tenant,archived_at,actor,document_count,payload) VALUES ($1,$2,now(),$3,$4,$5::jsonb)",
         [archiveId, tenant, actor, selected.rows.length, JSON.stringify(selected.rows.map((row) => row.document))]
       );
-      await this.db.query("DELETE FROM repocausal_incidents WHERE tenant=$1", [tenant]);
+      await this.db.query("DELETE FROM causehound_incidents WHERE tenant=$1", [tenant]);
       await this.db.query(
-        "INSERT INTO repocausal_audit_tenant_deletions (tenant,actor,deleted,archive_id,deleted_at) VALUES ($1,$2,$3,$4,now())",
+        "INSERT INTO causehound_audit_tenant_deletions (tenant,actor,deleted,archive_id,deleted_at) VALUES ($1,$2,$3,$4,now())",
         [tenant, actor, selected.rows.length, archiveId]
       );
       await this.db.query("COMMIT");
-      return { deleted: selected.rows.length, archivePath: `postgres:repocausal_tenant_archives/${archiveId}` };
+      return { deleted: selected.rows.length, archivePath: `postgres:causehound_tenant_archives/${archiveId}` };
     } catch (error) {
       await this.db.query("ROLLBACK");
       throw error;
@@ -205,17 +205,17 @@ export class PostgresIncidentStore implements IncidentStore {
   }
 
   async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
-    const result = await this.db.query<{ id: string; archived_at: string; document_count: number }>("SELECT id,archived_at,document_count FROM repocausal_tenant_archives WHERE tenant=$1 ORDER BY archived_at DESC", [tenant]);
+    const result = await this.db.query<{ id: string; archived_at: string; document_count: number }>("SELECT id,archived_at,document_count FROM causehound_tenant_archives WHERE tenant=$1 ORDER BY archived_at DESC", [tenant]);
     return result.rows.map((row) => ({ id: row.id, archivedAt: row.archived_at, documentCount: row.document_count }));
   }
 
   async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
-    const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM repocausal_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
+    const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
     return result.rows[0]?.payload ?? null;
   }
 
   async restoreTenantArchive(id: string, tenant: string, actor: string): Promise<{ restored: number; skipped: number } | null> {
-    const archive = await this.db.query<{ payload: StoredIncident[] }>("SELECT payload FROM repocausal_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
+    const archive = await this.db.query<{ payload: StoredIncident[] }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
     if (!archive.rows[0]) return null;
     let restored = 0;
     let skipped = 0;
@@ -223,18 +223,18 @@ export class PostgresIncidentStore implements IncidentStore {
       const incident = StoredIncidentSchema.parse(value);
       if (incident.tenant !== tenant) { skipped += 1; continue; }
       const inserted = await this.db.query<{ id: string }>(
-        "INSERT INTO repocausal_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
+        "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
         [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(incident)]
       );
       if (inserted.rows[0]) restored += 1; else skipped += 1;
     }
-    await this.db.query("INSERT INTO repocausal_audit_tenant_restorations (tenant,actor,restored,skipped,archive_id,restored_at) VALUES ($1,$2,$3,$4,$5,now())", [tenant, actor, restored, skipped, id]);
+    await this.db.query("INSERT INTO causehound_audit_tenant_restorations (tenant,actor,restored,skipped,archive_id,restored_at) VALUES ($1,$2,$3,$4,$5,now())", [tenant, actor, restored, skipped, id]);
     return { restored, skipped };
   }
 
   async pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
-    const result = await this.db.query<{ id: string }>("DELETE FROM repocausal_tenant_archives WHERE archived_at < now() - ($1 * interval '1 day') AND ($2::text IS NULL OR tenant=$2) RETURNING id", [retentionDays, tenant ?? null]);
+    const result = await this.db.query<{ id: string }>("DELETE FROM causehound_tenant_archives WHERE archived_at < now() - ($1 * interval '1 day') AND ($2::text IS NULL OR tenant=$2) RETURNING id", [retentionDays, tenant ?? null]);
     return result.rows.length;
   }
 
@@ -242,9 +242,9 @@ export class PostgresIncidentStore implements IncidentStore {
     if (retentionDays < 1) throw new Error("Retention must be at least one day");
     const result = await this.db.query(`
       WITH deleted AS (
-        DELETE FROM repocausal_incidents WHERE last_seen_at < now() - ($1 || ' days')::interval AND ($3::text IS NULL OR tenant=$3) RETURNING *
+        DELETE FROM causehound_incidents WHERE last_seen_at < now() - ($1 || ' days')::interval AND ($3::text IS NULL OR tenant=$3) RETURNING *
       ), audited AS (
-        INSERT INTO repocausal_audit_deletions (incident_id, tenant, source, last_seen_at, deleted_at, reason)
+        INSERT INTO causehound_audit_deletions (incident_id, tenant, source, last_seen_at, deleted_at, reason)
         SELECT id, tenant, source, last_seen_at, now(), $2 FROM deleted
       ) SELECT count(*)::int AS count FROM deleted`, [retentionDays, `retention:${retentionDays}d`, tenant ?? null]);
     return Number(result.rows[0]?.count ?? 0);
@@ -253,11 +253,11 @@ export class PostgresIncidentStore implements IncidentStore {
   private async mutateIncident(id: string, tenant: string | undefined, change: (incident: StoredIncident) => StoredIncident): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     return this.withTransaction(async (db) => {
-      const selected = await db.query<{ document: StoredIncident }>("SELECT document FROM repocausal_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) FOR UPDATE", [id, tenant ?? null]);
+      const selected = await db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) FOR UPDATE", [id, tenant ?? null]);
       if (!selected.rows[0]) return null;
       const current = this.decode(StoredIncidentSchema.parse(selected.rows[0].document));
       const next = change(current);
-      const updated = await db.query<{ document: StoredIncident }>("UPDATE repocausal_incidents SET status=$3, document=$2::jsonb WHERE id=$1 AND tenant=$4 RETURNING document", [current.id, JSON.stringify(this.encode(next)), next.status, current.tenant]);
+      const updated = await db.query<{ document: StoredIncident }>("UPDATE causehound_incidents SET status=$3, document=$2::jsonb WHERE id=$1 AND tenant=$4 RETURNING document", [current.id, JSON.stringify(this.encode(next)), next.status, current.tenant]);
       return updated.rows[0] ? this.decode(StoredIncidentSchema.parse(updated.rows[0].document)) : null;
     });
   }

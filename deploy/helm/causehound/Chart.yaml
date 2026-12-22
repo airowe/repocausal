@@ -1,0 +1,6 @@
+apiVersion: v2
+name: causehound
+description: Repository-scale causal debugging with SubQ Savant
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

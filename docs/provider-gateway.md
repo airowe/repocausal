@@ -14,7 +14,7 @@ The first part of this document describes the code in `src/lib/execution`. Every
 
 ## Goal
 
-Let RepoCausal run the same investigation on a local checkout, an OCI container, a CI runner, a mobile emulator, or a device cloud without leaking provider-specific lifecycle into the analysis, scoring, or UI modules.
+Let Causehound run the same investigation on a local checkout, an OCI container, a CI runner, a mobile emulator, or a device cloud without leaking provider-specific lifecycle into the analysis, scoring, or UI modules.
 
 The design uses one deep external module, the **Execution Gateway**. Concrete provider behavior sits behind an internal **Provider Adapter** seam.
 
@@ -109,7 +109,7 @@ Covered by `tests/integration/execution-safety.test.ts` and `execution-gateway.t
 
 - Providers outside this machine (Expo, Revyl, GitHub Actions) refuse to run without `--allow-external`, including when selected by capability.
 - A patch or test command is rejected when the provider would ignore it.
-- `SUBQ_API_KEY` and `REPOCAUSAL_WEBHOOK_SECRET` are removed from provider processes.
+- `SUBQ_API_KEY` and `CAUSEHOUND_WEBHOOK_SECRET` are removed from provider processes.
 - CircleCI `env` values and recognizable credentials are redacted from returned evidence.
 - A GitHub Actions run is watched only when `gh` returns the ID of the run it triggered.
 - A command that never ran, or timed out, is not counted as a red test.
@@ -119,10 +119,10 @@ Covered by `tests/integration/execution-safety.test.ts` and `execution-gateway.t
 
 - Provider processes inherit every other environment variable.
 - CircleCI `env` values are passed as command arguments, so other processes on the machine can see them while the job runs. Redaction is heuristic: a secret passed through `inputs`, or one with no recognizable shape, can still appear in evidence.
-- The local provider's on-disk record under `.repocausal/environments` is private but not redacted.
+- The local provider's on-disk record under `.causehound/environments` is private but not redacted.
 - The local provider is a private checkout, not a sandbox. Run only code you trust.
 - The OCI adapter excludes `node_modules` and disables the network, so a Node project needs an image that already contains its dependencies and test runner. Containers run as the image's own user.
-- There is no reconciliation. If RepoCausal is killed mid-run, remove its containers with `docker ps -a --filter name=repocausal-`.
+- There is no reconciliation. If Causehound is killed mid-run, remove its containers with `docker ps -a --filter name=causehound-`.
 
 ## Commands
 

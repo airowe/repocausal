@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 
 const EnvelopeSchema = z.object({
-  __repocausal_encrypted: z.literal(1),
+  __causehound_encrypted: z.literal(1),
   alg: z.literal("AES-256-GCM"),
   iv: z.string(),
   tag: z.string(),
@@ -18,8 +18,8 @@ export class DataCipher {
   }
 
   static fromEnvironment(env: Record<string, string | undefined> = process.env): DataCipher | null {
-    const value = env.REPOCAUSAL_CMK
-      ?? (env.REPOCAUSAL_CMK_FILE ? readFileSync(env.REPOCAUSAL_CMK_FILE, "utf8") : null);
+    const value = env.CAUSEHOUND_CMK
+      ?? (env.CAUSEHOUND_CMK_FILE ? readFileSync(env.CAUSEHOUND_CMK_FILE, "utf8") : null);
     if (!value) return null;
     return new DataCipher(value.split(",").map(parseKey).filter((item) => item.length > 0));
   }
@@ -31,7 +31,7 @@ export class DataCipher {
     const cipher = createCipheriv("aes-256-gcm", this.keys[0], iv);
     cipher.setAAD(Buffer.from(aad));
     const data = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-    return JSON.stringify({ __repocausal_encrypted: 1, alg: "AES-256-GCM", iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") });
+    return JSON.stringify({ __causehound_encrypted: 1, alg: "AES-256-GCM", iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") });
   }
 
   decrypt(serialized: string, aad: string): string {

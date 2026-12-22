@@ -20,7 +20,7 @@ export async function symbolicateFlutterStack(input: {
   const symbols = await fs.realpath(input.symbolsPath);
   const stat = await fs.stat(symbols);
   if (!stat.isFile()) throw new Error("Flutter symbols path is not a regular file");
-  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-flutter-"));
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-flutter-"));
   const stackFile = path.join(scratch, "stack.txt");
   await fs.writeFile(stackFile, input.stack, { mode: 0o600 });
   const runner = input.runner ?? nodeCommandRunner;

@@ -32,7 +32,7 @@ describe("embedded PostgreSQL Huse queue", () => {
       expect(leased?.id).toBe(failing.id);
       expect((await queue.fail(leased!.id, "worker", "boom"))?.status).toBe("dead");
 
-      await db.query("UPDATE repocausal_jobs SET updated_at=now()-interval '40 days' WHERE tenant=$1 AND status IN ('succeeded','dead')", [tenant]);
+      await db.query("UPDATE causehound_jobs SET updated_at=now()-interval '40 days' WHERE tenant=$1 AND status IN ('succeeded','dead')", [tenant]);
       expect(await queue.pruneCompleted(30)).toBe(2);
 
       const cancellable = await queue.enqueue({ type: "inspect", tenant, payload: {} });

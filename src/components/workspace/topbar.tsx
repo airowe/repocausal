@@ -37,7 +37,7 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
             <ScanSearch className="size-3.5" />
             <span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-amber pulse-amber" />
           </span>
-          <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">RepoCausal</span>
+          <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Causehound</span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
           <Link href="/" aria-current="page" className="rounded bg-white/[0.045] px-2 py-1 text-[11px] text-ink">Investigation</Link>

@@ -11,7 +11,7 @@ const keys = generateKeyPairSync("rsa", {
 
 describe("GitHub App authentication", () => {
   it("builds an install URL only from a safe App slug", () => {
-    expect(githubAppInstallUrl("repo-causal")).toBe("https://github.com/apps/repo-causal/installations/new");
+    expect(githubAppInstallUrl("causehound")).toBe("https://github.com/apps/causehound/installations/new");
     expect(githubAppInstallUrl("bad/slug")).toBeNull();
     expect(githubAppInstallUrl(undefined)).toBeNull();
   });
@@ -50,14 +50,14 @@ describe("GitHub App authentication", () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith("/access_tokens")) return Response.json({ token: "installation-token", expires_at: "2026-12-15T14:00:00Z" });
       if (String(url).endsWith("/repos/acme/repo/pulls")) {
-        expect(JSON.parse(String(init?.body))).toMatchObject({ title: "Verified repair", head: "repocausal/fix", base: "main", draft: true });
+        expect(JSON.parse(String(init?.body))).toMatchObject({ title: "Verified repair", head: "causehound/fix", base: "main", draft: true });
         return Response.json({ id: 9, html_url: "https://github.com/acme/repo/pull/9" });
       }
       return Response.json({}, { status: 404 });
     }) as unknown as typeof fetch;
     const client = new GitHubAppClient({ appId: "12345", privateKey: keys.privateKey, fetchImpl, now: () => Date.parse("2026-12-15T12:30:00Z") });
     const host = new GitHubApiCodeHost(client, 7, "acme/repo");
-    const result = await host.publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "repocausal/fix", title: "Verified repair", body: "Evidence", draft: true });
+    const result = await host.publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "causehound/fix", title: "Verified repair", body: "Evidence", draft: true });
     expect(result.ok).toBe(true);
     expect(result.url).toBe("https://github.com/acme/repo/pull/9");
   });
@@ -77,10 +77,10 @@ describe("GitHub App authentication", () => {
     const host = new GitHubApiCodeHost(new GitHubAppClient({ appId: "12345", privateKey: keys.privateKey, fetchImpl, now: () => Date.parse("2026-12-15T12:30:00Z") }), 7, "acme/repo");
     expect(await host.availability()).toMatchObject({ available: true });
     expect(await host.publish({ kind: "inline-comment", repository: "acme/repo", pullNumber: 42, commitId: "abc", path: "src/cache.ts", line: 14, body: "Stale entry" })).toMatchObject({ ok: true, id: "5", url: "https://github.com/acme/repo/pull/42#discussion_r5" });
-    expect(await host.publish({ kind: "check-run", repository: "acme/repo", headSha: "abc", name: "repocausal", conclusion: "success", title: "Verified", summary: "Red to green" })).toMatchObject({ ok: true, id: "6", url: "https://api.github.com/repos/acme/repo/check-runs/6" });
+    expect(await host.publish({ kind: "check-run", repository: "acme/repo", headSha: "abc", name: "causehound", conclusion: "success", title: "Verified", summary: "Red to green" })).toMatchObject({ ok: true, id: "6", url: "https://api.github.com/repos/acme/repo/check-runs/6" });
     expect(bodies).toEqual([
       { body: "Stale entry", commit_id: "abc", path: "src/cache.ts", line: 14, side: "RIGHT" },
-      { name: "repocausal", head_sha: "abc", status: "completed", conclusion: "success", output: { title: "Verified", summary: "Red to green" } }
+      { name: "causehound", head_sha: "abc", status: "completed", conclusion: "success", output: { title: "Verified", summary: "Red to green" } }
     ]);
   });
 

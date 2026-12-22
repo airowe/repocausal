@@ -24,12 +24,12 @@ const TOOLS = [
   { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" }, tenant: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } }
 ] as const;
 
-export async function handleMcpRequest(request: RpcRequest, root = process.env.REPOCAUSAL_ROOT ?? process.cwd()): Promise<RpcResponse | null> {
+export async function handleMcpRequest(request: RpcRequest, root = process.env.CAUSEHOUND_ROOT ?? process.cwd()): Promise<RpcResponse | null> {
   const id = request.id ?? null;
   if (request.jsonrpc !== "2.0" || typeof request.method !== "string") return rpcError(id, -32600, "Invalid JSON-RPC request");
   try {
     if (request.method === "initialize") {
-      return { jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "repocausal", version: "0.1.0" } } };
+      return { jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "causehound", version: "0.1.0" } } };
     }
     if (request.method === "notifications/initialized") return null;
     if (request.method === "ping") return { jsonrpc: "2.0", id, result: {} };
@@ -68,11 +68,11 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
     return { entries: entries.length, markdown: auditToMarkdown(entries).slice(0, 200_000) };
   }
   if (name === "search_causal_memory") {
-    return new CausalMemory().search({ tenant: process.env.REPOCAUSAL_TENANT_ID ?? "default", query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
+    return new CausalMemory().search({ tenant: process.env.CAUSEHOUND_TENANT_ID ?? "default", query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
   }
   if (name === "trace_cross_repo_dependency") {
     const manifestPath = await authorizedPath(requiredString(args, "manifestPath"), root);
-    const tenant = typeof args.tenant === "string" ? args.tenant : process.env.REPOCAUSAL_TENANT_ID ?? "default";
+    const tenant = typeof args.tenant === "string" ? args.tenant : process.env.CAUSEHOUND_TENANT_ID ?? "default";
     const graph = buildCrossRepoGraph(JSON.parse(await fs.readFile(manifestPath, "utf8")), tenant);
     const from = requiredString(args, "from");
     const to = typeof args.to === "string" ? args.to : null;
@@ -92,10 +92,10 @@ async function authorizedPath(value: string, root: string): Promise<string> {
   const realRoot = await fs.realpath(root);
   const lexical = path.resolve(realRoot, value);
   const lexicalRelative = path.relative(realRoot, lexical);
-  if (lexicalRelative.startsWith("..") || path.isAbsolute(lexicalRelative)) throw new Error("Path is outside REPOCAUSAL_ROOT");
+  if (lexicalRelative.startsWith("..") || path.isAbsolute(lexicalRelative)) throw new Error("Path is outside CAUSEHOUND_ROOT");
   const candidate = await fs.realpath(lexical);
   const relative = path.relative(realRoot, candidate);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Path is outside REPOCAUSAL_ROOT");
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Path is outside CAUSEHOUND_ROOT");
   return candidate;
 }
 

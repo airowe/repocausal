@@ -38,7 +38,7 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
     const build = await this.call("POST", `/app-automate/maestro/v2/${platform}/build`, {
       app,
       testSuite,
-      project: stringParam(request, "project") ?? "RepoCausal",
+      project: stringParam(request, "project") ?? "Causehound",
       devices,
       ...(objectParam(request, "env") ? { setEnvVariables: objectParam(request, "env") } : {})
     });

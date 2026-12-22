@@ -22,7 +22,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Rebuilt the complete 15-cell benchmark report from cached Savant responses. No new benchmark calls were needed for the final report.
 - Final five-case aggregates: full context 100% root-cause location, 100% evidence recall, 100% verified fixes. Two-file retrieval 60%, 53%, 100%. Decisive-file counterfactual 0%, 65%, 20%.
 - Preserved the 750,300-token seeded Zod replay as the real-world scale case. Savant located `core/regexes.ts:14-16`; its patch restored the pinned upstream tree and passed the eight/nine/default boundary checks.
-- After the owner authorized continued use while Savant is free, the local guard was made configurable and this session used `REPOCAUSAL_MAX_REQUESTS=60`. The sanitized ledger now has 39 entries and the guard reserved 42 slots.
+- After the owner authorized continued use while Savant is free, the local guard was made configurable and this session used `CAUSEHOUND_MAX_REQUESTS=60`. The sanitized ledger now has 39 entries and the guard reserved 42 slots.
 - Low-effort independent critics accepted the repairs for RC-01, RC-02, RC-03, RC-04, RC-05 and ZOD-01. Confidence ranged from 86% to 100%. The earlier full-effort critic timed out and remains an error record.
 - New critic requests stopped with more than fifteen minutes left before the conservative midnight cutoff. Further calls were judged marginal rather than useful.
 - Reconciled documentation with the measured artifacts, including the honest RC-01 retrieval nuance and the limits of one run per cell.
@@ -48,7 +48,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added repository evidence heat ranking and a cross-case triage queue.
 - Added shareable replay state for case, tab and evidence through the URL.
 - Extended Markdown incident exports with the autonomous review and test impact sections.
-- Added a `repocausal review <incident.json>` CLI command with text and JSON output.
+- Added a `causehound review <incident.json>` CLI command with text and JSON output.
 - Replayed the RC-02 trace and falsification prompt variants. Both returned valid analyses that located the same root cause. The independent critic request timed out after 240 seconds and is recorded as an error, not a result.
 - Added a side-by-side context arena with direct navigation into each recorded replay.
 - Added a context atlas for token composition, largest files and documentation/ADR surfaces.
@@ -120,7 +120,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## Documentation and container audit, December 14
 
-- Published the repository at https://github.com/airowe/repocausal.
+- Published the repository at https://github.com/airowe/causehound.
 - Fixed `env redgreen` and the `local` provider in their default location. Environments sit inside this Git worktree, where `git apply` silently skipped every path, so no repair could verify. The earlier test used an OS temporary directory and missed it.
 - Fixed a clean install with pnpm 11, which rejects unreviewed build scripts. `pnpm-workspace.yaml` now approves esbuild.
 - Built and ran the Docker image for the first time. The first build failed on the install above, and the first run returned 500 for owner-only replay files. Both are fixed. The workspace, benchmarks, inbox and health routes return 200 as the non-root user.
@@ -131,7 +131,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 ## Competitive landscape research
 
 - Researched official documentation for Sentry Seer, Datadog Bits AI, Greptile, GitHub Copilot code review, Sourcegraph Cody, PagerDuty AIOps, Rootly, Revyl, Expo/EAS, BrowserStack, Crashlytics and Bugsnag.
-- Mapped RepoCausal against AI debugging, code review, incident response, mobile runtime and CI/sandbox categories.
+- Mapped Causehound against AI debugging, code review, incident response, mobile runtime and CI/sandbox categories.
 - Identified the strongest differentiation as auditable single-request context, counterfactual evidence, isolated patch verification and provider-neutral execution.
 - Identified the largest product gaps as PR creation, native telemetry/SDK ingestion, on-call lifecycle, real device execution and enterprise governance.
 
@@ -148,7 +148,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added incident status history, a PATCH route, retention pruning and deletion audit records.
 - Added a committed GitHub Actions workflow for install, typecheck, lint, tests, build, published benchmark replay and Playwright.
 - Added a shared provider descriptor/evidence contract suite.
-- Added an opt-in live OCI contract test gated by `REPOCAUSAL_DOCKER_CONTRACT=1`.
+- Added an opt-in live OCI contract test gated by `CAUSEHOUND_DOCKER_CONTRACT=1`.
 - Remaining Milestone A gaps: tenant isolation and an actual live Docker contract run in this session.
 
 ## CodeHost and vendor signatures
@@ -171,7 +171,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 ## Milestone C progress
 
 - Added generic per-source HMAC verification with comma-separated secret rotation for non-vendor senders.
-- Added service-to-repository mapping from `REPOCAUSAL_SERVICE_MAP` or `data/service-map.json`.
+- Added service-to-repository mapping from `CAUSEHOUND_SERVICE_MAP` or `data/service-map.json`.
 - Added incident merge with audit history and merged-source exclusion from the active list.
 - Added Slack, Teams and PagerDuty notification sinks with bounded results and fake-HTTP tests.
 - Added an authenticated merge route.
@@ -209,7 +209,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added AES-256-GCM inbox encryption with an operator-supplied customer key and authenticated filename context.
 - Added legacy plaintext migration reads and fail-closed handling when the key is absent.
 - Added a PostgreSQL incident store with schema, tenant-scoped queries, atomic upsert, status history, merge and audited retention deletion.
-- Added a runtime store factory activated by `REPOCAUSAL_POSTGRES_URL`.
+- Added a runtime store factory activated by `CAUSEHOUND_POSTGRES_URL`.
 - Added `pg` as a runtime dependency.
 - Verified the PostgreSQL adapter with a fake SQL client. A live PostgreSQL deployment remains environment-dependent.
 
@@ -226,7 +226,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## CodeHost CLI
 
-- Added `repocausal codehost publish` with dry-run default, explicit `--publish`, JSON output and air-gapped refusal.
+- Added `causehound codehost publish` with dry-run default, explicit `--publish`, JSON output and air-gapped refusal.
 
 ## Incident split
 
@@ -263,7 +263,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a dependency-free MCP stdio server with initialize, ping and tools/list.
 - Exposed repository scan, local incident review, ownership, provider listing and audit export.
-- Constrained repository paths to `REPOCAUSAL_ROOT` or the working directory.
+- Constrained repository paths to `CAUSEHOUND_ROOT` or the working directory.
 - Added JSON-RPC and path-containment tests.
 
 ## Counterfactual explorer
@@ -278,7 +278,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added isolated revert generation for a blamed commit.
 - Runs the trusted regression before and after the revert through the managed test environment.
 - Records verification evidence, conflict status and rollback risk.
-- Exposed as `repocausal rollback simulate` with JSON output.
+- Exposed as `causehound rollback simulate` with JSON output.
 - Added a real local Git red/green regression test.
 
 ## Supply-chain SBOM
@@ -457,7 +457,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## MCP CLI surface
 
-- Exposed `repocausal mcp serve` in the bundled CLI.
+- Exposed `causehound mcp serve` in the bundled CLI.
 - Documented generic stdio MCP client configuration, available tools and the authorized-root boundary.
 - Added the MCP setup link to the README.
 
@@ -477,7 +477,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## Multi-region tenant routing
 
-- Added region policy from `REPOCAUSAL_REGIONS` and tenant mapping from `REPOCAUSAL_TENANT_REGIONS`.
+- Added region policy from `CAUSEHOUND_REGIONS` and tenant mapping from `CAUSEHOUND_TENANT_REGIONS`.
 - Added per-region inbox directories and per-URL PostgreSQL pool caching.
 - Threaded tenant identity through inbox, admin, webhook and crash routes.
 - Added policy and filesystem-routing tests.
@@ -504,7 +504,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 ## VS Code extension
 
 - Added a minimal VS Code extension manifest and activation commands.
-- Launches `repocausal mcp serve` with `shell: false` and an authorized workspace root.
+- Launches `causehound mcp serve` with `shell: false` and an authorized workspace root.
 - Adds commands for investigation, inbox, administration and dependency graph pages.
 - Validated the manifest as JSON and the extension entry point with `node --check`.
 
@@ -542,7 +542,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## File-backed customer keys
 
-- Added `REPOCAUSAL_CMK_FILE` as an alternative to inline key material.
+- Added `CAUSEHOUND_CMK_FILE` as an alternative to inline key material.
 - Supports mounted Secrets, sidecar files and comma-separated rotation keys.
 - Added a mounted-key encryption/decryption test.
 
@@ -913,7 +913,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Integrated `atos` symbolication for iOS crash frames when binary, architecture and load address are supplied.
 - Integrated Flutter symbolization when a split-debug symbols file is supplied.
-- Constrained both artifact paths to `REPOCAUSAL_ROOT` with realpath traversal checks.
+- Constrained both artifact paths to `CAUSEHOUND_ROOT` with realpath traversal checks.
 - Added authorized-path tests.
 - No live crash artifact or device session was available for an end-to-end native run.
 
@@ -935,7 +935,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a bounded text exposition formatter with label and help escaping.
 - Added a bearer-protected `/api/metrics` route for incidents and Huse jobs by tenant/status, air-gap state and queue pause state.
-- Added formatter coverage. Scraping remains disabled until an operator sets `REPOCAUSAL_METRICS_TOKEN`.
+- Added formatter coverage. Scraping remains disabled until an operator sets `CAUSEHOUND_METRICS_TOKEN`.
 
 ## Starvation-resistant Huse scheduling
 
@@ -1069,7 +1069,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Added a pinned local PostgreSQL compose service with a health check.
 - Added an opt-in live contract test for migration, isolation, status, export and archive deletion.
-- The test skips unless `REPOCAUSAL_TEST_POSTGRES_URL` is supplied.
+- The test skips unless `CAUSEHOUND_TEST_POSTGRES_URL` is supplied.
 
 ## Helm metrics scraping
 
@@ -1138,7 +1138,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## Tenant-bound ingestion and shared coordination
 
-- Bound webhook credentials to tenants with `REPOCAUSAL_TENANT_WEBHOOK_SECRETS`. A tenant credential can address only its own tenant, duplicate secrets fail closed, and deployment-wide secrets resolve only to the configured default tenant.
+- Bound webhook credentials to tenants with `CAUSEHOUND_TENANT_WEBHOOK_SECRETS`. A tenant credential can address only its own tenant, duplicate secrets fail closed, and deployment-wide secrets resolve only to the configured default tenant.
 - Extended per-store tenant export and deletion across incidents, artifacts, causal memory, team mapping, tenant policy, Huse jobs and queue control. Ledger and short-lived security records are reported as retained with reasons instead of being silently omitted.
 - Added PostgreSQL coordination for revoked sessions, rate windows, webhook replay keys, queue control, the evidence ledger, causal memory and SAML request state. File implementations remain for local use and for stores without PostgreSQL.
 - Added a route authorization matrix test and consolidated loopback-origin validation.
@@ -1169,7 +1169,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## PostgreSQL recovery and accessibility
 
-- Added `repocausal postgres backup` and `repocausal postgres restore`. The tools pass connection values through environment variables, write private checksummed custom archives and require an exact target database confirmation before destructive restore.
+- Added `causehound postgres backup` and `causehound postgres restore`. The tools pass connection values through environment variables, write private checksummed custom archives and require an exact target database confirmation before destructive restore.
 - Added fake-runner coverage for backup metadata, wrong-target rejection and tamper detection. A live dump/restore still requires PostgreSQL client tools and a disposable server.
 - Added a skip link, primary navigation semantics, alert/live regions and keyboard activation for causal graph nodes.
 - Added Playwright coverage for keyboard skip and graph-node activation.
@@ -1181,7 +1181,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added axe accessibility scans for the workspace, benchmark, dependency and login pages. Fixed an unlabeled, non-focusable benchmark scroll region.
 - Enabled Next standalone output and replaced the single-stage Dockerfile with dependency, build and non-root runtime stages running `server.js`.
 - Started the standalone server locally and verified `/api/health` and `/api/health/ready` returned 200. The Docker image itself remains unbuilt because the daemon is unavailable.
-- Added `repocausal postgres prune` for expired revocations, rate windows, webhook replay keys and SAML state, with PGlite count coverage.
+- Added `causehound postgres prune` for expired revocations, rate windows, webhook replay keys and SAML state, with PGlite count coverage.
 - Code commit: `a8645f2`.
 - Verification: `pnpm typecheck`, `pnpm lint`, 253 Vitest checks with 2 opt-in skips, `pnpm build` and 18 Playwright checks passed.
 
@@ -1237,7 +1237,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 ## Helm chart verification
 
 - Downloaded Helm v4.3.3 into `/tmp` without changing the repository or system installation.
-- `helm lint deploy/helm/repocausal` passed with only the optional icon recommendation.
+- `helm lint deploy/helm/causehound` passed with only the optional icon recommendation.
 - Default rendering produced ServiceAccount, PVC, Service and Deployment manifests.
 - Verified the multi-replica guard fails at two replicas and with scalable autoscaling, and renders when `replicaSafety.allowUnsafeMultiReplica=true`.
 - No Kubernetes cluster was available, so installation remains unverified.
@@ -1328,7 +1328,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## Source-scoped webhook credentials
 
-- Extended `REPOCAUSAL_TENANT_WEBHOOK_SECRETS` to accept per-source secret values while preserving tenant-wide legacy strings and arrays.
+- Extended `CAUSEHOUND_TENANT_WEBHOOK_SECRETS` to accept per-source secret values while preserving tenant-wide legacy strings and arrays.
 - A credential for one source can no longer authorize another source for the same tenant.
 - Added regression coverage for source separation, HMAC rotation and cross-source rejection.
 - Code commit: `e2bb2cf`.
@@ -1624,4 +1624,4 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Owner approved the single-replica self-hosted token-auth launch profile and scoped the first marketing website.
 - Final image rebuilt from the approved tree and passed read-only runtime checks, including health, readiness, RC-02 workspace and viewer login.
 - `git push origin main` succeeded through `26b2dcb`.
-- GHCR image push to `ghcr.io/airowe/repocausal:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.
+- GHCR image push to `ghcr.io/airowe/causehound:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.

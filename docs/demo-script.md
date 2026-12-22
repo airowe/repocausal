@@ -30,7 +30,7 @@ Start at 1600 × 1000 on ZOD-01. The recording is silent. This is the accompanyi
 “Here’s the report. Another engineer can check the source, the alternative explanations, the proposed change and the test result.” Click Export report, then close the guide.
 
 **81–90 · Close**
-“Try RC-02. In that case two different patches pass the same test. RepoCausal shows you where they differ so you can decide which one belongs in your codebase.”
+“Try RC-02. In that case two different patches pass the same test. Causehound shows you where they differ so you can decide which one belongs in your codebase.”
 
 ## Alternate RC-02 segment
 

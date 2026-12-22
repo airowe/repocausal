@@ -30,11 +30,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm test:coverage
       - run: pnpm build
-      - run: pnpm --silent sbom > repocausal-sbom.cdx.json
+      - run: pnpm --silent sbom > causehound-sbom.cdx.json
       - uses: actions/upload-artifact@v4
         with:
-          name: repocausal-sbom
-          path: repocausal-sbom.cdx.json
+          name: causehound-sbom
+          path: causehound-sbom.cdx.json
           retention-days: 30
       - run: pnpm perf:bundle
       - run: pnpm benchmark:offline --published --verify-patches

@@ -1,4 +1,4 @@
-# RepoCausal demos
+# Causehound demos
 
 Four cohesive demos show the product from the developer, incident-operator, mobile, and platform-administrator perspectives.
 
@@ -29,7 +29,7 @@ Open `http://localhost:3000`, select **RC-02**, and use **Guided replay** or wal
 
 ### Tell
 
-> A user update succeeds, but the next profile read returns the old email. RepoCausal packages the complete repository, asks Savant for a causal explanation, and checks every cited path and line range before showing it. The repair is applied in a disposable checkout. The test fails before the patch and passes after it. Huse then reviews the evidence and prepares a publication plan that still requires human approval.
+> A user update succeeds, but the next profile read returns the old email. Causehound packages the complete repository, asks Savant for a causal explanation, and checks every cited path and line range before showing it. The repair is applied in a disposable checkout. The test fails before the patch and passes after it. Huse then reviews the evidence and prepares a publication plan that still requires human approval.
 
 ### Success criteria
 
@@ -92,8 +92,8 @@ Send a mobile crash:
 ```bash
 curl -X POST http://localhost:3000/api/mobile/crashes \
   -H 'content-type: application/json' \
-  -H "authorization: Bearer $REPOCAUSAL_WEBHOOK_SECRET" \
-  -H 'x-repocausal-tenant: acme' \
+  -H "authorization: Bearer $CAUSEHOUND_WEBHOOK_SECRET" \
+  -H 'x-causehound-tenant: acme' \
   -d '{
     "platform": "android",
     "release": "2.0.0",
@@ -107,8 +107,8 @@ Register the matching ProGuard mapping:
 ```bash
 curl -X POST http://localhost:3000/api/mobile/debug-artifacts \
   -H 'content-type: application/json' \
-  -H "authorization: Bearer $REPOCAUSAL_WEBHOOK_SECRET" \
-  -H 'x-repocausal-tenant: acme' \
+  -H "authorization: Bearer $CAUSEHOUND_WEBHOOK_SECRET" \
+  -H 'x-causehound-tenant: acme' \
   -d "{\"platform\":\"android\",\"kind\":\"proguard\",\"release\":\"2.0.0\",\"filename\":\"mapping.txt\",\"contentBase64\":\"$(base64 < mapping.txt)\"}"
 ```
 
@@ -116,7 +116,7 @@ Then open the inbox incident and inspect the symbolication plan.
 
 ### Tell
 
-> Crash payloads are normalized and redacted. The raw vendor payload is hashed rather than stored in the inbox. Logs and artifacts go into private quarantine with digests and labels. Matching release artifacts are used to deobfuscate or map frames. If a dSYM, source map or Flutter symbols are missing, RepoCausal says so rather than inventing a source line.
+> Crash payloads are normalized and redacted. The raw vendor payload is hashed rather than stored in the inbox. Logs and artifacts go into private quarantine with digests and labels. Matching release artifacts are used to deobfuscate or map frames. If a dSYM, source map or Flutter symbols are missing, Causehound says so rather than inventing a source line.
 
 ### Success criteria
 
@@ -136,9 +136,9 @@ Then open the inbox incident and inspect the symbolication plan.
 
 ```bash
 docker compose -f deploy/docker-compose.postgres.yml up -d
-helm upgrade --install repocausal deploy/helm/repocausal \
-  --namespace repocausal --create-namespace \
-  --set image.repository=repocausal --set image.tag=local
+helm upgrade --install causehound deploy/helm/causehound \
+  --namespace causehound --create-namespace \
+  --set image.repository=causehound --set image.tag=local
 ```
 
 Open `/admin` and show:

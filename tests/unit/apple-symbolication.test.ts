@@ -19,7 +19,7 @@ class FakeRunner implements CommandRunner {
 
 describe("Apple symbolication", () => {
   it("runs atos with an argv array and parses source locations", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-atos-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-atos-"));
     tempDirs.push(root);
     const binary = path.join(root, "Checkout");
     await fs.writeFile(binary, "binary");
@@ -33,7 +33,7 @@ describe("Apple symbolication", () => {
   });
 
   it("rejects malformed addresses, architectures and failed atos runs", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-atos-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-atos-"));
     tempDirs.push(root);
     const binary = path.join(root, "Checkout");
     await fs.writeFile(binary, "binary");

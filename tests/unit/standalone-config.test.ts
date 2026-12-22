@@ -8,6 +8,6 @@ describe("standalone runtime configuration", () => {
     const excludes = nextConfig.outputFileTracingExcludes?.["/*"] ?? [];
     expect(excludes).toContain("./tests/**/*");
     expect(excludes).toContain("./benchmarks/**/*");
-    expect(excludes).toContain("./.repocausal/**/*");
+    expect(excludes).toContain("./.causehound/**/*");
   });
 });

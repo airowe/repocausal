@@ -15,7 +15,7 @@ describe("PostgreSQL artifact quarantine", () => {
     const db = new PGlite();
     const client: SqlClient = { query: async (text, values) => { const result = await db.query(text, values); return { rows: result.rows as never, rowCount: result.affectedRows ?? null }; } };
     const coordination = new PostgresCoordination(client);
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-shared-artifacts-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-shared-artifacts-"));
     tempDirs.push(root);
     try {
       await coordination.migrate(`artifact-${process.pid}`);
@@ -32,7 +32,7 @@ describe("PostgreSQL artifact quarantine", () => {
       await Promise.all(Array.from({ length: 5 }, (_, index) => quarantine.ingest({ content: "concurrent", filename: `same-${index}.log`, source: "parallel", labels: { tenant: "acme" } })));
       expect(await quarantine.list({ labels: { tenant: "acme" } })).toHaveLength(2);
 
-      await db.query("UPDATE repocausal_artifacts SET quarantined_at=to_timestamp($1) WHERE tenant='acme' AND filename='acme.log'", [Math.floor(Date.now() / 1000) - 10 * 86_400]);
+      await db.query("UPDATE causehound_artifacts SET quarantined_at=to_timestamp($1) WHERE tenant='acme' AND filename='acme.log'", [Math.floor(Date.now() / 1000) - 10 * 86_400]);
       expect(await quarantine.prune(1)).toBe(1);
       expect(await quarantine.list({ labels: { tenant: "beta" } })).toHaveLength(1);
       expect(await quarantine.deleteTenant("beta")).toBe(1);

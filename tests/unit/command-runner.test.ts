@@ -13,7 +13,7 @@ describe("node command runner", () => {
   });
 
   it("returns a spawn failure without throwing", async () => {
-    const result = await nodeCommandRunner.run("repocausal-command-that-does-not-exist", [], { cwd: process.cwd() });
+    const result = await nodeCommandRunner.run("causehound-command-that-does-not-exist", [], { cwd: process.cwd() });
     expect(result.exitCode).toBe(127);
     expect(result.stderr.length).toBeGreaterThan(0);
   });

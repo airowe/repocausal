@@ -19,15 +19,15 @@ describe("runtime configuration", () => {
 
   it("parses overrides once and falls back from invalid numeric settings", () => {
     const env = {
-      REPOCAUSAL_REGIONS: JSON.stringify({ defaultRegion: "eu", regions: { eu: { label: "EU", inboxDir: "/eu" } } }),
-      REPOCAUSAL_TENANT_REGIONS: JSON.stringify({ acme: "eu" }),
-      REPOCAUSAL_POSTGRES_URL: " postgres://db/app ",
-      REPOCAUSAL_ANALYSIS_CACHE_DIR: " /cache ",
-      REPOCAUSAL_AIR_GAPPED: "1",
+      CAUSEHOUND_REGIONS: JSON.stringify({ defaultRegion: "eu", regions: { eu: { label: "EU", inboxDir: "/eu" } } }),
+      CAUSEHOUND_TENANT_REGIONS: JSON.stringify({ acme: "eu" }),
+      CAUSEHOUND_POSTGRES_URL: " postgres://db/app ",
+      CAUSEHOUND_ANALYSIS_CACHE_DIR: " /cache ",
+      CAUSEHOUND_AIR_GAPPED: "1",
       HOSTNAME: "pod-a",
-      REPOCAUSAL_POSTGRES_POOL_SIZE: "4",
-      REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS: "250",
-      REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS: "invalid"
+      CAUSEHOUND_POSTGRES_POOL_SIZE: "4",
+      CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS: "250",
+      CAUSEHOUND_POSTGRES_QUERY_TIMEOUT_MS: "invalid"
     };
     expect(runtimeConfig(env)).toMatchObject({
       tenantRegions: { acme: "eu" },
@@ -41,20 +41,20 @@ describe("runtime configuration", () => {
   });
 
   it("rejects malformed region policy instead of silently routing elsewhere", () => {
-    expect(() => runtimeConfig({ REPOCAUSAL_REGIONS: "{" })).toThrow();
-    expect(() => runtimeConfig({ REPOCAUSAL_TENANT_REGIONS: JSON.stringify({ acme: 42 }) })).toThrow();
+    expect(() => runtimeConfig({ CAUSEHOUND_REGIONS: "{" })).toThrow();
+    expect(() => runtimeConfig({ CAUSEHOUND_TENANT_REGIONS: JSON.stringify({ acme: 42 }) })).toThrow();
   });
 
   it("uses the injected environment for posture, identity and customer-key configuration", () => {
     const env = {
-      REPOCAUSAL_CMK: Buffer.alloc(32, 3).toString("base64"),
-      REPOCAUSAL_OIDC_ISSUER: "https://id.example",
-      REPOCAUSAL_OIDC_CLIENT_ID: "client",
-      REPOCAUSAL_OIDC_CLIENT_SECRET: "secret",
-      REPOCAUSAL_OIDC_REDIRECT_URI: "https://app.example/callback",
-      REPOCAUSAL_SAML_ENTITY_ID: "https://app.example/saml",
-      REPOCAUSAL_SAML_ACS_URL: "https://app.example/acs",
-      REPOCAUSAL_WEBHOOK_SECRET: "webhook"
+      CAUSEHOUND_CMK: Buffer.alloc(32, 3).toString("base64"),
+      CAUSEHOUND_OIDC_ISSUER: "https://id.example",
+      CAUSEHOUND_OIDC_CLIENT_ID: "client",
+      CAUSEHOUND_OIDC_CLIENT_SECRET: "secret",
+      CAUSEHOUND_OIDC_REDIRECT_URI: "https://app.example/callback",
+      CAUSEHOUND_SAML_ENTITY_ID: "https://app.example/saml",
+      CAUSEHOUND_SAML_ACS_URL: "https://app.example/acs",
+      CAUSEHOUND_WEBHOOK_SECRET: "webhook"
     };
     expect(deploymentPosture(env)).toMatchObject({ customerKeyConfigured: true, sso: { oidc: true, samlMetadata: true }, webhookConfigured: true });
   });

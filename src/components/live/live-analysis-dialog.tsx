@@ -122,7 +122,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
           </div>
           <form onSubmit={submit} className="space-y-3 p-4">
             <Field label="Repository path">
-              <input value={repositoryPath} onChange={(event) => setRepositoryPath(event.target.value)} required placeholder="Path under REPOCAUSAL_ROOT" className={inputClass} />
+              <input value={repositoryPath} onChange={(event) => setRepositoryPath(event.target.value)} required placeholder="Path under CAUSEHOUND_ROOT" className={inputClass} />
             </Field>
             <Field label="Bug report, failing test, or incident">
               <textarea value={bugReport} onChange={(event) => setBugReport(event.target.value)} required rows={4} className={`${inputClass} resize-none leading-5`} />

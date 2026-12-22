@@ -618,7 +618,7 @@ function EmptyInbox() {
         <p className="mt-1 text-[11px] leading-4 text-muted">Send an authenticated Sentry, Datadog, PagerDuty, GitHub, Crashlytics, OpenTelemetry, or generic report to the webhook.</p>
         <div className="mt-4 rounded border border-line bg-[#080b0f] p-3 text-left">
           <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.08em] text-faint"><TerminalSquare className="size-3" /> Ingestion endpoint</div>
-          <pre className="mono mt-2 overflow-x-auto text-[9px] leading-4 text-muted">{`POST /api/webhooks/incidents?source=sentry\nAuthorization: Bearer $REPOCAUSAL_WEBHOOK_SECRET\nContent-Type: application/json`}</pre>
+          <pre className="mono mt-2 overflow-x-auto text-[9px] leading-4 text-muted">{`POST /api/webhooks/incidents?source=sentry\nAuthorization: Bearer $CAUSEHOUND_WEBHOOK_SECRET\nContent-Type: application/json`}</pre>
         </div>
         <p className="mt-3 text-[9px] text-faint">Automatic Savant analysis is intentionally off. A webhook stores a normalized, redacted signal for review.</p>
       </div>
@@ -654,8 +654,8 @@ function severityVariant(severity: StoredIncident["severity"]) {
   return "outline" as const;
 }
 
-const SAVED_VIEWS_KEY = "repocausal.inbox.views.v1";
-const SAVED_VIEWS_EVENT = "repocausal-saved-views";
+const SAVED_VIEWS_KEY = "causehound.inbox.views.v1";
+const SAVED_VIEWS_EVENT = "causehound-saved-views";
 function subscribeSavedViews(callback: () => void): () => void {
   window.addEventListener("storage", callback);
   window.addEventListener(SAVED_VIEWS_EVENT, callback);

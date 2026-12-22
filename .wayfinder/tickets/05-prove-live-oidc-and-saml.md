@@ -7,7 +7,7 @@ blocked_by: [01-launch-topology-and-identity-baseline.md]
 
 ## Question
 
-Which staging OIDC and SAML providers complete real login, session creation, team/tenant mapping and logout revocation against RepoCausal?
+Which staging OIDC and SAML providers complete real login, session creation, team/tenant mapping and logout revocation against Causehound?
 
 Local route-level OIDC mocks and SAML cache tests pass, but no external provider has completed a real exchange.
 

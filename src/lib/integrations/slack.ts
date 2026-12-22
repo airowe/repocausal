@@ -24,8 +24,8 @@ export function parseSlackCommand(rawBody: string): SlackCommand {
 }
 
 export function tenantForSlackTeam(teamId: string): string {
-  const map = JSON.parse(process.env.REPOCAUSAL_SLACK_TEAM_TENANTS ?? "{}") as Record<string, unknown>;
-  return typeof map[teamId] === "string" ? map[teamId] as string : process.env.REPOCAUSAL_TENANT_ID ?? "default";
+  const map = JSON.parse(process.env.CAUSEHOUND_SLACK_TEAM_TENANTS ?? "{}") as Record<string, unknown>;
+  return typeof map[teamId] === "string" ? map[teamId] as string : process.env.CAUSEHOUND_TENANT_ID ?? "default";
 }
 
 export function incidentFromSlack(command: SlackCommand): IncidentSignal {
@@ -53,7 +53,7 @@ export function slackAcknowledgement(input: { incidentId: string; title: string;
     blocks: [
       { type: "section", text: { type: "mrkdwn", text: `*RCA queued*\n${input.title}` } },
       { type: "context", elements: [{ type: "mrkdwn", text: `Tenant *${input.tenant}* · Incident \`${input.incidentId}\`` }] },
-      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "Open in RepoCausal" }, url: input.url }] }
+      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "Open in Causehound" }, url: input.url }] }
     ]
   };
 }
@@ -110,6 +110,6 @@ export function parseSlackIntent(text: string): SlackIntent {
   return { kind: "intake", text: value };
 }
 
-export function slackCanApprove(userId: string, allowlist = process.env.REPOCAUSAL_SLACK_APPROVER_IDS): boolean {
+export function slackCanApprove(userId: string, allowlist = process.env.CAUSEHOUND_SLACK_APPROVER_IDS): boolean {
   return Boolean(userId && allowlist?.split(",").map((item) => item.trim()).filter(Boolean).includes(userId));
 }

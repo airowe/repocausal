@@ -33,7 +33,7 @@ export interface TestEnvironmentRecord {
 }
 
 export class TestEnvironmentManager {
-  constructor(private readonly root = process.env.REPOCAUSAL_ENV_DIR ?? path.join(process.cwd(), ".repocausal", "environments")) {}
+  constructor(private readonly root = process.env.CAUSEHOUND_ENV_DIR ?? path.join(process.cwd(), ".causehound", "environments")) {}
 
   async redGreen(input: { repositoryPath: string; patch: string; testCommand: string; timeoutMs?: number }): Promise<TestEnvironmentRecord> {
     const repository = await fs.realpath(input.repositoryPath);
@@ -49,7 +49,7 @@ export class TestEnvironmentManager {
       recursive: true,
       filter: async (source) => {
         const base = path.basename(source);
-        if (["node_modules", ".next", "dist", "coverage", ".repocausal", ".git", "test-results", "playwright-report"].includes(base)) return false;
+        if (["node_modules", ".next", "dist", "coverage", ".causehound", ".git", "test-results", "playwright-report"].includes(base)) return false;
         if (looksLikeSecretPath(path.relative(repository, source))) return false;
         const stat = await fs.lstat(source);
         return stat.isDirectory() || stat.isFile();
@@ -166,7 +166,7 @@ function restrictedEnv(home: string): NodeJS.ProcessEnv {
     CI: "1",
     NODE_ENV: "test",
     TZ: "America/New_York",
-    REPOCAUSAL_PROJECT_ROOT: process.cwd()
+    CAUSEHOUND_PROJECT_ROOT: process.cwd()
   };
 }
 

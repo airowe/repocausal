@@ -80,7 +80,7 @@ const JobIndexSchema = z.object({
 
 export class FileJobQueue implements DurableJobQueue {
   constructor(
-    private readonly root = process.env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"),
+    private readonly root = process.env.CAUSEHOUND_JOB_DIR ?? path.join(process.cwd(), ".causehound", "jobs"),
     private readonly now: () => number = Date.now
   ) {}
 

@@ -14,11 +14,11 @@ import { reserveRequest } from "@/lib/analysis/budget";
 import { IncidentAnalysisSchema } from "@/lib/contracts";
 import { closeAllPostgresPools } from "@/lib/db/postgres";
 
-const connectionString = process.env.REPOCAUSAL_TEST_POSTGRES_URL;
+const connectionString = process.env.CAUSEHOUND_TEST_POSTGRES_URL;
 const tenant = `live-control-${process.pid}-${Date.now()}`;
 const managedVariables = [
-  "REPOCAUSAL_POSTGRES_URL", "REPOCAUSAL_MAX_REQUESTS", "REPOCAUSAL_QUARANTINE_DIR", "REPOCAUSAL_ARTIFACT_BACKEND",
-  "REPOCAUSAL_JOB_CONTROL_FILE", "REPOCAUSAL_ANALYSIS_CACHE_DIR", "REPOCAUSAL_MEMORY_FILE", "REPOCAUSAL_EVIDENCE_LEDGER"
+  "CAUSEHOUND_POSTGRES_URL", "CAUSEHOUND_MAX_REQUESTS", "CAUSEHOUND_QUARANTINE_DIR", "CAUSEHOUND_ARTIFACT_BACKEND",
+  "CAUSEHOUND_JOB_CONTROL_FILE", "CAUSEHOUND_ANALYSIS_CACHE_DIR", "CAUSEHOUND_MEMORY_FILE", "CAUSEHOUND_EVIDENCE_LEDGER"
 ] as const;
 let previous: Record<string, string | undefined> = {};
 let pool: Pool | null = null;
@@ -26,26 +26,26 @@ let root = "";
 
 beforeEach(async () => {
   previous = Object.fromEntries(managedVariables.map((name) => [name, process.env[name]]));
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-live-control-"));
-  process.env.REPOCAUSAL_POSTGRES_URL = connectionString;
-  process.env.REPOCAUSAL_MAX_REQUESTS = "1000";
-  process.env.REPOCAUSAL_QUARANTINE_DIR = path.join(root, "quarantine");
-  delete process.env.REPOCAUSAL_ARTIFACT_BACKEND;
-  delete process.env.REPOCAUSAL_JOB_CONTROL_FILE;
-  delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR;
-  delete process.env.REPOCAUSAL_MEMORY_FILE;
-  delete process.env.REPOCAUSAL_EVIDENCE_LEDGER;
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-live-control-"));
+  process.env.CAUSEHOUND_POSTGRES_URL = connectionString;
+  process.env.CAUSEHOUND_MAX_REQUESTS = "1000";
+  process.env.CAUSEHOUND_QUARANTINE_DIR = path.join(root, "quarantine");
+  delete process.env.CAUSEHOUND_ARTIFACT_BACKEND;
+  delete process.env.CAUSEHOUND_JOB_CONTROL_FILE;
+  delete process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR;
+  delete process.env.CAUSEHOUND_MEMORY_FILE;
+  delete process.env.CAUSEHOUND_EVIDENCE_LEDGER;
 });
 
 afterEach(async () => {
   if (pool) {
-    await pool.query("DELETE FROM repocausal_artifacts WHERE tenant=$1", [tenant]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_jobs WHERE tenant=$1", [tenant]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_queue_control WHERE scope=$1", [tenant]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_causal_memory WHERE tenant=$1", [tenant]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_evidence_ledger WHERE tenant=$1", [tenant]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_analysis_cache WHERE cache_key=$1", [sha256(tenant)]).catch(() => undefined);
-    await pool.query("DELETE FROM repocausal_request_budget").catch(() => undefined);
+    await pool.query("DELETE FROM causehound_artifacts WHERE tenant=$1", [tenant]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_jobs WHERE tenant=$1", [tenant]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_queue_control WHERE scope=$1", [tenant]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_causal_memory WHERE tenant=$1", [tenant]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_evidence_ledger WHERE tenant=$1", [tenant]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_analysis_cache WHERE cache_key=$1", [sha256(tenant)]).catch(() => undefined);
+    await pool.query("DELETE FROM causehound_request_budget").catch(() => undefined);
     await pool.end();
   }
   pool = null;

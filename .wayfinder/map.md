@@ -1,14 +1,14 @@
 ---
-title: RepoCausal launch wayfinder
+title: Causehound launch wayfinder
 labels: [wayfinder:map]
 tracker: local-markdown
 ---
 
-# RepoCausal launch wayfinder
+# Causehound launch wayfinder
 
 ## Destination
 
-Reach a defensible launch decision for RepoCausal: every remaining blocker is either resolved with evidence or explicitly accepted as a documented limitation, with a clear release go/no-go decision.
+Reach a defensible launch decision for Causehound: every remaining blocker is either resolved with evidence or explicitly accepted as a documented limitation, with a clear release go/no-go decision.
 
 ## Notes
 
@@ -45,5 +45,5 @@ Reach a defensible launch decision for RepoCausal: every remaining blocker is ei
 - Multi-replica HA and shared CLI test-environment state. The first launch is single-replica; the Helm guard stays enabled.
 - Managed PostgreSQL point-in-time recovery and provider-specific RPO/RTO for the optional database. Local logical backup/restore is verified.
 - Replacing the modular monolith with a multi-service architecture before launch.
-- Adding new model vendors or changing RepoCausal’s core investigation mission.
+- Adding new model vendors or changing Causehound’s core investigation mission.
 - Treating fake-runner or mock-provider tests as live integration proof.

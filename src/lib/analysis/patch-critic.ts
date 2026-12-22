@@ -2,7 +2,7 @@ import { ModelPatchCritiqueSchema, type IncidentAnalysis, type ModelPatchCritiqu
 import { reserveRequest } from "./budget";
 import { extractOutputText, extractUsage, SavantError } from "./savant-client";
 
-export const CRITIC_PROMPT_VERSION = "repocausal.critic.v2";
+export const CRITIC_PROMPT_VERSION = "causehound.critic.v2";
 
 export interface PatchCritiqueResult {
   critique: ModelPatchCritique;
@@ -59,7 +59,7 @@ export async function critiquePatch(analysis: IncidentAnalysis): Promise<PatchCr
       text: {
         format: {
           type: "json_schema",
-          name: "repocausal_patch_critique",
+          name: "causehound_patch_critique",
           strict: true,
           schema: CRITIC_SCHEMA
         }

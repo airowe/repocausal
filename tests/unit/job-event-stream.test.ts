@@ -10,7 +10,7 @@ afterEach(async () => { vi.restoreAllMocks(); await Promise.all(tempDirs.splice(
 
 describe("job event stream", () => {
   it("formats SSE and filters snapshots by tenant", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-sse-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-sse-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     await queue.enqueue({ type: "one", tenant: "acme", payload: {} });
@@ -25,7 +25,7 @@ describe("job event stream", () => {
   });
 
   it("yields the first state snapshot and terminates at maxEvents", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-sse-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-sse-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     await queue.enqueue({ type: "one", tenant: "acme", payload: {} });

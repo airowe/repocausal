@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-canvas p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6">
-          <div className="text-[10px] uppercase tracking-[0.14em] text-amber">RepoCausal</div>
+          <div className="text-[10px] uppercase tracking-[0.14em] text-amber">Causehound</div>
           <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-ink">Incident inbox access</h1>
           <p className="mt-2 text-[11px] leading-5 text-muted">Enter the access token configured by the operator. The session is stored in an HTTP-only signed cookie.</p>
         </div>

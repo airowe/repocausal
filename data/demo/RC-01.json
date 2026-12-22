@@ -1,9 +1,9 @@
 {
-  "id": "rc-0d28b544f42dd1",
+  "id": "rc-27c5ff472b23cc",
   "caseId": "RC-01",
   "title": "Cache namespace and TTL read compile-time defaults instead of the resolved runtime config",
   "repositoryName": "repo",
-  "repositoryHash": "2e3048267b80028dfba9c6822249c3d09c4d0f0d5ebe89f93f0b7f064cdc81b0",
+  "repositoryHash": "2bf4b07a961d614583b13524fe7577c81f70f4173a74d31bf96c556b8c6bab95",
   "bugReport": "After deploying with REPO_REGION=eu-west-1, API calls and telemetry move to the EU gateway, but cache keys remain in us-east-1. The mismatch causes cache misses and cross-region reads. The same override is respected by some modules and ignored by others.",
   "rootCause": {
     "title": "Cache namespace and TTL read compile-time defaults instead of the resolved runtime config",
@@ -294,9 +294,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "2e3048267b80028dfba9c6822249c3d09c4d0f0d5ebe89f93f0b7f064cdc81b0",
+    "repositoryHash": "2bf4b07a961d614583b13524fe7577c81f70f4173a74d31bf96c556b8c6bab95",
     "generatedAt": "2026-12-14T01:11:54.918Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -380,7 +380,7 @@
         "path": "README.md",
         "bytes": 99,
         "estimatedTokens": 25,
-        "sha256": "d59e11873ede65609f72452b69b48d9bcb7dcc328bda677c86e9a849daa7ff4a",
+        "sha256": "64f0388dca2346bacf864bff31cbc227170caf73b9ddff9148124303f64895cc",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -401,18 +401,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "1650eac27486d763cf4169b5a8983e78df0ff8b91168e169e27251037d4dcace",
+    "manifestSha256": "0c15cf87eadcdad73615340af7054caf2cc830c57b4eb7174bffe9d548020d3a",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T01:13:57.484Z",
     "responseHash": "dfe793221cccbcc1a53c1eb3b2c98803e661fc3748ea722f8289fc00f14bd66d",
-    "cacheKey": "0d28b544f42dd1c564955ee20bdbd3cef11e83481f470e8efe9f40dfc40b7ba8",
+    "cacheKey": "27c5ff472b23cca049e0da56d9a868eae3e706cf2d1d04740f0c2338a728e0d4",
     "latencyMs": 121081,
     "usage": {
       "inputTokens": 1600,
@@ -433,7 +433,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 1116,
-    "isolatedPath": "repocausal-LRkTQz",
+    "isolatedPath": "causehound-LRkTQz",
     "checkedAt": "2026-12-14T01:26:39.273Z"
   },
   "retrievalComparison": null,

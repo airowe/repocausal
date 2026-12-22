@@ -21,33 +21,33 @@ describe("customer-managed key encryption", () => {
   });
 
   it("loads a customer key from a mounted file", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-key-file-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-key-file-"));
     tempDirs.push(root);
     const file = path.join(root, "cmk");
     const key = randomBytes(32).toString("base64");
     await fs.writeFile(file, key, { mode: 0o600 });
-    const previous = { cmk: process.env.REPOCAUSAL_CMK, file: process.env.REPOCAUSAL_CMK_FILE };
-    delete process.env.REPOCAUSAL_CMK;
-    process.env.REPOCAUSAL_CMK_FILE = file;
+    const previous = { cmk: process.env.CAUSEHOUND_CMK, file: process.env.CAUSEHOUND_CMK_FILE };
+    delete process.env.CAUSEHOUND_CMK;
+    process.env.CAUSEHOUND_CMK_FILE = file;
     try {
       const cipher = DataCipher.fromEnvironment();
       expect(cipher?.keyCount).toBe(1);
       expect(cipher?.decrypt(cipher.encrypt("mounted", "aad"), "aad")).toBe("mounted");
     } finally {
-      if (previous.cmk === undefined) delete process.env.REPOCAUSAL_CMK; else process.env.REPOCAUSAL_CMK = previous.cmk;
-      if (previous.file === undefined) delete process.env.REPOCAUSAL_CMK_FILE; else process.env.REPOCAUSAL_CMK_FILE = previous.file;
+      if (previous.cmk === undefined) delete process.env.CAUSEHOUND_CMK; else process.env.CAUSEHOUND_CMK = previous.cmk;
+      if (previous.file === undefined) delete process.env.CAUSEHOUND_CMK_FILE; else process.env.CAUSEHOUND_CMK_FILE = previous.file;
     }
   });
 
   it("encrypts inbox metadata at rest and reads legacy plaintext", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cmk-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-cmk-"));
     tempDirs.push(root);
     const cipher = new DataCipher(randomBytes(32));
     const inbox = new IncidentInbox(root, cipher);
     const stored = await inbox.ingest(normalizeIncident("generic", { id: "cmk-1", title: "Encrypted title", summary: "secret body" }), {}, "acme");
     const file = path.join(root, "incidents", `${stored.id}.json`);
     const serialized = await fs.readFile(file, "utf8");
-    expect(serialized).toContain("__repocausal_encrypted");
+    expect(serialized).toContain("__causehound_encrypted");
     expect(serialized).not.toContain("Encrypted title");
     expect((await inbox.get(stored.id, "acme"))?.title).toBe("Encrypted title");
     expect(await inbox.get(stored.id, "other")).toBeNull();
@@ -72,7 +72,7 @@ describe("customer key rotation", () => {
     expect(new DataCipher(newKey).decrypt(rewritten, "record.json")).toBe("rotation");
     expect(() => oldCipher.decrypt(rewritten, "record.json")).toThrow();
 
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rotate-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rotate-"));
     tempDirs.push(root);
     const stored = await new IncidentInbox(root, oldCipher).ingest(normalizeIncident("generic", { id: "rotate-1", title: "Rotate me" }), {}, "acme");
     const other = await new IncidentInbox(root, oldCipher).ingest(normalizeIncident("generic", { id: "rotate-2", title: "Leave me" }), {}, "other");

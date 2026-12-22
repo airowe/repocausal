@@ -7,7 +7,7 @@ import { writeJsonFile } from "../src/lib/persistence/file-store";
 import { SCHEMA_VERSION } from "../src/lib/contracts";
 
 const caseId = process.argv[2] ?? "RC-02";
-const cutoff = Date.parse(process.env.REPOCAUSAL_FREE_UNTIL ?? "2026-12-14T05:00:00Z");
+const cutoff = Date.parse(process.env.CAUSEHOUND_FREE_UNTIL ?? "2026-12-14T05:00:00Z");
 const safetyBufferMs = 15 * 60 * 1000;
 if (Date.now() >= cutoff - safetyBufferMs) throw Error("The free Savant window is too close to its cutoff; refusing to start a request that could incur charges");
 const sourcePath = caseId === "ZOD-01"

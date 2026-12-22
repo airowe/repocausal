@@ -13,7 +13,7 @@ A Next.js App Router server loads reviewed JSON snapshots. The browser receives 
 
 ## Storage
 
-The private cache lives under .repocausal/cache/analyses. Portable fixture responses live under data/replays. data/demo supplies default investigations. data/scale contains the seeded Zod experiment. data/benchmark-results/latest.json supplies the comparison panel. Each artifact records its own provenance. Raw model JSON is retained separately from normalized citations in replay records. The response hash covers the provider payload, which is not redistributed.
+The private cache lives under .causehound/cache/analyses. Portable fixture responses live under data/replays. data/demo supplies default investigations. data/scale contains the seeded Zod experiment. data/benchmark-results/latest.json supplies the comparison panel. Each artifact records its own provenance. Raw model JSON is retained separately from normalized citations in replay records. The response hash covers the provider payload, which is not redistributed.
 
 ## System view
 
@@ -87,11 +87,11 @@ The UI never presents an unverified path as verified evidence.
 
 `verifyPatch` copies the repository into a disposable OS temporary directory, validates every diff path and applies the patch there. It runs tests only when the trees before and after the patch both match reviewed benchmark digests, and then only a fixed Vitest command. Everything else gets an applicability check. The copy is deleted afterwards.
 
-The user's working tree is never patched. Test commands never come from model output. To run your own trusted command, use `repocausal env redgreen`.
+The user's working tree is never patched. Test commands never come from model output. To run your own trusted command, use `causehound env redgreen`.
 
 ### Persistence
 
-`FileAnalysisCache` stores validated analyses under `.repocausal/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version.
+`FileAnalysisCache` stores validated analyses under `.causehound/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version.
 
 Cached incident reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
 
@@ -103,11 +103,11 @@ Intake is a staging boundary. It never calls Savant or executes repository code 
 
 ### Ownership
 
-`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `repocausal ownership` only. Nothing is sent and no rollback is executed.
+`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `causehound ownership` only. Nothing is sent and no rollback is executed.
 
 ### Test environments and execution gateway
 
-`src/lib/environments` runs a red/green check with a trusted command in a private checkout under `.repocausal/environments`. Unlike `verifyPatch`, it runs whatever command the operator supplies, as the same OS user. It is not a sandbox.
+`src/lib/environments` runs a red/green check with a trusted command in a private checkout under `.causehound/environments`. Unlike `verifyPatch`, it runs whatever command the operator supplies, as the same OS user. It is not a sandbox.
 
 `src/lib/execution` puts that behind a gateway with experimental container, CI and device-cloud adapters. Both are CLI only. See [provider gateway](provider-gateway.md) for what is built and what is planned.
 

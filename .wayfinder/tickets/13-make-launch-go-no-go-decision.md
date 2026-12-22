@@ -7,7 +7,7 @@ blocked_by: []
 
 ## Question
 
-Given the resolved topology, image, cluster, recovery, accessibility and release-workflow tickets, is RepoCausal approved for launch, and which limitations are accepted in writing?
+Given the resolved topology, image, cluster, recovery, accessibility and release-workflow tickets, is Causehound approved for launch, and which limitations are accepted in writing?
 
 If every ticket listed above is resolved, decide which optional tickets (live OIDC/SAML, GitHub App publication, device providers, product fast followers) are launch commitments versus documented limitations. If a ticket is blocked by an unavailable environment, record it as a launch limitation rather than a pass.
 
@@ -44,4 +44,4 @@ The owner approved the single-replica, self-hosted, token-authentication launch 
 
 ## Execution note (2026-12-21)
 
-The approved tree was rebuilt into the final local Docker image and passed the read-only smoke check. `git push origin main` succeeded through the approval commit. Pushing the image to `ghcr.io/airowe/repocausal` was attempted with tags `0.1.0` and `latest` but the registry returned `denied` because no GHCR login is configured; publishing the image remains an owner-authenticated action.
+The approved tree was rebuilt into the final local Docker image and passed the read-only smoke check. `git push origin main` succeeded through the approval commit. Pushing the image to `ghcr.io/airowe/causehound` was attempted with tags `0.1.0` and `latest` but the registry returned `denied` because no GHCR login is configured; publishing the image remains an owner-authenticated action.

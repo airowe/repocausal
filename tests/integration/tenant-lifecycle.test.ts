@@ -19,7 +19,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("tenant data lifecycle", () => {
   it("exports and deletes attributable stores while reporting retained audit state", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lifecycle-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lifecycle-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(path.join(root, "inbox"));
     const quarantine = new ArtifactQuarantine(path.join(root, "quarantine"));

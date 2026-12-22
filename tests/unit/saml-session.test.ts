@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("SAML session support", () => {
   it("persists request IDs and consumes them atomically", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-saml-cache-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-saml-cache-"));
     tempDirs.push(root);
     const cache = new FileSamlCache(root);
     expect(await cache.saveAsync("request-1", "value")).toMatchObject({ value: "value" });
@@ -24,8 +24,8 @@ describe("SAML session support", () => {
   });
 
   it("maps SAML groups through the team map and enforces tenant claims", () => {
-    const profile = { nameID: "ada@example.com", email: "ada@example.com", groups: ["repocausal-admins"], tenant: "acme" } as unknown as Profile;
-    expect(samlIdentity(profile, { "repocausal-admins": { role: "admin", tenant: "admin-tenant" } })).toMatchObject({ sub: "ada@example.com", role: "admin", tenant: "admin-tenant", groups: ["repocausal-admins"] });
+    const profile = { nameID: "ada@example.com", email: "ada@example.com", groups: ["causehound-admins"], tenant: "acme" } as unknown as Profile;
+    expect(samlIdentity(profile, { "causehound-admins": { role: "admin", tenant: "admin-tenant" } })).toMatchObject({ sub: "ada@example.com", role: "admin", tenant: "admin-tenant", groups: ["causehound-admins"] });
     expect(samlIdentity({ nameID: "viewer@example.com" } as Profile, {})).toMatchObject({ role: "viewer", tenant: "default" });
   });
   it("requires the IdP issuer identity before enabling assertion login", () => {
@@ -57,7 +57,7 @@ describe("SAML session support", () => {
   });
 
   it("expires file-backed request IDs and allows a new request to replace them", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-saml-cache-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-saml-cache-"));
     tempDirs.push(root);
     let now = 1_000;
     const cache = new FileSamlCache(root, 100, () => now);

@@ -1,9 +1,9 @@
 {
-  "id": "rc-f49f9064d82054",
+  "id": "rc-f88ff66eaff6b5",
   "caseId": "RC-02",
   "title": "updateUser bypasses cache invalidation",
   "repositoryName": "repo",
-  "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+  "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
   "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.",
   "rootCause": {
     "title": "updateUser bypasses cache invalidation",
@@ -254,9 +254,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+    "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
     "generatedAt": "2026-12-14T01:11:03.895Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -316,7 +316,7 @@
         "path": "README.md",
         "bytes": 79,
         "estimatedTokens": 20,
-        "sha256": "35a4ea7c51f6d4b35ceb807c9df0d3637760279b9e4c61f47ed5c24e4e2abb9f",
+        "sha256": "344a9d37c5718c2eb6ea46638fd5bccd737c628d83d5625d56b96c5f59b5a4d7",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -337,18 +337,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "f05705513ad9f9ab6a1c45e47f99a2c2bb38aa5304dd554e3af67f7f3c134db3",
+    "manifestSha256": "ba06b2517010ba98e272fad75a10738425cd7aca94328a0719c0d37869c5df22",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T01:11:38.365Z",
     "responseHash": "c67c47843059b864d1e92b14f86812e345c9b24a3ba5e97e062d52f4ca7e733d",
-    "cacheKey": "f49f9064d82054cfda47ffdcd6caa15328286fa2ab8686c73257215c58e92b8d",
+    "cacheKey": "f88ff66eaff6b579efa709517e5010f0a875f1f44b746b044c2a88761866a253",
     "latencyMs": 33022,
     "usage": {
       "inputTokens": 1509,
@@ -369,7 +369,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 1103,
-    "isolatedPath": "repocausal-5e6ezT",
+    "isolatedPath": "causehound-5e6ezT",
     "checkedAt": "2026-12-14T01:26:41.524Z"
   },
   "retrievalComparison": null,

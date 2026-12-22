@@ -40,7 +40,7 @@ describe("incident store factory", () => {
     mocks.getSqlClient.mockResolvedValue(sql);
     expect(await getIncidentStore("acme")).toBeInstanceOf(PostgresIncidentStore);
     expect(await getIncidentStore("acme")).toBeInstanceOf(PostgresIncidentStore);
-    expect(sql.calls.filter((text) => text.includes("SELECT version FROM repocausal_schema_migrations"))).toHaveLength(1);
+    expect(sql.calls.filter((text) => text.includes("SELECT version FROM causehound_schema_migrations"))).toHaveLength(1);
     expect(sql.calls.some((text) => text.includes("pg_advisory_xact_lock"))).toBe(true);
   });
 });

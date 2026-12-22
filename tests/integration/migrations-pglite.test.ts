@@ -15,7 +15,7 @@ describe("versioned PostgreSQL migrations", () => {
       await runMigrations(client, "audit-fixture", migrations);
       await runMigrations(client, "audit-fixture", migrations);
       expect((await db.query("SELECT count(*)::int AS count FROM audit_fixture")).rows).toEqual([{ count: 1 }]);
-      expect((await db.query("SELECT version FROM repocausal_schema_migrations WHERE namespace='audit-fixture' ORDER BY version")).rows).toEqual([{ version: "001-create" }, { version: "002-insert" }]);
+      expect((await db.query("SELECT version FROM causehound_schema_migrations WHERE namespace='audit-fixture' ORDER BY version")).rows).toEqual([{ version: "001-create" }, { version: "002-insert" }]);
     } finally {
       await db.close();
     }

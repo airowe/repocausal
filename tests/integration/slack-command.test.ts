@@ -9,10 +9,10 @@ import { normalizeIncident } from "@/lib/intake/normalize";
 import { parseSlackIntent, slackCanApprove } from "@/lib/integrations/slack";
 
 let root = "";
-const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.REPOCAUSAL_INBOX_DIR, tenants: process.env.REPOCAUSAL_SLACK_TEAM_TENANTS, replays: process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR };
-beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-slack-")); process.env.SLACK_SIGNING_SECRET = "slack-secret"; process.env.REPOCAUSAL_INBOX_DIR = root; process.env.REPOCAUSAL_SLACK_TEAM_TENANTS = JSON.stringify({ T1: "acme" }); process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays"); });
+const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.CAUSEHOUND_INBOX_DIR, tenants: process.env.CAUSEHOUND_SLACK_TEAM_TENANTS, replays: process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR };
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-slack-")); process.env.SLACK_SIGNING_SECRET = "slack-secret"; process.env.CAUSEHOUND_INBOX_DIR = root; process.env.CAUSEHOUND_SLACK_TEAM_TENANTS = JSON.stringify({ T1: "acme" }); process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR = path.join(root, "replays"); });
 afterEach(async () => {
-  for (const [key, value] of Object.entries({ SLACK_SIGNING_SECRET: previous.secret, REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_SLACK_TEAM_TENANTS: previous.tenants, REPOCAUSAL_WEBHOOK_REPLAY_DIR: previous.replays })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  for (const [key, value] of Object.entries({ SLACK_SIGNING_SECRET: previous.secret, CAUSEHOUND_INBOX_DIR: previous.inbox, CAUSEHOUND_SLACK_TEAM_TENANTS: previous.tenants, CAUSEHOUND_WEBHOOK_REPLAY_DIR: previous.replays })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -74,8 +74,8 @@ describe("Slack RCA command", () => {
   });
 
   it("acknowledges and escalates incidents through Slack with the approver allowlist", async () => {
-    const previousApprovers = process.env.REPOCAUSAL_SLACK_APPROVER_IDS;
-    process.env.REPOCAUSAL_SLACK_APPROVER_IDS = "U1";
+    const previousApprovers = process.env.CAUSEHOUND_SLACK_APPROVER_IDS;
+    process.env.CAUSEHOUND_SLACK_APPROVER_IDS = "U1";
     try {
       const incident = await new IncidentInbox(root).ingest(normalizeIncident("generic", { id: "slack-lifecycle", title: "Slack lifecycle incident" }), {}, "acme");
       const timestamp = Math.floor(Date.now() / 1000);
@@ -95,7 +95,7 @@ describe("Slack RCA command", () => {
       const unauthorized = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(unauthorizedBody, timestamp), body: unauthorizedBody }));
       expect(unauthorized.status).toBe(403);
     } finally {
-      if (previousApprovers === undefined) delete process.env.REPOCAUSAL_SLACK_APPROVER_IDS; else process.env.REPOCAUSAL_SLACK_APPROVER_IDS = previousApprovers;
+      if (previousApprovers === undefined) delete process.env.CAUSEHOUND_SLACK_APPROVER_IDS; else process.env.CAUSEHOUND_SLACK_APPROVER_IDS = previousApprovers;
     }
   });
 });

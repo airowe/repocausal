@@ -18,16 +18,16 @@ describe("PostgreSQL incident store adapter", () => {
     const signal = normalizeIncident("generic", { id: "x", title: "t" });
     const now = new Date().toISOString();
     const document = { ...signal, id: "a".repeat(16), tenant: "acme", dedupeKey: "a".repeat(64), rawPayloadHash: "b".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
-    const sql = new FakeSql((text) => text.includes("INSERT INTO repocausal_incidents") ? [{ document }] : []);
+    const sql = new FakeSql((text) => text.includes("INSERT INTO causehound_incidents") ? [{ document }] : []);
     const store = new PostgresIncidentStore(sql);
     await store.ingest(normalizeIncident("generic", { id: "x", title: "t" }), {}, "acme");
-    expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_incidents");
+    expect(POSTGRES_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS causehound_incidents");
     expect(sql.calls[1].text).toContain("ON CONFLICT (tenant, dedupe_key)");
     expect(sql.calls[1].values?.[1]).toBe("acme");
   });
 
   it("encrypts sensitive JSONB fields while returning a decrypted incident", async () => {
-    const sql = new FakeSql((text, values) => text.includes("INSERT INTO repocausal_incidents") ? [{ document: JSON.parse(String(values?.[7])) }] : []);
+    const sql = new FakeSql((text, values) => text.includes("INSERT INTO causehound_incidents") ? [{ document: JSON.parse(String(values?.[7])) }] : []);
     const store = new PostgresIncidentStore(sql, new DataCipher(randomBytes(32)));
     const stored = await store.ingest(normalizeIncident("generic", { id: "sensitive-1", title: "Sensitive title", description: "Sensitive body" }), {}, "acme");
     expect(stored.title).toBe("Sensitive title");
@@ -35,18 +35,18 @@ describe("PostgreSQL incident store adapter", () => {
     const serialized = String(sql.calls[1].values?.[7]);
     expect(serialized).not.toContain("Sensitive title");
     expect(serialized).not.toContain("Sensitive body");
-    expect(serialized).toContain("__repocausal_encrypted");
+    expect(serialized).toContain("__causehound_encrypted");
   });
 
   it("reuses a legacy same-tenant identity instead of duplicating it after upgrade", async () => {
     const legacy = { id: "e".repeat(16), dedupe_key: "f".repeat(64) };
     const sql = new FakeSql((text, values) => {
       if (text.includes("SELECT id, dedupe_key")) return [legacy];
-      if (text.includes("INSERT INTO repocausal_incidents")) return [{ document: JSON.parse(String(values?.[7])) }];
+      if (text.includes("INSERT INTO causehound_incidents")) return [{ document: JSON.parse(String(values?.[7])) }];
       return [];
     });
     const stored = await new PostgresIncidentStore(sql).ingest(normalizeIncident("generic", { id: "legacy", title: "Legacy" }), {}, "acme");
-    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO repocausal_incidents"))!;
+    const insert = sql.calls.find((call) => call.text.includes("INSERT INTO causehound_incidents"))!;
     expect(insert.values?.[0]).toBe(legacy.id);
     expect(insert.values?.[2]).toBe(legacy.dedupe_key);
     expect(stored.id).toBe(legacy.id);
@@ -61,14 +61,14 @@ describe("PostgreSQL incident store adapter", () => {
       statusHistory: [{ status: "new", at: now, by: "webhook" }],
       triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" }
     };
-    const sql = new FakeSql((text) => text.includes("SELECT document") || text.includes("UPDATE repocausal_incidents") ? [{ document }] : []);
+    const sql = new FakeSql((text) => text.includes("SELECT document") || text.includes("UPDATE causehound_incidents") ? [{ document }] : []);
     const store = new PostgresIncidentStore(sql);
     await store.get("a".repeat(16), "acme").catch(() => null);
     expect(sql.calls[0].values).toEqual(["a".repeat(16), "acme"]);
     await store.updateStatus("a".repeat(16), "triaged", "owner", "acme");
     const select = sql.calls.find((call) => call.text.includes("SELECT document") && call.text.includes("FOR UPDATE"));
     expect(select?.values).toEqual(["a".repeat(16), "acme"]);
-    const update = sql.calls.find((call) => call.text.includes("UPDATE repocausal_incidents"));
+    const update = sql.calls.find((call) => call.text.includes("UPDATE causehound_incidents"));
     expect(update?.values?.[2]).toBe("triaged");
     expect(update?.values?.[3]).toBe("acme");
   });
@@ -78,7 +78,7 @@ describe("PostgreSQL incident store adapter", () => {
     const now = new Date().toISOString();
     const document = { ...signal, id: "b".repeat(16), tenant: "acme", dedupeKey: "c".repeat(64), rawPayloadHash: "d".repeat(64), receivedAt: now, firstSeenAt: now, lastSeenAt: now, occurrences: 1, events: [], status: "new", mergedInto: null, statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: { likelyMobile: false, hasStackTrace: false, requiresHumanReview: true, signalKinds: ["report"], suggestedQuery: "q", dedupeConfidence: "high" } };
     const sql = new FakeSql((text) => {
-      if (text.includes("SELECT document FROM repocausal_incidents WHERE tenant=$1") && !text.includes("FOR UPDATE")) return [{ document }];
+      if (text.includes("SELECT document FROM causehound_incidents WHERE tenant=$1") && !text.includes("FOR UPDATE")) return [{ document }];
       if (text.includes("FOR UPDATE")) return [{ document }];
       return [];
     });
@@ -86,16 +86,16 @@ describe("PostgreSQL incident store adapter", () => {
     expect(await store.exportTenant("acme")).toHaveLength(1);
     const deleted = await store.deleteTenant("acme", "admin@example.com");
     expect(deleted.deleted).toBe(1);
-    expect(deleted.archivePath).toContain("repocausal_tenant_archives");
-    expect(sql.calls.some((call) => call.text.includes("INSERT INTO repocausal_tenant_archives"))).toBe(true);
-    expect(sql.calls.some((call) => call.text.includes("INSERT INTO repocausal_audit_tenant_deletions"))).toBe(true);
+    expect(deleted.archivePath).toContain("causehound_tenant_archives");
+    expect(sql.calls.some((call) => call.text.includes("INSERT INTO causehound_tenant_archives"))).toBe(true);
+    expect(sql.calls.some((call) => call.text.includes("INSERT INTO causehound_audit_tenant_deletions"))).toBe(true);
     expect(sql.calls.some((call) => call.text === "COMMIT")).toBe(true);
   });
 
   it("audits retention deletion in SQL", async () => {
     const sql = new FakeSql((text) => text.includes("WITH deleted") ? [{ count: 2 }] : []);
     expect(await new PostgresIncidentStore(sql).prune(30)).toBe(2);
-    expect(sql.calls[0].text).toContain("repocausal_audit_deletions");
+    expect(sql.calls[0].text).toContain("causehound_audit_deletions");
     expect(sql.calls[0].values).toEqual([30, "retention:30d", null]);
   });
 });

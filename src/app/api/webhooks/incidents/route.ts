@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Webhook payload is not valid JSON." }, { status: 400 });
   }
   try {
-    const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-repocausal-source");
+    const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-causehound-source");
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
     const tenant = authorization.tenant;

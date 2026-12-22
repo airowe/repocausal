@@ -5,7 +5,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
-.repocausal/
+.causehound/
 .env
 .env.*
 !.env.example

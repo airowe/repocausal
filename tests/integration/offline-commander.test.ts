@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("offline incident commander", () => {
   it("runs real local stages and stops at human approval", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-agent-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-commander-agent-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const commander = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: "data/demo/RC-02.json" }));

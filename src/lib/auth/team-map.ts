@@ -30,14 +30,14 @@ export function replaceTenantTeamMap(existing: TeamMap, tenant: string, submitte
 }
 
 export async function loadTeamMap(root = process.cwd()): Promise<TeamMap> {
-  if (process.env.REPOCAUSAL_TEAM_MAP) return TeamMapSchema.parse(JSON.parse(process.env.REPOCAUSAL_TEAM_MAP));
+  if (process.env.CAUSEHOUND_TEAM_MAP) return TeamMapSchema.parse(JSON.parse(process.env.CAUSEHOUND_TEAM_MAP));
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.getConfiguration(CONFIG_SCOPE) ?? {});
   return loadFileTeamMap(root);
 }
 
 export async function saveTeamMap(value: unknown, root = process.cwd()): Promise<TeamMap> {
-  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP and cannot be edited here");
+  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
   const map = TeamMapSchema.parse(value);
   const postgres = await postgresTeamMap(root);
   if (postgres) return TeamMapSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, () => map));
@@ -47,7 +47,7 @@ export async function saveTeamMap(value: unknown, root = process.cwd()): Promise
 }
 
 export async function updateTenantTeamMap(tenant: string, submitted: unknown, root = process.cwd()): Promise<{ teamMap: TeamMap; previousEntries: number }> {
-  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP and cannot be edited here");
+  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP and cannot be edited here");
   let previousEntries = 0;
   const map = await mutateTeamMap(root, (current) => {
     previousEntries = Object.keys(teamMapForTenant(current, tenant)).length;
@@ -57,7 +57,7 @@ export async function updateTenantTeamMap(tenant: string, submitted: unknown, ro
 }
 
 export async function deleteTenantTeamMap(tenant: string, root = process.cwd()): Promise<number> {
-  if (process.env.REPOCAUSAL_TEAM_MAP) throw new Error("Team map is managed by REPOCAUSAL_TEAM_MAP");
+  if (process.env.CAUSEHOUND_TEAM_MAP) throw new Error("Team map is managed by CAUSEHOUND_TEAM_MAP");
   let removed = 0;
   await mutateTeamMap(root, (current) => {
     removed = Object.keys(teamMapForTenant(current, tenant)).length;
@@ -103,8 +103,8 @@ function teamMapLockPath(root: string): string {
 }
 
 async function postgresTeamMap(root: string): Promise<PostgresCoordination | null> {
-  if (root !== process.cwd() || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+  if (root !== process.cwd() || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
   const postgres = await PostgresCoordination.fromEnvironment();
-  if (postgres) await postgres.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  if (postgres) await postgres.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return postgres;
 }

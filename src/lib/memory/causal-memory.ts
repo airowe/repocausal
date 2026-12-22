@@ -26,11 +26,11 @@ export class CausalMemory {
   private readonly preferPostgres: boolean;
 
   constructor(file?: string) {
-    this.file = file ?? process.env.REPOCAUSAL_MEMORY_FILE ?? path.join(process.cwd(), ".repocausal", "memory", "causal-memory.json");
-    this.preferPostgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL) && !file && !process.env.REPOCAUSAL_MEMORY_FILE;
+    this.file = file ?? process.env.CAUSEHOUND_MEMORY_FILE ?? path.join(process.cwd(), ".causehound", "memory", "causal-memory.json");
+    this.preferPostgres = Boolean(process.env.CAUSEHOUND_POSTGRES_URL) && !file && !process.env.CAUSEHOUND_MEMORY_FILE;
   }
 
-  async remember(analysis: IncidentAnalysis, tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
+  async remember(analysis: IncidentAnalysis, tenant = process.env.CAUSEHOUND_TENANT_ID ?? "default"): Promise<CausalMemoryEntry> {
     const id = sha256([tenant, analysis.caseId ?? analysis.id, analysis.provenance.responseHash, analysis.rootCause.filePath].join(":")).slice(0, 24);
     const entry: CausalMemoryEntry = {
       id,
@@ -112,7 +112,7 @@ export class CausalMemory {
   private async postgres(): Promise<PostgresCoordination | null> {
     if (!this.preferPostgres) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
     return coordination;
   }
 

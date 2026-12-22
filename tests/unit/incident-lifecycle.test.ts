@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("incident on-call lifecycle", () => {
   it("tracks acknowledgement, escalation, resolution and reopen with tenant isolation", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lifecycle-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lifecycle-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(root);
     const signal = normalizeIncident("generic", { id: "lifecycle-1", title: "Checkout failures", description: "Database pool is saturated" });
@@ -48,7 +48,7 @@ describe("incident on-call lifecycle", () => {
   });
 
   it("rejects invalid assignment and escalation inputs", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lifecycle-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lifecycle-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(root);
     const incident = await inbox.ingest(normalizeIncident("generic", { id: "invalid-1", title: "Invalid lifecycle" }), {}, "acme");

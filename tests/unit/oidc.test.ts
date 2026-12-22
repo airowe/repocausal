@@ -4,13 +4,13 @@ import { buildOidcLogoutUrl, completeOidcLogin, createOidcAuthorization, discove
 
 const previous = { ...process.env };
 beforeEach(() => {
-  process.env.REPOCAUSAL_OIDC_ISSUER = "https://id.example";
-  process.env.REPOCAUSAL_OIDC_CLIENT_ID = "client";
-  process.env.REPOCAUSAL_OIDC_CLIENT_SECRET = "client-secret";
-  process.env.REPOCAUSAL_OIDC_REDIRECT_URI = "https://repocausal.example/api/auth/oidc/callback";
-  process.env.REPOCAUSAL_OIDC_ADMIN_GROUP = "repocausal-admins";
-  process.env.REPOCAUSAL_OIDC_RESPONDER_GROUP = "repocausal-responders";
-  process.env.REPOCAUSAL_OIDC_TENANT_CLAIM = "organization";
+  process.env.CAUSEHOUND_OIDC_ISSUER = "https://id.example";
+  process.env.CAUSEHOUND_OIDC_CLIENT_ID = "client";
+  process.env.CAUSEHOUND_OIDC_CLIENT_SECRET = "client-secret";
+  process.env.CAUSEHOUND_OIDC_REDIRECT_URI = "https://causehound.example/api/auth/oidc/callback";
+  process.env.CAUSEHOUND_OIDC_ADMIN_GROUP = "causehound-admins";
+  process.env.CAUSEHOUND_OIDC_RESPONDER_GROUP = "causehound-responders";
+  process.env.CAUSEHOUND_OIDC_TENANT_CLAIM = "organization";
 });
 afterEach(() => { process.env = { ...previous }; });
 
@@ -36,8 +36,8 @@ describe("OIDC SSO", () => {
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("state")).toBe(flow.state);
     expect(url.searchParams.get("redirect_uri")).toBe(config.redirectUri);
-    expect(mapOidcUser({ sub: "u1", email: "a@example.com", groups: ["repocausal-admins"], organization: "acme" }, config)).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
-    expect(mapOidcUser({ sub: "u2", groups: ["repocausal-responders"] }, config)).toMatchObject({ role: "responder", tenant: "default" });
+    expect(mapOidcUser({ sub: "u1", email: "a@example.com", groups: ["causehound-admins"], organization: "acme" }, config)).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
+    expect(mapOidcUser({ sub: "u2", groups: ["causehound-responders"] }, config)).toMatchObject({ role: "responder", tenant: "default" });
     expect(mapOidcUser({ sub: "u3" }, config)).toMatchObject({ role: "viewer" });
   });
 
@@ -59,7 +59,7 @@ describe("OIDC SSO", () => {
       if (String(url) === discovery.jwks_uri) return Response.json({ keys: [publicJwk] });
       if (String(url) === discovery.userinfo_endpoint) {
         expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer access");
-        return Response.json({ sub: "u1", groups: ["repocausal-admins"], organization: "acme" });
+        return Response.json({ sub: "u1", groups: ["causehound-admins"], organization: "acme" });
       }
       return Response.json({}, { status: 404 });
     }) as unknown as typeof fetch;

@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { authenticateAccessToken, createSession, hasRole, verifySession } from "@/lib/auth/session";
 
-const previous = { secret: process.env.REPOCAUSAL_SESSION_SECRET, inbox: process.env.REPOCAUSAL_INBOX_TOKEN, viewer: process.env.REPOCAUSAL_VIEWER_TOKEN };
+const previous = { secret: process.env.CAUSEHOUND_SESSION_SECRET, inbox: process.env.CAUSEHOUND_INBOX_TOKEN, viewer: process.env.CAUSEHOUND_VIEWER_TOKEN };
 beforeEach(() => {
-  process.env.REPOCAUSAL_SESSION_SECRET = "test-session-secret-at-least-24-chars";
-  process.env.REPOCAUSAL_INBOX_TOKEN = "admin-token";
-  process.env.REPOCAUSAL_VIEWER_TOKEN = "viewer-token";
+  process.env.CAUSEHOUND_SESSION_SECRET = "test-session-secret-at-least-24-chars";
+  process.env.CAUSEHOUND_INBOX_TOKEN = "admin-token";
+  process.env.CAUSEHOUND_VIEWER_TOKEN = "viewer-token";
 });
 afterEach(() => {
-  if (previous.secret === undefined) delete process.env.REPOCAUSAL_SESSION_SECRET; else process.env.REPOCAUSAL_SESSION_SECRET = previous.secret;
-  if (previous.inbox === undefined) delete process.env.REPOCAUSAL_INBOX_TOKEN; else process.env.REPOCAUSAL_INBOX_TOKEN = previous.inbox;
-  if (previous.viewer === undefined) delete process.env.REPOCAUSAL_VIEWER_TOKEN; else process.env.REPOCAUSAL_VIEWER_TOKEN = previous.viewer;
+  if (previous.secret === undefined) delete process.env.CAUSEHOUND_SESSION_SECRET; else process.env.CAUSEHOUND_SESSION_SECRET = previous.secret;
+  if (previous.inbox === undefined) delete process.env.CAUSEHOUND_INBOX_TOKEN; else process.env.CAUSEHOUND_INBOX_TOKEN = previous.inbox;
+  if (previous.viewer === undefined) delete process.env.CAUSEHOUND_VIEWER_TOKEN; else process.env.CAUSEHOUND_VIEWER_TOKEN = previous.viewer;
 });
 
 describe("inbox sessions", () => {

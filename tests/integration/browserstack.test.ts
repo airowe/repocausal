@@ -50,7 +50,7 @@ describe("BrowserStack artifact evidence", () => {
     const { promises: fs } = await import("node:fs");
     const os = await import("node:os");
     const path = await import("node:path");
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-bs-artifacts-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-bs-artifacts-"));
     let polls = 0;
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
       const value = String(url);

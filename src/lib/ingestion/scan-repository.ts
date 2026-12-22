@@ -173,7 +173,7 @@ function toPosix(value: string): string {
 }
 
 function scanConcurrency(): number {
-  const value = Number(process.env.REPOCAUSAL_SCAN_CONCURRENCY ?? 8);
+  const value = Number(process.env.CAUSEHOUND_SCAN_CONCURRENCY ?? 8);
   return Number.isInteger(value) ? Math.max(1, Math.min(32, value)) : 8;
 }
 

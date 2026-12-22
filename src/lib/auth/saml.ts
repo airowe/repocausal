@@ -8,17 +8,17 @@ export interface SamlSpConfig {
 }
 
 export function samlConfigFromEnv(env: Record<string, string | undefined> = process.env): SamlSpConfig | null {
-  const entityId = env.REPOCAUSAL_SAML_ENTITY_ID;
-  const acsUrl = env.REPOCAUSAL_SAML_ACS_URL;
+  const entityId = env.CAUSEHOUND_SAML_ENTITY_ID;
+  const acsUrl = env.CAUSEHOUND_SAML_ACS_URL;
   if (!entityId || !acsUrl) return null;
   try { new URL(entityId); new URL(acsUrl); } catch { throw new Error("SAML entity ID and ACS URL must be absolute URLs"); }
   return {
     entityId,
     acsUrl,
-    nameIdFormat: env.REPOCAUSAL_SAML_NAME_ID_FORMAT ?? "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
-    idpSsoUrl: env.REPOCAUSAL_SAML_IDP_SSO_URL ?? null,
-    idpEntityId: env.REPOCAUSAL_SAML_IDP_ENTITY_ID ?? null,
-    idpCertificate: env.REPOCAUSAL_SAML_IDP_CERTIFICATE ?? null
+    nameIdFormat: env.CAUSEHOUND_SAML_NAME_ID_FORMAT ?? "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+    idpSsoUrl: env.CAUSEHOUND_SAML_IDP_SSO_URL ?? null,
+    idpEntityId: env.CAUSEHOUND_SAML_IDP_ENTITY_ID ?? null,
+    idpCertificate: env.CAUSEHOUND_SAML_IDP_CERTIFICATE ?? null
   };
 }
 

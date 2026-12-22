@@ -6,23 +6,23 @@ import { POST as analyze } from "@/app/api/analyze/route";
 import { POST as analyzeStream } from "@/app/api/analyze/stream/route";
 
 let root = "";
-const previousRoot = process.env.REPOCAUSAL_ROOT;
-const previousDebug = process.env.REPOCAUSAL_DISABLE_DATA_CACHE;
+const previousRoot = process.env.CAUSEHOUND_ROOT;
+const previousDebug = process.env.CAUSEHOUND_DISABLE_DATA_CACHE;
 const bug = "Checkout calculation returns the wrong total";
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-analyze-route-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-analyze-route-"));
   await fs.mkdir(path.join(root, "repo", "src"), { recursive: true });
   await fs.writeFile(path.join(root, "repo", "src", "a.ts"), "export const value = 1;\n");
   await fs.writeFile(path.join(root, "not-a-repository.txt"), "not a directory\n");
-  process.env.REPOCAUSAL_ROOT = root;
-  process.env.REPOCAUSAL_DISABLE_DATA_CACHE = "1";
+  process.env.CAUSEHOUND_ROOT = root;
+  process.env.CAUSEHOUND_DISABLE_DATA_CACHE = "1";
   log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 afterEach(async () => {
   log.mockRestore();
-  if (previousRoot === undefined) delete process.env.REPOCAUSAL_ROOT; else process.env.REPOCAUSAL_ROOT = previousRoot;
-  if (previousDebug === undefined) delete process.env.REPOCAUSAL_DISABLE_DATA_CACHE; else process.env.REPOCAUSAL_DISABLE_DATA_CACHE = previousDebug;
+  if (previousRoot === undefined) delete process.env.CAUSEHOUND_ROOT; else process.env.CAUSEHOUND_ROOT = previousRoot;
+  if (previousDebug === undefined) delete process.env.CAUSEHOUND_DISABLE_DATA_CACHE; else process.env.CAUSEHOUND_DISABLE_DATA_CACHE = previousDebug;
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -39,7 +39,7 @@ describe("analysis API public error boundary", () => {
     const response = await analyze(request({ repositoryPath: "missing", bugReport: bug, mode: "full-context", authorizeRemoteAnalysis: true }));
     const body = await response.json();
     expect(response.status).toBe(400);
-    expect(body).toEqual({ error: "Repository path is not available inside REPOCAUSAL_ROOT.", code: "REPOSITORY_UNAVAILABLE" });
+    expect(body).toEqual({ error: "Repository path is not available inside CAUSEHOUND_ROOT.", code: "REPOSITORY_UNAVAILABLE" });
     expect(JSON.stringify(body)).not.toContain(root);
   });
 

@@ -5,15 +5,15 @@ vi.mock("@/lib/persistence/postgres-coordination", () => ({ PostgresCoordination
 
 import { reserveRequest } from "@/lib/analysis/budget";
 
-const previous = { url: process.env.REPOCAUSAL_POSTGRES_URL, max: process.env.REPOCAUSAL_MAX_REQUESTS };
+const previous = { url: process.env.CAUSEHOUND_POSTGRES_URL, max: process.env.CAUSEHOUND_MAX_REQUESTS };
 beforeEach(() => {
   mocks.fromEnvironment.mockReset();
-  process.env.REPOCAUSAL_POSTGRES_URL = "postgres://db/app";
-  process.env.REPOCAUSAL_MAX_REQUESTS = "100";
+  process.env.CAUSEHOUND_POSTGRES_URL = "postgres://db/app";
+  process.env.CAUSEHOUND_MAX_REQUESTS = "100";
 });
 afterEach(() => {
-  if (previous.url === undefined) delete process.env.REPOCAUSAL_POSTGRES_URL; else process.env.REPOCAUSAL_POSTGRES_URL = previous.url;
-  if (previous.max === undefined) delete process.env.REPOCAUSAL_MAX_REQUESTS; else process.env.REPOCAUSAL_MAX_REQUESTS = previous.max;
+  if (previous.url === undefined) delete process.env.CAUSEHOUND_POSTGRES_URL; else process.env.CAUSEHOUND_POSTGRES_URL = previous.url;
+  if (previous.max === undefined) delete process.env.CAUSEHOUND_MAX_REQUESTS; else process.env.CAUSEHOUND_MAX_REQUESTS = previous.max;
 });
 
 describe("shared request budget", () => {
@@ -27,9 +27,9 @@ describe("shared request budget", () => {
   });
 
   it("rejects invalid ceilings before touching a store", async () => {
-    process.env.REPOCAUSAL_MAX_REQUESTS = "0";
+    process.env.CAUSEHOUND_MAX_REQUESTS = "0";
     await expect(reserveRequest()).rejects.toThrow("positive integer");
-    process.env.REPOCAUSAL_MAX_REQUESTS = "not-a-number";
+    process.env.CAUSEHOUND_MAX_REQUESTS = "not-a-number";
     await expect(reserveRequest()).rejects.toThrow("positive integer");
     expect(mocks.fromEnvironment).not.toHaveBeenCalled();
   });

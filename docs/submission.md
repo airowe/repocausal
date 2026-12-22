@@ -1,6 +1,6 @@
 # Competition entry · draft for owner review
 
-**Project** RepoCausal
+**Project** Causehound
 
 **Target** Best Coding Application, also eligible for Grand Prize
 
@@ -10,8 +10,8 @@
 
 | Field | Draft |
 | --- | --- |
-| Project name | RepoCausal |
-| Public repository | https://github.com/airowe/repocausal |
+| Project name | Causehound |
+| Public repository | https://github.com/airowe/causehound |
 | X post | `[X_POST_URL]` |
 | Team | `[NAMES_OR_SOLO]` |
 | Country of residence | `[COUNTRY]` |
@@ -20,11 +20,11 @@
 
 ## Primary form description
 
-We seeded a one-line regression in Zod. RepoCausal gave Savant 245 files in one 750,300-token request. It traced the symptom to a regex factory and proposed a diff that restored the upstream tree byte for byte. Explore the evidence graph, contrast retrieval and file-removal runs, and replay isolated verification. Five additional debugging cases include source, tests and scored outcomes.
+We seeded a one-line regression in Zod. Causehound gave Savant 245 files in one 750,300-token request. It traced the symptom to a regex factory and proposed a diff that restored the upstream tree byte for byte. Explore the evidence graph, contrast retrieval and file-removal runs, and replay isolated verification. Five additional debugging cases include source, tests and scored outcomes.
 
 ## Alternate description focused on the five-case comparison
 
-RepoCausal is a repository-scale root-cause engine. It packs a filtered, redacted repository and incident into one Savant request, reconstructs a cross-file causal chain, verifies every cited line, proposes a unified diff, and tests it in isolation. An interactive graph, context receipt, retrieval comparison, and offline Judge Mode make each diagnosis auditable. Across five cases, full context localized 5/5 root causes versus 3/5 for two-file retrieval and 0/5 with decisive evidence removed.
+Causehound is a repository-scale root-cause engine. It packs a filtered, redacted repository and incident into one Savant request, reconstructs a cross-file causal chain, verifies every cited line, proposes a unified diff, and tests it in isolation. An interactive graph, context receipt, retrieval comparison, and offline Judge Mode make each diagnosis auditable. Across five cases, full context localized 5/5 root causes versus 3/5 for two-file retrieval and 0/5 with decisive evidence removed.
 
 ## Primary X post draft
 
@@ -32,7 +32,7 @@ RepoCausal is a repository-scale root-cause engine. It packs a filtered, redacte
 >
 > We seeded a bug in Zod. In one 750,300-token request, Savant traced it to line 15. Its patch restored the upstream tree byte for byte.
 >
-> RepoCausal https://github.com/airowe/repocausal
+> Causehound https://github.com/airowe/causehound
 > @subquadratic #BuiltWithSavant #contest
 
 Attach `artifacts/replay.mp4` (not committed). Confirm eligibility, source rights and attribution.

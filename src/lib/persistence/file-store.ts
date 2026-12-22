@@ -24,7 +24,7 @@ export interface AnalysisCache {
 }
 
 export class FileAnalysisCache implements AnalysisCache {
-  constructor(private readonly root = path.join(process.cwd(), ".repocausal", "cache", "analyses")) {}
+  constructor(private readonly root = path.join(process.cwd(), ".causehound", "cache", "analyses")) {}
 
   async get(key: string): Promise<CachedAnalysisRecord | null> {
     try {

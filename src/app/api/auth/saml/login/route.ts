@@ -15,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const url = await saml.getAuthorizeUrlAsync(next, new URL(config.acsUrl).host, {});
     const response = NextResponse.redirect(url);
-    response.cookies.set("repocausal_saml_next", next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
+    response.cookies.set("causehound_saml_next", next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
     return response;
   } catch (error) { return apiErrorResponse(error, { status: 502, code: "SAML_LOGIN_FAILED", message: "SAML login could not be started." }); }
 }

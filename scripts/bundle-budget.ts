@@ -3,7 +3,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 const root = path.join(process.cwd(), ".next", "static", "chunks");
-const budgetKb = Number(process.env.REPOCAUSAL_BUNDLE_BUDGET_KB ?? 430);
+const budgetKb = Number(process.env.CAUSEHOUND_BUNDLE_BUDGET_KB ?? 430);
 const files = await fs.readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
 const chunks = [];
 for (const entry of files) {

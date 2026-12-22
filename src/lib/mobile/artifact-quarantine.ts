@@ -19,8 +19,8 @@ export interface QuarantinedArtifact {
 
 export class ArtifactQuarantine {
   constructor(
-    private readonly root = process.env.REPOCAUSAL_QUARANTINE_DIR ?? path.join(process.cwd(), ".repocausal", "quarantine"),
-    private readonly maxBytes = Number(process.env.REPOCAUSAL_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024),
+    private readonly root = process.env.CAUSEHOUND_QUARANTINE_DIR ?? path.join(process.cwd(), ".causehound", "quarantine"),
+    private readonly maxBytes = Number(process.env.CAUSEHOUND_MAX_ARTIFACT_BYTES ?? 100 * 1024 * 1024),
     private readonly shared?: PostgresCoordination
   ) {}
 
@@ -193,9 +193,9 @@ export class ArtifactQuarantine {
 
   private async postgres(): Promise<PostgresCoordination | null> {
     if (this.shared) return this.shared;
-    if (process.env.REPOCAUSAL_ARTIFACT_BACKEND === "file" || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+    if (process.env.CAUSEHOUND_ARTIFACT_BACKEND === "file" || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
     return coordination;
   }
 }

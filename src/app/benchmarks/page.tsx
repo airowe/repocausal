@@ -12,7 +12,7 @@ export default async function BenchmarksPage() {
     <div className="min-h-screen bg-canvas">
       <header className="flex h-12 items-center justify-between border-b border-line px-4">
         <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-2 text-[13px] font-semibold text-ink"><span className="flex size-6 items-center justify-center rounded border border-amber/30 bg-amber/10 text-amber"><ScanSearch className="size-3.5" /></span> RepoCausal</Link>
+          <Link href="/" className="flex items-center gap-2 text-[13px] font-semibold text-ink"><span className="flex size-6 items-center justify-center rounded border border-amber/30 bg-amber/10 text-amber"><ScanSearch className="size-3.5" /></span> Causehound</Link>
           <Link href="/" className="flex items-center gap-1.5 text-[11px] text-faint hover:text-muted"><ArrowLeft className="size-3" /> Investigation</Link>
         </div>
         <div className="flex items-center gap-2"><Badge variant="outline">Savant 1.4</Badge><Github className="size-4 text-faint" /></div>

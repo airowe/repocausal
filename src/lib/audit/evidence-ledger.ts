@@ -22,7 +22,7 @@ export type EvidenceLedgerEntry = z.infer<typeof EvidenceLedgerEntrySchema>;
 
 export const LedgerAttestationSchema = z.object({
   version: z.literal(1),
-  ledger: z.literal("repocausal-evidence"),
+  ledger: z.literal("causehound-evidence"),
   entries: z.number().int().nonnegative(),
   headSequence: z.number().int().positive(),
   headHash: z.string(),
@@ -39,8 +39,8 @@ export class EvidenceLedger {
   private readonly preferPostgres: boolean;
 
   constructor(file?: string) {
-    this.file = file ?? process.env.REPOCAUSAL_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".repocausal", "audit", "evidence-ledger.jsonl");
-    this.preferPostgres = Boolean(process.env.REPOCAUSAL_POSTGRES_URL) && !file && !process.env.REPOCAUSAL_EVIDENCE_LEDGER;
+    this.file = file ?? process.env.CAUSEHOUND_EVIDENCE_LEDGER ?? path.join(process.cwd(), ".causehound", "audit", "evidence-ledger.jsonl");
+    this.preferPostgres = Boolean(process.env.CAUSEHOUND_POSTGRES_URL) && !file && !process.env.CAUSEHOUND_EVIDENCE_LEDGER;
   }
 
   async append(input: { kind: string; actor: string; tenant: string; subject: string; payload: unknown }): Promise<EvidenceLedgerEntry> {
@@ -107,7 +107,7 @@ export class EvidenceLedger {
     if (!head) throw new Error("Evidence ledger is empty");
     const statement = {
       version: 1 as const,
-      ledger: "repocausal-evidence" as const,
+      ledger: "causehound-evidence" as const,
       entries: entries.length,
       headSequence: head.sequence,
       headHash: head.entryHash,
@@ -128,7 +128,7 @@ export class EvidenceLedger {
   private async postgres(): Promise<PostgresCoordination | null> {
     if (!this.preferPostgres) return null;
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
     return coordination;
   }
 }

@@ -33,13 +33,13 @@ export function deploymentPosture(env: RuntimeEnvironment = runtimeEnvironment()
     at: new Date().toISOString(),
     subqConfigured: Boolean(env.SUBQ_API_KEY),
     savantModel: env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4",
-    metadataStore: env.REPOCAUSAL_POSTGRES_URL ? "postgres" : "filesystem",
+    metadataStore: env.CAUSEHOUND_POSTGRES_URL ? "postgres" : "filesystem",
     region: region?.region ?? "invalid",
     regionLabel: region?.label ?? null,
     airGapped: isAirGapped(env),
     customerKeyConfigured,
     sso: { oidc, samlMetadata: saml },
-    webhookConfigured: Boolean(env.REPOCAUSAL_WEBHOOK_SECRET || env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS || env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET || env.REPOCAUSAL_SENTRY_CLIENT_SECRET)
+    webhookConfigured: Boolean(env.CAUSEHOUND_WEBHOOK_SECRET || env.CAUSEHOUND_TENANT_WEBHOOK_SECRETS || env.CAUSEHOUND_GITHUB_WEBHOOK_SECRET || env.CAUSEHOUND_SENTRY_CLIENT_SECRET)
   };
 }
 
@@ -47,21 +47,21 @@ export async function readinessSnapshot(env: RuntimeEnvironment = runtimeEnviron
   const checks: ReadinessCheck[] = [];
   checks.push(await measure("configuration", async () => {
     regionSettings(undefined, undefined, env);
-    if (env.REPOCAUSAL_CMK || env.REPOCAUSAL_CMK_FILE) DataCipher.fromEnvironment(env);
+    if (env.CAUSEHOUND_CMK || env.CAUSEHOUND_CMK_FILE) DataCipher.fromEnvironment(env);
     oidcConfigFromEnv(env);
     samlConfigFromEnv(env);
   }));
 
-  const postgresUrl = env.REPOCAUSAL_POSTGRES_URL;
+  const postgresUrl = env.CAUSEHOUND_POSTGRES_URL;
   if (postgresUrl) {
     const database = await measure("postgres", () => checkPostgres(postgresUrl));
     checks.push({ ...database, name: "incident-store" }, { ...database, name: "job-queue" }, { ...database, name: "coordination-store" });
   } else {
-    checks.push(await measure("incident-store", () => writableDirectory(env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox"))));
-    checks.push(await measure("job-queue", () => writableDirectory(env.REPOCAUSAL_JOB_DIR ?? path.join(process.cwd(), ".repocausal", "jobs"))));
+    checks.push(await measure("incident-store", () => writableDirectory(env.CAUSEHOUND_INBOX_DIR ?? path.join(process.cwd(), ".causehound", "inbox"))));
+    checks.push(await measure("job-queue", () => writableDirectory(env.CAUSEHOUND_JOB_DIR ?? path.join(process.cwd(), ".causehound", "jobs"))));
   }
-  checks.push(await measure("artifact-quarantine", () => writableDirectory(env.REPOCAUSAL_QUARANTINE_DIR ?? path.join(process.cwd(), ".repocausal", "quarantine"))));
-  if (!postgresUrl && env.REPOCAUSAL_SAML_CACHE_DIR) checks.push(await measure("saml-cache", () => writableDirectory(env.REPOCAUSAL_SAML_CACHE_DIR!)));
+  checks.push(await measure("artifact-quarantine", () => writableDirectory(env.CAUSEHOUND_QUARANTINE_DIR ?? path.join(process.cwd(), ".causehound", "quarantine"))));
+  if (!postgresUrl && env.CAUSEHOUND_SAML_CACHE_DIR) checks.push(await measure("saml-cache", () => writableDirectory(env.CAUSEHOUND_SAML_CACHE_DIR!)));
   return { ready: checks.every((check) => check.status === "ok"), checks };
 }
 

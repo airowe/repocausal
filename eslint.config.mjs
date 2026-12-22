@@ -12,6 +12,6 @@ export default defineConfig([
     "build/**",
     "next-env.d.ts",
     "benchmarks/**/repo/**",
-    ".repocausal/**"
+    ".causehound/**"
   ])
 ]);

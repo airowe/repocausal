@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("causal memory", () => {
   it("ranks similar incidents, isolates tenants, and deduplicates by response", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-memory-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-memory-"));
     tempDirs.push(root);
     const memory = new CausalMemory(path.join(root, "memory.json"));
     const cache = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));
@@ -28,7 +28,7 @@ describe("causal memory", () => {
   });
 
   it("serializes concurrent remembers so one writer cannot erase another", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-memory-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-memory-"));
     tempDirs.push(root);
     const memory = new CausalMemory(path.join(root, "memory.json"));
     const base = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));

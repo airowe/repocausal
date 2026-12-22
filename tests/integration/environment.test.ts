@@ -9,14 +9,14 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("test environments", () => {
   it("creates an isolated checkout, records red/green evidence, and can be destroyed", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-env-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-"));
     tempDirs.push(root);
     const manager = new TestEnvironmentManager(root);
     const patch = await fs.readFile("benchmarks/RC-02-cache-invalidation/fix.patch", "utf8");
     const record = await manager.redGreen({
       repositoryPath: "benchmarks/RC-02-cache-invalidation/repo",
       patch,
-      testCommand: 'node node_modules/vitest/vitest.mjs run --config "$REPOCAUSAL_PROJECT_ROOT/vitest.benchmark.config.ts" --root . --reporter=dot',
+      testCommand: 'node node_modules/vitest/vitest.mjs run --config "$CAUSEHOUND_PROJECT_ROOT/vitest.benchmark.config.ts" --root . --reporter=dot',
       timeoutMs: 60_000
     });
     expect(record.status).toBe("verified");
@@ -32,7 +32,7 @@ describe("test environments", () => {
   }, 60_000);
 
   it("does not copy git metadata into the isolated checkout", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-env-no-git-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-no-git-"));
     tempDirs.push(root);
     const source = path.join(root, "source");
     await fs.mkdir(path.join(source, ".git"), { recursive: true });

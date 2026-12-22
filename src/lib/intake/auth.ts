@@ -7,15 +7,15 @@ interface TenantSecret { tenant: string; secret: string }
 
 export function verifyWebhookAuthorization(headers: Headers, rawBody?: string): WebhookAuthorization {
   const githubSignature = headers.get("x-hub-signature-256");
-  if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", process.env.REPOCAUSAL_GITHUB_WEBHOOK_SECRET));
+  if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", process.env.CAUSEHOUND_GITHUB_WEBHOOK_SECRET));
 
   const sentrySignature = headers.get("sentry-hook-signature");
-  if (sentrySignature) return withRequestedTenant(headers, verifyVendor("sentry", sentrySignature, rawBody, "Sentry", process.env.REPOCAUSAL_SENTRY_CLIENT_SECRET));
+  if (sentrySignature) return withRequestedTenant(headers, verifyVendor("sentry", sentrySignature, rawBody, "Sentry", process.env.CAUSEHOUND_SENTRY_CLIENT_SECRET));
 
-  const source = normalizeSource(headers.get("x-repocausal-source") ?? "generic");
-  const genericSignature = headers.get("x-repocausal-signature");
+  const source = normalizeSource(headers.get("x-causehound-source") ?? "generic");
+  const genericSignature = headers.get("x-causehound-signature");
   if (genericSignature) {
-    const secret = secretList(process.env[`REPOCAUSAL_${source.toUpperCase().replaceAll("-", "_")}_WEBHOOK_SECRET`]);
+    const secret = secretList(process.env[`CAUSEHOUND_${source.toUpperCase().replaceAll("-", "_")}_WEBHOOK_SECRET`]);
     return withRequestedTenant(headers, verifyVendor(source, genericSignature.replace(/^sha256=/i, ""), rawBody, `${source} webhook`, secret.join(",")));
   }
 
@@ -40,15 +40,15 @@ function verifyVendor(source: string, providedHex: string, rawBody: string | und
 }
 
 function verifyBearer(headers: Headers): WebhookAuthorization {
-  const source = normalizeSource(headers.get("x-repocausal-source") ?? "generic");
+  const source = normalizeSource(headers.get("x-causehound-source") ?? "generic");
   const credentials = credentialResult(source);
   if (!credentials.ok) return credentials;
-  const shared = secretList(process.env.REPOCAUSAL_WEBHOOK_SECRET).map((secret) => ({ tenant: defaultTenant(), secret }));
+  const shared = secretList(process.env.CAUSEHOUND_WEBHOOK_SECRET).map((secret) => ({ tenant: defaultTenant(), secret }));
   const candidates = [...credentials.entries, ...shared];
   if (candidates.length === 0) return { ok: false, status: 503, error: "Webhook ingestion is not configured." };
   const authorization = headers.get("authorization") ?? "";
   const bearer = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
-  const provided = headers.get("x-repocausal-secret")?.trim() || bearer;
+  const provided = headers.get("x-causehound-secret")?.trim() || bearer;
   if (!provided) return { ok: false, status: 401, error: "Missing webhook credential." };
   const matched = [...new Set(candidates.filter((entry) => constantEqual(provided, entry.secret)).map((entry) => entry.tenant))];
   if (matched.length > 1) return { ok: false, status: 503, error: "Webhook credential is assigned to multiple tenants." };
@@ -59,7 +59,7 @@ function verifyBearer(headers: Headers): WebhookAuthorization {
 
 function withRequestedTenant(headers: Headers, authorization: WebhookAuthorization): WebhookAuthorization {
   if (!authorization.ok) return authorization;
-  const requested = headers.get("x-repocausal-tenant")?.trim();
+  const requested = headers.get("x-causehound-tenant")?.trim();
   if (requested && requested !== authorization.tenant) {
     return { ok: false, status: 403, error: "Webhook credential is not authorized for the requested tenant." };
   }
@@ -82,7 +82,7 @@ function credentialResult(source: string): { ok: true; entries: TenantSecret[] }
 }
 
 function tenantSecrets(source: string): TenantSecret[] {
-  const raw = process.env.REPOCAUSAL_TENANT_WEBHOOK_SECRETS;
+  const raw = process.env.CAUSEHOUND_TENANT_WEBHOOK_SECRETS;
   if (!raw) return [];
   const parsed = JSON.parse(raw) as unknown;
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Tenant webhook secrets must be an object");
@@ -110,7 +110,7 @@ function addTenantSecrets(entries: TenantSecret[], tenant: string, value: unknow
 }
 
 function defaultTenant(): string {
-  return process.env.REPOCAUSAL_TENANT_ID?.trim() || "default";
+  return process.env.CAUSEHOUND_TENANT_ID?.trim() || "default";
 }
 
 function hmacMatches(body: string, secret: string, providedHex: string): boolean {

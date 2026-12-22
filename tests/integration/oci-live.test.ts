@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultGateway } from "@/lib/execution/adapters";
 import { expectExecutionEvidence } from "../contracts/provider-contract";
 
-const enabled = process.env.REPOCAUSAL_DOCKER_CONTRACT === "1";
+const enabled = process.env.CAUSEHOUND_DOCKER_CONTRACT === "1";
 
 describe.skipIf(!enabled)("live OCI provider contract", () => {
   it("runs a command in a restricted container and cleans up", async () => {

@@ -13,42 +13,42 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const token = process.env.REPOCAUSAL_METRICS_TOKEN;
+  const token = process.env.CAUSEHOUND_METRICS_TOKEN;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
   const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), createDefaultGateway().providers(), loadTenantPolicies()]);
   const tenantControls = Object.fromEntries(await Promise.all(Object.keys(policies).map(async (tenant) => [tenant, await getQueueControl(tenant)] as const)));
   const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
   const samples: MetricSample[] = [
-    { name: "repocausal_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
-    { name: "repocausal_air_gapped", help: "Whether air-gapped mode is enabled.", type: "gauge", value: isAirGapped() ? 1 : 0 },
-    { name: "repocausal_huse_queue_paused", help: "Whether the Huse queue is paused globally.", type: "gauge", value: control.paused ? 1 : 0 },
+    { name: "causehound_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
+    { name: "causehound_air_gapped", help: "Whether air-gapped mode is enabled.", type: "gauge", value: isAirGapped() ? 1 : 0 },
+    { name: "causehound_huse_queue_paused", help: "Whether the Huse queue is paused globally.", type: "gauge", value: control.paused ? 1 : 0 },
     ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.status])).map(([key, value]) => {
       const [tenant, status] = key.split("\0");
-      return { name: "repocausal_incidents", help: "Stored incidents.", type: "gauge" as const, labels: { tenant, status }, value };
+      return { name: "causehound_incidents", help: "Stored incidents.", type: "gauge" as const, labels: { tenant, status }, value };
     }),
     ...Object.entries(countBy(jobs, (job) => [job.tenant, job.status])).map(([key, value]) => {
       const [tenant, status] = key.split("\0");
-      return { name: "repocausal_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
+      return { name: "causehound_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
     }),
     ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.source])).map(([key, value]) => {
       const [tenant, source] = key.split("\0");
-      return { name: "repocausal_incidents_by_source", help: "Stored incidents by intake source.", type: "gauge" as const, labels: { tenant, source }, value };
+      return { name: "causehound_incidents_by_source", help: "Stored incidents by intake source.", type: "gauge" as const, labels: { tenant, source }, value };
     }),
     ...Object.entries(oldestJobAgeSeconds(jobs)).map(([tenant, value]) => ({
-      name: "repocausal_huse_oldest_job_age_seconds", help: "Age of the oldest queued or running job.", type: "gauge" as const, labels: { tenant }, value
+      name: "causehound_huse_oldest_job_age_seconds", help: "Age of the oldest queued or running job.", type: "gauge" as const, labels: { tenant }, value
     })),
     ...Object.entries(approvalWaitMetrics(jobs).counts).map(([tenant, value]) => ({
-      name: "repocausal_huse_approval_waiting", help: "Jobs waiting for human approval.", type: "gauge" as const, labels: { tenant }, value
+      name: "causehound_huse_approval_waiting", help: "Jobs waiting for human approval.", type: "gauge" as const, labels: { tenant }, value
     })),
     ...Object.entries(approvalWaitMetrics(jobs).oldestSeconds).map(([tenant, value]) => ({
-      name: "repocausal_huse_oldest_approval_age_seconds", help: "Age of the oldest job waiting for approval.", type: "gauge" as const, labels: { tenant }, value
+      name: "causehound_huse_oldest_approval_age_seconds", help: "Age of the oldest job waiting for approval.", type: "gauge" as const, labels: { tenant }, value
     })),
     ...providerAvailabilitySamples(providers).map((sample) => ({
-      name: "repocausal_provider_available", help: "Whether an execution provider is available.", type: "gauge" as const, labels: { provider: sample.provider, isolation: sample.isolation }, value: sample.available
+      name: "causehound_provider_available", help: "Whether an execution provider is available.", type: "gauge" as const, labels: { provider: sample.provider, isolation: sample.isolation }, value: sample.available
     })),
     ...tenantPauseSamples(tenantControls).map((sample) => ({
-      name: "repocausal_huse_tenant_queue_paused", help: "Whether a tenant Huse queue is paused.", type: "gauge" as const, labels: { tenant: sample.tenant }, value: sample.paused
+      name: "causehound_huse_tenant_queue_paused", help: "Whether a tenant Huse queue is paused.", type: "gauge" as const, labels: { tenant: sample.tenant }, value: sample.paused
     }))
   ];
   return new Response(formatPrometheus(samples), {

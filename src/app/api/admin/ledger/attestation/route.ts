@@ -11,10 +11,10 @@ export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-  const privateKey = process.env.REPOCAUSAL_LEDGER_SIGNING_KEY;
+  const privateKey = process.env.CAUSEHOUND_LEDGER_SIGNING_KEY;
   if (!privateKey) return NextResponse.json({ error: "Evidence signing key is not configured." }, { status: 503 });
   try {
     const attestation = await new EvidenceLedger().exportAttestation({ privateKey, signer: session.sub });
-    return new NextResponse(JSON.stringify(attestation, null, 2), { headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="repocausal-evidence-attestation.json"' } });
+    return new NextResponse(JSON.stringify(attestation, null, 2), { headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="causehound-evidence-attestation.json"' } });
   } catch (error) { return apiErrorResponse(error, { status: 409, code: "ATTESTATION_FAILED", message: "Evidence attestation could not be created." }); }
 }

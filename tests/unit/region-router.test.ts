@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveRegionRedirect } from "@/lib/runtime/region-router";
 
-const env = { REPOCAUSAL_REGION_ROUTING: "redirect", REPOCAUSAL_REGION_HOSTS: JSON.stringify({ us: "us.example.com", eu: "eu.example.com" }), REPOCAUSAL_HOST_ALIASES: "", REPOCAUSAL_HOST_REGION_ALIASES: JSON.stringify({ "app.example.com": "eu", "eu.example.com": "eu" }) };
+const env = { CAUSEHOUND_REGION_ROUTING: "redirect", CAUSEHOUND_REGION_HOSTS: JSON.stringify({ us: "us.example.com", eu: "eu.example.com" }), CAUSEHOUND_HOST_ALIASES: "", CAUSEHOUND_HOST_REGION_ALIASES: JSON.stringify({ "app.example.com": "eu", "eu.example.com": "eu" }) };
 
 describe("region request routing", () => {
   it("redirects an aliased host to its canonical regional host", () => {
@@ -14,6 +14,6 @@ describe("region request routing", () => {
     expect(resolveRegionRedirect({ url: new URL("https://other.example.com/inbox"), method: "GET", env })).toBeNull();
   });
   it("stays disabled unless redirect routing is enabled", () => {
-    expect(resolveRegionRedirect({ url: new URL("https://app.example.com/inbox"), method: "GET", env: { ...env, REPOCAUSAL_REGION_ROUTING: "off" } })).toBeNull();
+    expect(resolveRegionRedirect({ url: new URL("https://app.example.com/inbox"), method: "GET", env: { ...env, CAUSEHOUND_REGION_ROUTING: "off" } })).toBeNull();
   });
 });

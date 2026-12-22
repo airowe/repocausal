@@ -5,7 +5,7 @@ import { getSqlClient } from "@/lib/db/postgres";
 const migrated = new Set<string>();
 
 export async function getJobQueue(): Promise<DurableJobQueue> {
-  const url = process.env.REPOCAUSAL_POSTGRES_URL;
+  const url = process.env.CAUSEHOUND_POSTGRES_URL;
   if (!url) return new FileJobQueue();
   const client = await getSqlClient(url);
   if (!client) return new FileJobQueue();

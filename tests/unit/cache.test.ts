@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("file analysis cache", () => {
   it("round-trips a record and rejects path-like keys", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cache-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-cache-"));
     tempDirs.push(root);
     const cache = new FileAnalysisCache(root);
     const key = "a".repeat(64);
@@ -55,7 +55,7 @@ describe("PostgreSQL analysis cache", () => {
 
 describe("analysis cache factory and JSON helpers", () => {
   it("round-trips JSON files through the shared helper", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-json-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-json-"));
     tempDirs.push(root);
     const target = path.join(root, "nested", "state.json");
     await writeJsonFile(target, { version: 1, ok: true });
@@ -63,25 +63,25 @@ describe("analysis cache factory and JSON helpers", () => {
   });
 
   it("selects file storage locally or by override, and PostgreSQL with migration when configured", async () => {
-    const previous = { url: process.env.REPOCAUSAL_POSTGRES_URL, dir: process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR };
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cache-factory-"));
+    const previous = { url: process.env.CAUSEHOUND_POSTGRES_URL, dir: process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR };
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-cache-factory-"));
     tempDirs.push(root);
     const migrate = vi.fn(async () => undefined);
     const spy = vi.spyOn(PostgresCoordination, "fromEnvironment").mockResolvedValue({ migrate } as unknown as PostgresCoordination);
     try {
-      delete process.env.REPOCAUSAL_POSTGRES_URL;
-      delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR;
+      delete process.env.CAUSEHOUND_POSTGRES_URL;
+      delete process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR;
       expect(await getAnalysisCache()).toBeInstanceOf(FileAnalysisCache);
-      process.env.REPOCAUSAL_POSTGRES_URL = "postgres://db/app";
-      process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR = root;
+      process.env.CAUSEHOUND_POSTGRES_URL = "postgres://db/app";
+      process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR = root;
       expect(await getAnalysisCache()).toBeInstanceOf(FileAnalysisCache);
-      delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR;
+      delete process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR;
       expect(await getAnalysisCache()).toBeInstanceOf(PostgresAnalysisCache);
       expect(migrate).toHaveBeenCalledWith("postgres://db/app");
     } finally {
       spy.mockRestore();
-      if (previous.url === undefined) delete process.env.REPOCAUSAL_POSTGRES_URL; else process.env.REPOCAUSAL_POSTGRES_URL = previous.url;
-      if (previous.dir === undefined) delete process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR; else process.env.REPOCAUSAL_ANALYSIS_CACHE_DIR = previous.dir;
+      if (previous.url === undefined) delete process.env.CAUSEHOUND_POSTGRES_URL; else process.env.CAUSEHOUND_POSTGRES_URL = previous.url;
+      if (previous.dir === undefined) delete process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR; else process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR = previous.dir;
     }
   });
 });

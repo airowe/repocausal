@@ -9,22 +9,22 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("authorized debug paths", () => {
   it("accepts an existing file inside the root and rejects traversal", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-debug-path-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-debug-path-"));
     tempDirs.push(root);
     await fs.writeFile(path.join(root, "symbols.txt"), "symbols");
     expect(await authorizedDebugPath("symbols.txt", root)).toBe(await fs.realpath(path.join(root, "symbols.txt")));
     await expect(authorizedDebugPath("../outside.txt", root)).rejects.toThrow("outside");
   });
   it("fails closed when no debug root is configured", async () => {
-    const previousDebug = process.env.REPOCAUSAL_DEBUG_ROOT;
-    const previousRoot = process.env.REPOCAUSAL_ROOT;
-    delete process.env.REPOCAUSAL_DEBUG_ROOT;
-    delete process.env.REPOCAUSAL_ROOT;
+    const previousDebug = process.env.CAUSEHOUND_DEBUG_ROOT;
+    const previousRoot = process.env.CAUSEHOUND_ROOT;
+    delete process.env.CAUSEHOUND_DEBUG_ROOT;
+    delete process.env.CAUSEHOUND_ROOT;
     try {
       await expect(authorizedDebugPath("symbols.txt")).rejects.toThrow("is required");
     } finally {
-      if (previousDebug === undefined) delete process.env.REPOCAUSAL_DEBUG_ROOT; else process.env.REPOCAUSAL_DEBUG_ROOT = previousDebug;
-      if (previousRoot === undefined) delete process.env.REPOCAUSAL_ROOT; else process.env.REPOCAUSAL_ROOT = previousRoot;
+      if (previousDebug === undefined) delete process.env.CAUSEHOUND_DEBUG_ROOT; else process.env.CAUSEHOUND_DEBUG_ROOT = previousDebug;
+      if (previousRoot === undefined) delete process.env.CAUSEHOUND_ROOT; else process.env.CAUSEHOUND_ROOT = previousRoot;
     }
   });
 });

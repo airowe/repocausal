@@ -6,15 +6,15 @@ import { getIncidentStore } from "@/lib/intake/store-factory";
 import { normalizeIncident } from "@/lib/intake/normalize";
 
 let root = "";
-const previous = { regions: process.env.REPOCAUSAL_REGIONS, tenants: process.env.REPOCAUSAL_TENANT_REGIONS, pg: process.env.REPOCAUSAL_POSTGRES_URL };
+const previous = { regions: process.env.CAUSEHOUND_REGIONS, tenants: process.env.CAUSEHOUND_TENANT_REGIONS, pg: process.env.CAUSEHOUND_POSTGRES_URL };
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-regions-"));
-  delete process.env.REPOCAUSAL_POSTGRES_URL;
-  process.env.REPOCAUSAL_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: path.join(root, "us") }, eu: { inboxDir: path.join(root, "eu") } } });
-  process.env.REPOCAUSAL_TENANT_REGIONS = JSON.stringify({ acme: "eu" });
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-regions-"));
+  delete process.env.CAUSEHOUND_POSTGRES_URL;
+  process.env.CAUSEHOUND_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: path.join(root, "us") }, eu: { inboxDir: path.join(root, "eu") } } });
+  process.env.CAUSEHOUND_TENANT_REGIONS = JSON.stringify({ acme: "eu" });
 });
 afterEach(async () => {
-  for (const [key, value] of Object.entries({ REPOCAUSAL_REGIONS: previous.regions, REPOCAUSAL_TENANT_REGIONS: previous.tenants, REPOCAUSAL_POSTGRES_URL: previous.pg })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  for (const [key, value] of Object.entries({ CAUSEHOUND_REGIONS: previous.regions, CAUSEHOUND_TENANT_REGIONS: previous.tenants, CAUSEHOUND_POSTGRES_URL: previous.pg })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
   await fs.rm(root, { recursive: true, force: true });
 });
 

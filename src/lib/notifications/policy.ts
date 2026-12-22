@@ -53,7 +53,7 @@ export function evaluateNotificationPolicy(input: {
   return { decision: "notify", matchedRuleId: rule.id, sinkIds, reasons };
 }
 
-export function loadNotificationPolicy(value = process.env.REPOCAUSAL_NOTIFICATION_POLICY): NotificationPolicy {
+export function loadNotificationPolicy(value = process.env.CAUSEHOUND_NOTIFICATION_POLICY): NotificationPolicy {
   if (!value) return { defaultAction: "notify", rules: [] };
   return NotificationPolicySchema.parse(JSON.parse(value));
 }

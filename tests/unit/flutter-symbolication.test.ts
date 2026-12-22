@@ -19,7 +19,7 @@ class FakeRunner implements CommandRunner {
 
 describe("Flutter symbolication", () => {
   it("uses a private stack file and returns symbolized frames", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-flutter-test-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-flutter-test-"));
     tempDirs.push(root);
     const symbols = path.join(root, "app.android-arm64.symbols");
     await fs.writeFile(symbols, "symbols");
@@ -31,7 +31,7 @@ describe("Flutter symbolication", () => {
   });
 
   it("rejects an empty stack and a failed flutter process", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-flutter-test-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-flutter-test-"));
     tempDirs.push(root);
     const symbols = path.join(root, "symbols");
     await fs.writeFile(symbols, "symbols");

@@ -68,7 +68,7 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
           text: {
             format: {
               type: "json_schema",
-              name: "repocausal_analysis",
+              name: "causehound_analysis",
               strict: true,
               schema: MODEL_ANALYSIS_JSON_SCHEMA
             }

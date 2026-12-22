@@ -13,7 +13,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("rollback simulation", () => {
   it("reverts a failing commit in isolation and verifies the test turns green", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rollback-test-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rollback-test-"));
     tempDirs.push(root);
     const repo = path.join(root, "repo");
     await execute("git", ["init", repo]);
@@ -75,7 +75,7 @@ describe("rollback simulation", () => {
   });
 
   it("marks a revert whose regression still fails after rollback", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rollback-failed-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rollback-failed-"));
     tempDirs.push(root);
     const repo = path.join(root, "repo");
     await execute("git", ["init", repo]);

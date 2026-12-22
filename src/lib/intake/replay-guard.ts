@@ -7,8 +7,8 @@ export interface ReplayGuard { checkAndRemember(key: string): Promise<{ duplicat
 
 export class FileReplayGuard implements ReplayGuard {
   constructor(
-    private readonly root = process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR ?? path.join(process.cwd(), ".repocausal", "webhook-replays"),
-    private readonly ttlMs = Number(process.env.REPOCAUSAL_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000),
+    private readonly root = process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR ?? path.join(process.cwd(), ".causehound", "webhook-replays"),
+    private readonly ttlMs = Number(process.env.CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000),
     private readonly now: () => number = Date.now
   ) {}
 
@@ -44,9 +44,9 @@ class PostgresReplayGuard implements ReplayGuard {
 }
 
 export async function createReplayGuard(): Promise<ReplayGuard> {
-  if (!process.env.REPOCAUSAL_POSTGRES_URL) return new FileReplayGuard();
+  if (!process.env.CAUSEHOUND_POSTGRES_URL) return new FileReplayGuard();
   const coordination = await PostgresCoordination.fromEnvironment();
   if (!coordination) return new FileReplayGuard();
-  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
-  return new PostgresReplayGuard(coordination, Number(process.env.REPOCAUSAL_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000));
+  await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
+  return new PostgresReplayGuard(coordination, Number(process.env.CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS ?? 10 * 60_000));
 }

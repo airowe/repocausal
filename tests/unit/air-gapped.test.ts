@@ -8,20 +8,20 @@ class FakeRunner implements CommandRunner {
   async run(): Promise<CommandResult> { return { exitCode: 0, stdout: "{}", stderr: "", durationMs: 1 }; }
 }
 
-const previous = process.env.REPOCAUSAL_AIR_GAPPED;
-afterEach(() => { if (previous === undefined) delete process.env.REPOCAUSAL_AIR_GAPPED; else process.env.REPOCAUSAL_AIR_GAPPED = previous; });
+const previous = process.env.CAUSEHOUND_AIR_GAPPED;
+afterEach(() => { if (previous === undefined) delete process.env.CAUSEHOUND_AIR_GAPPED; else process.env.CAUSEHOUND_AIR_GAPPED = previous; });
 
 describe("air-gapped policy", () => {
   it("disables notification sinks", () => {
-    process.env.REPOCAUSAL_AIR_GAPPED = "1";
-    process.env.REPOCAUSAL_SLACK_WEBHOOK_URL = "https://hooks.example/slack";
+    process.env.CAUSEHOUND_AIR_GAPPED = "1";
+    process.env.CAUSEHOUND_SLACK_WEBHOOK_URL = "https://hooks.example/slack";
     expect(isAirGapped()).toBe(true);
     expect(sinksFromEnvironment()).toEqual([]);
-    delete process.env.REPOCAUSAL_SLACK_WEBHOOK_URL;
+    delete process.env.CAUSEHOUND_SLACK_WEBHOOK_URL;
   });
 
   it("rejects external providers even when external consent is supplied", async () => {
-    process.env.REPOCAUSAL_AIR_GAPPED = "1";
+    process.env.CAUSEHOUND_AIR_GAPPED = "1";
     await expect(createDefaultGateway(new FakeRunner()).execute({
       providerId: "revyl",
       repositoryPath: process.cwd(),

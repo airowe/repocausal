@@ -149,7 +149,7 @@ export async function buildFixtureAnalysisFromManifest(manifest: BenchmarkCaseMa
       analysisMode: "full-context",
       model: "curated-fixture",
       promptVersion: "fixture.v1",
-      schemaVersion: "repocausal.analysis.v1",
+      schemaVersion: "causehound.analysis.v1",
       generatedAt: new Date().toISOString(),
       responseHash: sha256(fixtureBody),
       cacheKey: null,

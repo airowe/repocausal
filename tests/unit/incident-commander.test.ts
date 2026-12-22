@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("incident commander", () => {
   it("persists stage transitions through the durable queue", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-commander-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const commander = new IncidentCommander(queue, {
@@ -31,13 +31,13 @@ describe("incident commander", () => {
   });
 
   it("routes approval outcomes and rejects invalid jumps", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-commander-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const approval = new IncidentCommander(queue, { received: async () => ({ action: "approval", reason: "publish" }) });
     await approval.start({ tenant: "acme", incidentId: "inc-2" });
     expect((await approval.runOnce()).outcome).toBe("approval");
-    const invalidRoot = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-invalid-"));
+    const invalidRoot = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-commander-invalid-"));
     tempDirs.push(invalidRoot);
     const invalid = new IncidentCommander(new FileJobQueue(invalidRoot), { received: async () => ({ action: "advance", nextStage: "resolved" }) });
     await invalid.start({ tenant: "acme", incidentId: "inc-3" });
@@ -47,7 +47,7 @@ describe("incident commander", () => {
   });
 
   it("does not approve canceled approval jobs and reuses an active publishing job", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-commander-approve-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-commander-approve-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const commander = new IncidentCommander(queue, {});

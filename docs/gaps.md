@@ -40,7 +40,7 @@ Audited December 20, 2026 against the roadmap and the current test suite.
 
 ## Testing gaps
 
-- One opt-in live OCI test is skipped without `REPOCAUSAL_DOCKER_CONTRACT=1`.
+- One opt-in live OCI test is skipped without `CAUSEHOUND_DOCKER_CONTRACT=1`.
 - External provider adapters are tested with fake runners or fake HTTP.
 - No load test, soak test or chaos test.
 - Tenant isolation is tested in filesystem, embedded PostgreSQL and live local PostgreSQL stores.

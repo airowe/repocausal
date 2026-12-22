@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
-  <title id="title">RepoCausal causal investigation flow</title>
+  <title id="title">Causehound causal investigation flow</title>
   <desc id="desc">Signals enter the inbox, become a deterministic context package, are analyzed by Savant, verified against source, reviewed by Huse, and prepared for a pull request and human approval.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d6676"/></marker>
   </defs>
   <rect width="1200" height="520" fill="#07090c"/>
   <text x="56" y="58" fill="#e7eaf0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="26" font-weight="600">From signal to verified repair</text>
-  <text x="56" y="84" fill="#8b95a7" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14">RepoCausal keeps the causal claim, context receipt and test evidence connected.</text>
+  <text x="56" y="84" fill="#8b95a7" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14">Causehound keeps the causal claim, context receipt and test evidence connected.</text>
   <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
     <g><rect x="48" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="68" y="164" fill="#d9ad63" font-size="12" font-weight="600">SIGNALS</text><text x="68" y="188" fill="#c7ced9" font-size="13">Sentry · Slack · crash</text><text x="68" y="206" fill="#8b95a7" font-size="11">Datadog · GitHub · OTel</text></g>
     <g><rect x="260" y="132" width="172" height="86" rx="10" fill="#0b0e13" stroke="#1b212b"/><text x="280" y="164" fill="#69b7d6" font-size="12" font-weight="600">INBOX</text><text x="280" y="188" fill="#c7ced9" font-size="13">Normalize · dedupe</text><text x="280" y="206" fill="#8b95a7" font-size="11">tenant-scoped triage</text></g>

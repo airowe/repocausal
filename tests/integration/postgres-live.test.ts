@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
 import { normalizeIncident } from "@/lib/intake/normalize";
 
-const connectionString = process.env.REPOCAUSAL_TEST_POSTGRES_URL;
+const connectionString = process.env.CAUSEHOUND_TEST_POSTGRES_URL;
 const tenant = `live-${process.pid}-${Date.now()}`;
 
 describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
@@ -23,12 +23,12 @@ describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
       expect(await store.exportTenant(tenant)).toHaveLength(1);
       const deleted = await store.deleteTenant(tenant, "live-test");
       expect(deleted.deleted).toBe(1);
-      expect(deleted.archivePath).toContain("repocausal_tenant_archives");
+      expect(deleted.archivePath).toContain("causehound_tenant_archives");
       expect(await store.exportTenant(tenant)).toHaveLength(0);
     } finally {
-      await pool.query("DELETE FROM repocausal_incidents WHERE tenant=$1", [tenant]);
-      await pool.query("DELETE FROM repocausal_tenant_archives WHERE tenant=$1", [tenant]);
-      await pool.query("DELETE FROM repocausal_audit_tenant_deletions WHERE tenant=$1", [tenant]);
+      await pool.query("DELETE FROM causehound_incidents WHERE tenant=$1", [tenant]);
+      await pool.query("DELETE FROM causehound_tenant_archives WHERE tenant=$1", [tenant]);
+      await pool.query("DELETE FROM causehound_audit_tenant_deletions WHERE tenant=$1", [tenant]);
       await pool.end();
     }
   }, 30_000);

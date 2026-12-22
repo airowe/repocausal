@@ -45,7 +45,7 @@ describe("analysis service fail-closed branches", () => {
 });
 
 async function fixture(): Promise<{ repo: string; cache: FileAnalysisCache }> {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-analysis-branches-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-analysis-branches-"));
   tempDirs.push(root);
   const repo = path.join(root, "repo");
   await fs.mkdir(path.join(repo, "src"), { recursive: true });

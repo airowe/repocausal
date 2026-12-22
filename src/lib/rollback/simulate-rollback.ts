@@ -27,7 +27,7 @@ export async function simulateRollback(input: {
   if (!/^[a-f0-9]{7,64}$/i.test(input.commit)) throw new Error("Invalid commit SHA");
   if (!input.testCommand.trim()) throw new Error("A trusted test command is required");
   const runner = input.runner ?? nodeCommandRunner;
-  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-rollback-"));
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rollback-"));
   const checkout = path.join(scratch, "repo");
   try {
     await must(runner, "git", ["clone", "--no-hardlinks", path.resolve(input.repositoryPath), checkout], scratch);

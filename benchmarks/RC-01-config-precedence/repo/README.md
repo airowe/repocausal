@@ -1,3 +1,3 @@
 # Atlas Gateway Fixture
 
-A small service configuration package used by RepoCausal benchmark RC-01.
+A small service configuration package used by Causehound benchmark RC-01.

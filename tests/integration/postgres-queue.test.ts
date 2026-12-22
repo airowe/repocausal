@@ -16,10 +16,10 @@ const row = { id: "12345678-1234-1234-1234-123456789abc", type: "commander", ten
 
 describe("PostgreSQL job queue", () => {
   it("declares the schema and enqueues with a generated UUID", async () => {
-    const sql = new FakeSql((text) => text.includes("INSERT INTO repocausal_jobs") ? [{ ...row, status: "queued", attempts: 0 }] : []);
+    const sql = new FakeSql((text) => text.includes("INSERT INTO causehound_jobs") ? [{ ...row, status: "queued", attempts: 0 }] : []);
     const job = await new PostgresJobQueue(sql).enqueue({ type: "commander", tenant: "acme", payload: { stage: "received" } });
     expect(job.status).toBe("queued");
-    expect(POSTGRES_JOB_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS repocausal_jobs");
+    expect(POSTGRES_JOB_SCHEMA).toContain("CREATE TABLE IF NOT EXISTS causehound_jobs");
     expect(sql.calls[0].values?.[2]).toBe("acme");
   });
 
@@ -36,7 +36,7 @@ describe("PostgreSQL job queue", () => {
   });
 
   it("prunes terminal jobs by age", async () => {
-    const sql = new FakeSql((text) => text.includes("DELETE FROM repocausal_jobs") ? [{ id: row.id }] : []);
+    const sql = new FakeSql((text) => text.includes("DELETE FROM causehound_jobs") ? [{ id: row.id }] : []);
     expect(await new PostgresJobQueue(sql).pruneCompleted(30)).toBe(1);
     expect(sql.calls[0].text).toContain("status IN ('succeeded','dead')");
     expect(sql.calls[0].values).toEqual([30]);

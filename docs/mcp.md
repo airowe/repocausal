@@ -1,6 +1,6 @@
 # MCP integration
 
-The RepoCausal MCP server exposes local repository and evidence tools over stdio.
+The Causehound MCP server exposes local repository and evidence tools over stdio.
 
 ```bash
 pnpm build:cli
@@ -20,12 +20,12 @@ Use a stdio MCP server entry appropriate for your client. A generic command conf
 ```json
 {
   "mcpServers": {
-    "repocausal": {
+    "causehound": {
       "command": "node",
-      "args": ["/absolute/path/to/repocausal/dist/cli.js", "mcp", "serve"],
+      "args": ["/absolute/path/to/causehound/dist/cli.js", "mcp", "serve"],
       "env": {
-        "REPOCAUSAL_ROOT": "/absolute/path/to/authorized/repositories",
-        "REPOCAUSAL_TENANT_ID": "default"
+        "CAUSEHOUND_ROOT": "/absolute/path/to/authorized/repositories",
+        "CAUSEHOUND_TENANT_ID": "default"
       }
     }
   }
@@ -44,6 +44,6 @@ Use a stdio MCP server entry appropriate for your client. A generic command conf
 
 ## Security boundary
 
-Repository and manifest paths must resolve inside `REPOCAUSAL_ROOT`, or the working directory when it is unset. The MCP server does not accept arbitrary shell commands. Provider listing may inspect local CLI availability, but tools do not send repository content externally. Notification writes and external provider execution are outside this MCP surface.
+Repository and manifest paths must resolve inside `CAUSEHOUND_ROOT`, or the working directory when it is unset. The MCP server does not accept arbitrary shell commands. Provider listing may inspect local CLI availability, but tools do not send repository content externally. Notification writes and external provider execution are outside this MCP surface.
 
 Use a dedicated low-privilege operating-system account when exposing MCP tools to an autonomous client.

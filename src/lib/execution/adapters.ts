@@ -55,7 +55,7 @@ export class LocalCheckoutAdapter extends BaseAdapter {
       provider: { id: this.descriptor.id, label: this.descriptor.label, kind: this.descriptor.kind, isolation: this.descriptor.isolation },
       status: record.status === "verified" ? "verified" : "failed",
       steps: record.evidence.map((item) => ({ phase: item.phase, command: [item.command], exitCode: item.exitCode, durationMs: item.durationMs, stdout: item.stdout, stderr: item.stderr })),
-      artifacts: [{ name: "metadata", path: path.join(root || path.join(process.cwd(), ".repocausal", "environments"), record.id, "metadata.json"), url: null, digest: record.repositoryHash }],
+      artifacts: [{ name: "metadata", path: path.join(root || path.join(process.cwd(), ".causehound", "environments"), record.id, "metadata.json"), url: null, digest: record.repositoryHash }],
       startedAt: record.createdAt,
       completedAt: new Date().toISOString(),
       cleanup: "not-required",
@@ -152,13 +152,13 @@ export class OciContainerAdapter extends BaseAdapter {
     if (runtime !== "docker" && runtime !== "podman") throw new Error("OCI runtime must be docker or podman");
     const image = stringParam(request, "image") || "node:24-bookworm-slim";
     const network = stringParam(request, "network") === "bridge" ? "bridge" : "none";
-    const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-oci-"));
+    const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-oci-"));
     const checkout = path.join(scratch, "repo");
     await fs.cp(path.resolve(request.repositoryPath), checkout, {
       recursive: true,
       filter: async (source) => {
         const base = path.basename(source);
-        if ([".git", "node_modules", ".next", "dist", "coverage", ".repocausal"].includes(base)) return false;
+        if ([".git", "node_modules", ".next", "dist", "coverage", ".causehound"].includes(base)) return false;
         if (looksLikeSecretPath(path.relative(request.repositoryPath, source))) return false;
         const stat = await fs.lstat(source);
         return stat.isDirectory() || stat.isFile();
@@ -169,7 +169,7 @@ export class OciContainerAdapter extends BaseAdapter {
     const testCommand = request.testCommand;
     let cleanup: ExecutionEvidence["cleanup"] = "confirmed";
     const runTest = async (phase: "before" | "after") => {
-      const name = `repocausal-${randomUUID()}`;
+      const name = `causehound-${randomUUID()}`;
       const args = containerArgs(name, checkout, image, network, testCommand);
       const result = await runner.run(runtime, args, { cwd: scratch, timeoutMs: request.timeoutMs ?? 180_000 });
       steps.push({ phase, command: [runtime, ...args], ...step(result) });

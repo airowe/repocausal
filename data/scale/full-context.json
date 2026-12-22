@@ -1,6 +1,6 @@
 {
   "analysis": {
-    "id": "rc-430b262e8288dc",
+    "id": "rc-a812b0a250485e",
     "caseId": "ZOD-01",
     "title": "Off-by-one quantifier in nanoidOfLength",
     "repositoryName": "zod-v4",
@@ -175,7 +175,7 @@
       }
     ],
     "contextReceipt": {
-      "schemaVersion": "repocausal.analysis.v1",
+      "schemaVersion": "causehound.analysis.v1",
       "repositoryName": "zod-v4",
       "repositoryHash": "60cf37c6192227a90e2ede993dda486df4f6c8442dfac170c3f4c2a4c6d60f13",
       "generatedAt": "2026-12-14T01:21:14.655Z",
@@ -2155,11 +2155,11 @@
       "mode": "cached",
       "analysisMode": "full-context",
       "model": "subq-savant-1.4",
-      "promptVersion": "repocausal.prompt.v1.scale-low-v2",
-      "schemaVersion": "repocausal.analysis.v1",
+      "promptVersion": "causehound.prompt.v1.scale-low-v2",
+      "schemaVersion": "causehound.analysis.v1",
       "generatedAt": "2026-12-14T01:22:49.137Z",
       "responseHash": "7107deb8fc59b7be365a25edcc8e46f10f2981cf8460cdf638c1a69fdd9a64f7",
-      "cacheKey": "430b262e8288dce701716a0246d2151c0ac886771d474ca6a7a5ada3d46da5b4",
+      "cacheKey": "a812b0a250485e2ef32f1175119a4085b16c30e2c4ffc489554c84e3869101ee",
       "latencyMs": 94473,
       "usage": {
         "inputTokens": 750300,
@@ -2180,7 +2180,7 @@
       "stdout": "Accepted [8 characters, 9 characters, default 21]\nBefore [false,true,true]\nAfter  [true,false,true]\nRestored upstream tree SHA-256 b64b9b47861fabcacf69abbdb7e12362794966e091df60d129a44a3f5a099777",
       "stderr": "",
       "durationMs": 938,
-      "isolatedPath": "repocausal-zod-INIVVG",
+      "isolatedPath": "causehound-zod-INIVVG",
       "checkedAt": "2026-12-14T01:24:08.638Z"
     },
     "retrievalComparison": null,

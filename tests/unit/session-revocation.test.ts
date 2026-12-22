@@ -9,10 +9,10 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("session revocation", () => {
   it("rejects a revoked unexpired token and prunes expired entries", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-revocation-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-revocation-"));
     tempDirs.push(root);
-    const previous = process.env.REPOCAUSAL_SESSION_REVOCATION_FILE;
-    process.env.REPOCAUSAL_SESSION_REVOCATION_FILE = path.join(root, "revoked.json");
+    const previous = process.env.CAUSEHOUND_SESSION_REVOCATION_FILE;
+    process.env.CAUSEHOUND_SESSION_REVOCATION_FILE = path.join(root, "revoked.json");
     try {
       const now = Math.floor(Date.now() / 1000);
       await revokeSession("copied-token", now + 3_600);
@@ -23,7 +23,7 @@ describe("session revocation", () => {
       expect(await pruneRevokedSessions()).toBe(1);
       expect((await fs.stat(path.join(root, "revoked.json"))).mode & 0o777).toBe(0o600);
     } finally {
-      if (previous === undefined) delete process.env.REPOCAUSAL_SESSION_REVOCATION_FILE; else process.env.REPOCAUSAL_SESSION_REVOCATION_FILE = previous;
+      if (previous === undefined) delete process.env.CAUSEHOUND_SESSION_REVOCATION_FILE; else process.env.CAUSEHOUND_SESSION_REVOCATION_FILE = previous;
     }
   });
 });

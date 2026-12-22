@@ -42,7 +42,7 @@ export async function backupPostgres(options: PostgresBackupOptions): Promise<Po
     const metadataPath = `${output}.json`;
     const checksumPath = `${output}.sha256`;
     await fs.writeFile(checksumPath, `${digest}  ${path.basename(output)}\n`, { mode: 0o600 });
-    await fs.writeFile(metadataPath, `${JSON.stringify({ schemaVersion: "repocausal.postgres-backup.v1", createdAt, file: path.basename(output), bytes: content.length, sha256: digest, format: "pg_dump-custom" }, null, 2)}\n`, { mode: 0o600 });
+    await fs.writeFile(metadataPath, `${JSON.stringify({ schemaVersion: "causehound.postgres-backup.v1", createdAt, file: path.basename(output), bytes: content.length, sha256: digest, format: "pg_dump-custom" }, null, 2)}\n`, { mode: 0o600 });
     return { path: output, metadataPath, checksumPath, sha256: digest, bytes: content.length, createdAt };
   } catch (error) {
     await fs.rm(temp, { force: true }).catch(() => undefined);

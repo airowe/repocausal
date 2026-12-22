@@ -1,6 +1,6 @@
-# RepoCausal VS Code extension
+# Causehound VS Code extension
 
-Starts `repocausal mcp serve` for the current workspace and opens the local RepoCausal surfaces.
+Starts `causehound mcp serve` for the current workspace and opens the local Causehound surfaces.
 
 ## Development
 
@@ -13,8 +13,8 @@ Press F5 from the extension folder to launch an Extension Development Host.
 
 Settings:
 
-- `repocausal.cliPath` defaults to `dist/cli.js`.
-- `repocausal.serverUrl` defaults to `http://localhost:3000`.
-- `repocausal.root` overrides the MCP authorized root. It defaults to the workspace folder.
+- `causehound.cliPath` defaults to `dist/cli.js`.
+- `causehound.serverUrl` defaults to `http://localhost:3000`.
+- `causehound.root` overrides the MCP authorized root. It defaults to the workspace folder.
 
 The MCP child process is launched with `shell: false`. The extension does not store credentials; inbox authentication remains in the web application.

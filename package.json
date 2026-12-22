@@ -1,5 +1,5 @@
 {
-  "name": "repocausal",
+  "name": "causehound",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.28.2",
@@ -9,7 +9,7 @@
   "description": "Repository-scale root-cause analysis with SubQ Savant long-context reasoning.",
   "type": "module",
   "bin": {
-    "repocausal": "./dist/cli.js"
+    "huse": "./dist/cli.js"
   },
   "scripts": {
     "dev": "next dev",

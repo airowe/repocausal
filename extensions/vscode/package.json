@@ -1,36 +1,36 @@
 {
-  "name": "repocausal-vscode",
-  "displayName": "RepoCausal",
-  "description": "Launch RepoCausal MCP tools and open the local investigation surfaces.",
+  "name": "causehound-vscode",
+  "displayName": "Causehound",
+  "description": "Launch Causehound MCP tools and open the local investigation surfaces.",
   "version": "0.1.0",
-  "publisher": "repocausal",
+  "publisher": "causehound",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other", "Testing"],
   "activationEvents": [
-    "onCommand:repocausal.startMcp",
-    "onCommand:repocausal.stopMcp",
-    "onCommand:repocausal.openInvestigation",
-    "onCommand:repocausal.openInbox",
-    "onCommand:repocausal.openAdmin",
-    "onCommand:repocausal.openDependencies"
+    "onCommand:causehound.startMcp",
+    "onCommand:causehound.stopMcp",
+    "onCommand:causehound.openInvestigation",
+    "onCommand:causehound.openInbox",
+    "onCommand:causehound.openAdmin",
+    "onCommand:causehound.openDependencies"
   ],
   "main": "./extension.js",
   "contributes": {
     "commands": [
-      { "command": "repocausal.startMcp", "title": "RepoCausal: Start MCP Server" },
-      { "command": "repocausal.stopMcp", "title": "RepoCausal: Stop MCP Server" },
-      { "command": "repocausal.openInvestigation", "title": "RepoCausal: Open Investigation" },
-      { "command": "repocausal.openInbox", "title": "RepoCausal: Open Incident Inbox" },
-      { "command": "repocausal.openAdmin", "title": "RepoCausal: Open Administration" },
-      { "command": "repocausal.openDependencies", "title": "RepoCausal: Open Dependency Graph" }
+      { "command": "causehound.startMcp", "title": "Causehound: Start MCP Server" },
+      { "command": "causehound.stopMcp", "title": "Causehound: Stop MCP Server" },
+      { "command": "causehound.openInvestigation", "title": "Causehound: Open Investigation" },
+      { "command": "causehound.openInbox", "title": "Causehound: Open Incident Inbox" },
+      { "command": "causehound.openAdmin", "title": "Causehound: Open Administration" },
+      { "command": "causehound.openDependencies", "title": "Causehound: Open Dependency Graph" }
     ],
     "configuration": {
-      "title": "RepoCausal",
+      "title": "Causehound",
       "properties": {
-        "repocausal.cliPath": { "type": "string", "default": "dist/cli.js", "description": "Path to the bundled RepoCausal CLI." },
-        "repocausal.serverUrl": { "type": "string", "default": "http://localhost:3000", "description": "Local RepoCausal web server URL." },
-        "repocausal.root": { "type": "string", "default": "", "description": "Authorized repository root. Leave empty to use the workspace folder." }
+        "causehound.cliPath": { "type": "string", "default": "dist/cli.js", "description": "Path to the bundled Causehound CLI." },
+        "causehound.serverUrl": { "type": "string", "default": "http://localhost:3000", "description": "Local Causehound web server URL." },
+        "causehound.root": { "type": "string", "default": "", "description": "Authorized repository root. Leave empty to use the workspace folder." }
       }
     }
   }

@@ -18,11 +18,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!validated.profile) return NextResponse.json({ error: "SAML profile was not returned." }, { status: 401 });
     const identity = samlIdentity(validated.profile, await loadTeamMap());
     const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant, samlNameId: validated.profile.nameID, ...(validated.profile.sessionIndex ? { samlSessionIndex: validated.profile.sessionIndex } : {}) });
-    const next = request.cookies.get("repocausal_saml_next")?.value ?? "/inbox";
+    const next = request.cookies.get("causehound_saml_next")?.value ?? "/inbox";
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const redirect = NextResponse.redirect(new URL(destination, request.url));
     redirect.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
-    redirect.cookies.set("repocausal_saml_next", "", { path: "/", maxAge: 0 });
+    redirect.cookies.set("causehound_saml_next", "", { path: "/", maxAge: 0 });
     return redirect;
   } catch (error) { return apiErrorResponse(error, { status: 401, code: "SAML_ASSERTION_INVALID", message: "SAML assertion validation failed." }); }
 }

@@ -20,10 +20,10 @@ describe("GitHub CodeHost adapter", () => {
 
   it("creates a draft PR with labels", async () => {
     const runner = new FakeRunner({ stdout: "https://github.com/acme/repo/pull/42\n" });
-    const result = await new GitHubCodeHost(runner).publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "repocausal/fix", title: "Verified repair", body: "Evidence attached", draft: true, labels: ["repocausal", "verified"] });
+    const result = await new GitHubCodeHost(runner).publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "causehound/fix", title: "Verified repair", body: "Evidence attached", draft: true, labels: ["causehound", "verified"] });
     expect(result.ok).toBe(true);
     expect(result.url).toBe("https://github.com/acme/repo/pull/42");
-    expect(runner.calls[0]).toEqual(["pr", "create", "--repo", "acme/repo", "--base", "main", "--head", "repocausal/fix", "--title", "Verified repair", "--body", "Evidence attached", "--draft", "--label", "repocausal", "--label", "verified"]);
+    expect(runner.calls[0]).toEqual(["pr", "create", "--repo", "acme/repo", "--base", "main", "--head", "causehound/fix", "--title", "Verified repair", "--body", "Evidence attached", "--draft", "--label", "causehound", "--label", "verified"]);
   });
 
   it("posts an inline comment and a check run through gh api", async () => {
@@ -32,7 +32,7 @@ describe("GitHub CodeHost adapter", () => {
     await host.publish({ kind: "inline-comment", repository: "acme/repo", pullNumber: 42, commitId: "abc123", path: "src/cache.ts", line: 14, body: "This line retains the stale entry." });
     expect(runner.calls[0]).toContain("repos/acme/repo/pulls/42/comments");
     expect(runner.calls[0]).toContain("line=14");
-    await host.publish({ kind: "check-run", repository: "acme/repo", headSha: "abc123", name: "repocausal/verify", conclusion: "success", title: "Verified repair", summary: "Before failed. After passed.", detailsUrl: "https://example.com/run/1" });
+    await host.publish({ kind: "check-run", repository: "acme/repo", headSha: "abc123", name: "causehound/verify", conclusion: "success", title: "Verified repair", summary: "Before failed. After passed.", detailsUrl: "https://example.com/run/1" });
     expect(runner.calls[1]).toContain("repos/acme/repo/check-runs");
     expect(runner.calls[1]).toContain("output[summary]=Before failed. After passed.");
   });

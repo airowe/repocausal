@@ -29,16 +29,16 @@ describe("embedded PostgreSQL incident lifecycle", () => {
       const resolved = await store.updateStatus(created.id, "resolved", "carol", tenant);
       expect(resolved).toMatchObject({ status: "resolved", resolvedBy: "carol" });
       expect(resolved?.resolvedAt).toBeTruthy();
-      const raw = await db.query<{ document: string }>("SELECT document::text FROM repocausal_incidents WHERE id=$1", [created.id]);
+      const raw = await db.query<{ document: string }>("SELECT document::text FROM causehound_incidents WHERE id=$1", [created.id]);
       expect(raw.rows[0].document).not.toContain("Encrypted lifecycle incident");
       expect(raw.rows[0].document).not.toContain(escalationReason);
-      expect(raw.rows[0].document).toContain("__repocausal_encrypted");
+      expect(raw.rows[0].document).toContain("__causehound_encrypted");
       const repeated = await store.ingest(signal, { replayMarker: "second" }, tenant);
       expect(repeated).toMatchObject({ status: "resolved", acknowledgedBy: "alice", resolvedBy: "carol" });
       expect(repeated.escalations).toHaveLength(1);
       expect(repeated.escalations[0].reason).toBe(escalationReason);
       expect((await store.updateStatus(created.id, "triaged", "carol", tenant))?.resolvedAt).toBeNull();
-      const column = await db.query<{ status: string }>("SELECT status FROM repocausal_incidents WHERE id=$1", [created.id]);
+      const column = await db.query<{ status: string }>("SELECT status FROM causehound_incidents WHERE id=$1", [created.id]);
       expect(column.rows[0].status).toBe("triaged");
     } finally {
       await db.close();
@@ -62,7 +62,7 @@ describe("embedded PostgreSQL incident lifecycle", () => {
         assignee: null, notes: [], statusHistory: [{ status: "new", at: now, by: "webhook" }], triage: buildTriage(signal)
       };
       await db.query(
-        "INSERT INTO repocausal_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",
+        "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",
         [legacyId, tenant, legacyKey, signal.source, "new", null, now, JSON.stringify(legacyDocument)]
       );
       const repeated = await store.ingest(signal, {}, tenant);

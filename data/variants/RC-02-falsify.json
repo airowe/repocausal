@@ -1,9 +1,9 @@
 {
-  "id": "rc-e7fbf85beb82e9",
+  "id": "rc-f6c26cf8cebd05",
   "caseId": "RC-02",
   "title": "Missing userCache invalidation in updateUser",
   "repositoryName": "repo",
-  "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+  "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
   "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.\n\nContrast two plausible mechanisms. Find a concrete observation that rules one out before proposing a repair.",
   "rootCause": {
     "title": "Missing userCache invalidation in updateUser",
@@ -227,9 +227,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+    "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
     "generatedAt": "2026-12-14T03:19:40.952Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -289,7 +289,7 @@
         "path": "README.md",
         "bytes": 79,
         "estimatedTokens": 20,
-        "sha256": "35a4ea7c51f6d4b35ceb807c9df0d3637760279b9e4c61f47ed5c24e4e2abb9f",
+        "sha256": "344a9d37c5718c2eb6ea46638fd5bccd737c628d83d5625d56b96c5f59b5a4d7",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -310,18 +310,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "f05705513ad9f9ab6a1c45e47f99a2c2bb38aa5304dd554e3af67f7f3c134db3",
+    "manifestSha256": "ba06b2517010ba98e272fad75a10738425cd7aca94328a0719c0d37869c5df22",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1.falsify.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1.falsify.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T03:22:10.465Z",
     "responseHash": "0b28c43a13fb8e74283f74d48909b193c5bd8c4234fa0d464ce71fff1e7e94c7",
-    "cacheKey": "e7fbf85beb82e98a5cf26fc1b671e0b79861a4bbaee0cce1e513a85858a5a9f8",
+    "cacheKey": "f6c26cf8cebd051f2f8938d06513c470c1739f99cd0bd6d413fd55d438c0e943",
     "latencyMs": 149510,
     "usage": {
       "inputTokens": 1528,
@@ -342,7 +342,7 @@
     "stdout": "Patch applied in a disposable checkout.",
     "stderr": "Test execution restricted to reviewed benchmark snapshots and the fixed Vitest command.",
     "durationMs": 273,
-    "isolatedPath": "repocausal-5wKGCC",
+    "isolatedPath": "causehound-5wKGCC",
     "checkedAt": "2026-12-14T03:49:57.738Z"
   },
   "retrievalComparison": null,

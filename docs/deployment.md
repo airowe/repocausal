@@ -4,9 +4,9 @@
 
 The first supported launch profile is **single replica, self-hosted, token authentication, with filesystem storage by default and optional PostgreSQL**.
 
-- Configure `REPOCAUSAL_INBOX_TOKEN` for admin access and optionally `REPOCAUSAL_VIEWER_TOKEN` for read-only access.
-- Keep `REPOCAUSAL_SESSION_SECRET` at least 24 characters and inject it from a secret manager.
-- Filesystem mode stores state under `/app/.repocausal`. Optional PostgreSQL is enabled with `REPOCAUSAL_POSTGRES_URL`.
+- Configure `CAUSEHOUND_INBOX_TOKEN` for admin access and optionally `CAUSEHOUND_VIEWER_TOKEN` for read-only access.
+- Keep `CAUSEHOUND_SESSION_SECRET` at least 24 characters and inject it from a secret manager.
+- Filesystem mode stores state under `/app/.causehound`. Optional PostgreSQL is enabled with `CAUSEHOUND_POSTGRES_URL`.
 - OIDC/SAML, multiple replicas, autoscaling and shared CLI test-environment state are post-launch capabilities and are not first-launch claims.
 - Keep the Helm replica guard enabled. Do not set `replicaSafety.allowUnsafeMultiReplica=true` for the supported first-launch profile.
 
@@ -15,62 +15,62 @@ The first supported launch profile is **single replica, self-hosted, token authe
 Build the application image from the repository root.
 
 ```bash
-docker build -t repocausal:local .
+docker build -t causehound:local .
 docker run --rm -p 3000:3000 \
-  -e REPOCAUSAL_INBOX_TOKEN \
-  -e REPOCAUSAL_SESSION_SECRET \
-  -e REPOCAUSAL_WEBHOOK_SECRET \
-  -v repocausal-state:/app/.repocausal \
-  repocausal:local
+  -e CAUSEHOUND_INBOX_TOKEN \
+  -e CAUSEHOUND_SESSION_SECRET \
+  -e CAUSEHOUND_WEBHOOK_SECRET \
+  -v causehound-state:/app/.causehound \
+  causehound:local
 ```
 
-The container runs as non-root UID/GID `1000:1000` (`node`). Mount persistent storage at `/app/.repocausal` for inbox records, evidence and quarantine.
+The container runs as non-root UID/GID `1000:1000` (`node`). Mount persistent storage at `/app/.causehound` for inbox records, evidence and quarantine.
 
 ## Helm
 
-The chart lives at `deploy/helm/repocausal`.
+The chart lives at `deploy/helm/causehound`.
 
 Create the runtime Secret outside the chart so credentials never enter values or Git.
 
 ```bash
-kubectl create secret generic repocausal-secrets \
-  --from-literal=REPOCAUSAL_INBOX_TOKEN='replace-me' \
-  --from-literal=REPOCAUSAL_SESSION_SECRET='replace-with-at-least-24-random-characters' \
-  --from-literal=REPOCAUSAL_WEBHOOK_SECRET='replace-me'
+kubectl create secret generic causehound-secrets \
+  --from-literal=CAUSEHOUND_INBOX_TOKEN='replace-me' \
+  --from-literal=CAUSEHOUND_SESSION_SECRET='replace-with-at-least-24-random-characters' \
+  --from-literal=CAUSEHOUND_WEBHOOK_SECRET='replace-me'
 ```
 
 Install with the default hardened security context and persistent state.
 
 ```bash
-helm upgrade --install repocausal deploy/helm/repocausal \
-  --namespace repocausal --create-namespace \
-  --set image.repository=repocausal \
+helm upgrade --install causehound deploy/helm/causehound \
+  --namespace causehound --create-namespace \
+  --set image.repository=causehound \
   --set image.tag=local
 ```
 
 Expose it locally.
 
 ```bash
-kubectl -n repocausal port-forward svc/repocausal-repocausal 3000:3000
+kubectl -n causehound port-forward svc/causehound-causehound 3000:3000
 ```
 
 Then open `http://localhost:3000` and sign in through `/login`.
 
 ### Air-gapped mode
 
-Set `REPOCAUSAL_AIR_GAPPED=1` to disable external execution providers and notification sinks.
+Set `CAUSEHOUND_AIR_GAPPED=1` to disable external execution providers and notification sinks.
 
 ```bash
-helm upgrade --install repocausal deploy/helm/repocausal \
-  --namespace repocausal --create-namespace \
-  --set env.REPOCAUSAL_AIR_GAPPED=1
+helm upgrade --install causehound deploy/helm/causehound \
+  --namespace causehound --create-namespace \
+  --set env.CAUSEHOUND_AIR_GAPPED=1
 ```
 
 Local checkout and local container providers remain available. A container image must already exist on the machine. No Slack, Teams, PagerDuty, device-cloud or CI provider should be selected.
 
 ### High availability
 
-The chart defaults to one replica, which is the supported first-launch topology. When `REPOCAUSAL_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
+The chart defaults to one replica, which is the supported first-launch topology. When `CAUSEHOUND_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
@@ -93,12 +93,12 @@ For multi-region operation, run independent clusters with a shared PostgreSQL se
 
 ### Persistence
 
-The chart creates a ReadWriteOnce PVC by default at `/app/.repocausal`. To use an existing claim:
+The chart creates a ReadWriteOnce PVC by default at `/app/.causehound`. To use an existing claim:
 
 ```yaml
 persistence:
   enabled: true
-  existingClaim: repocausal-state
+  existingClaim: causehound-state
 ```
 
 ### Security defaults
@@ -115,7 +115,7 @@ persistence:
 
 Liveness uses `GET /api/health` and reports process posture without touching data stores. Readiness uses `GET /api/health/ready` and returns `503` unless configuration, the incident store, the Huse queue and artifact quarantine are available. In PostgreSQL mode one bounded `SELECT 1` validates the shared database for the store, queue and coordination records. In filesystem mode each configured state directory must be readable and writable. Readiness responses contain check names, status and duration, never connection strings or credentials.
 
-PostgreSQL connection and query waits are bounded by `REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS` and `REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS`.
+PostgreSQL connection and query waits are bounded by `CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS` and `CAUSEHOUND_POSTGRES_QUERY_TIMEOUT_MS`.
 
 ## Audit export
 
@@ -126,7 +126,7 @@ pnpm cli audit export --out audit.md
 pnpm cli audit export --json --out audit.json
 ```
 
-The inbox is stored under `REPOCAUSAL_INBOX_DIR`. The audit file is `audit/deletions.jsonl` under the same root.
+The inbox is stored under `CAUSEHOUND_INBOX_DIR`. The audit file is `audit/deletions.jsonl` under the same root.
 
 ## Remaining enterprise work
 
@@ -134,23 +134,23 @@ The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role map
 
 ## Customer-managed key
 
-Set `REPOCAUSAL_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal characters, or mount the key and set `REPOCAUSAL_CMK_FILE`. Inbox incident documents are encrypted with AES-256-GCM and authenticated against their filename. PostgreSQL stores queryable tenant/status columns in plaintext while encrypting sensitive incident content inside the JSONB document with the same customer key. Keep the key outside the repository and back it up separately from the inbox volume. Losing it makes encrypted incidents unrecoverable. During rotation, provide the new primary key first and the previous key second in a comma-separated `REPOCAUSAL_CMK`. The admin console can then re-encrypt inbox records under the primary key.
+Set `CAUSEHOUND_CMK` to a 32-byte key encoded as base64 or 64 hexadecimal characters, or mount the key and set `CAUSEHOUND_CMK_FILE`. Inbox incident documents are encrypted with AES-256-GCM and authenticated against their filename. PostgreSQL stores queryable tenant/status columns in plaintext while encrypting sensitive incident content inside the JSONB document with the same customer key. Keep the key outside the repository and back it up separately from the inbox volume. Losing it makes encrypted incidents unrecoverable. During rotation, provide the new primary key first and the previous key second in a comma-separated `CAUSEHOUND_CMK`. The admin console can then re-encrypt inbox records under the primary key.
 
 ## PostgreSQL metadata store
 
-Set `REPOCAUSAL_POSTGRES_URL` to activate the PostgreSQL-backed control plane. The application applies versioned migrations under an advisory lock on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
+Set `CAUSEHOUND_POSTGRES_URL` to activate the PostgreSQL-backed control plane. The application applies versioned migrations under an advisory lock on first use. Without that variable these components use their local implementations. The incident adapter accepts a `pg.Pool`-compatible client and includes tenant-scoped reads, atomic upsert, status history, merge, and audited retention deletion.
 
 ## PostgreSQL backup and restore
 
 The CLI wraps `pg_dump` and `pg_restore` without placing the connection URL or password in command arguments.
 
 ```bash
-REPOCAUSAL_POSTGRES_URL='postgres://…' \
-  pnpm cli postgres backup --out backups/repocausal-2026-12-20.dump
+CAUSEHOUND_POSTGRES_URL='postgres://…' \
+  pnpm cli postgres backup --out backups/causehound-2026-12-20.dump
 
-REPOCAUSAL_POSTGRES_URL='postgres://…' \
-  pnpm cli postgres restore backups/repocausal-2026-12-20.dump \
-  --confirm-database repocausal
+CAUSEHOUND_POSTGRES_URL='postgres://…' \
+  pnpm cli postgres restore backups/causehound-2026-12-20.dump \
+  --confirm-database causehound
 ```
 
 Backup writes a custom-format archive, a `.sha256` checksum and non-secret JSON metadata with mode `0600`. Restore verifies the checksum and requires `--confirm-database` to match the target database exactly. `pg_restore` runs with `--clean --if-exists --exit-on-error`, so restore is destructive and should first be exercised against a disposable database. The PostgreSQL client tools should match or be newer than the server version.
@@ -163,18 +163,18 @@ The local drill verifies logical backup and restore with `pg_dump`/`pg_restore`.
 
 A practical restore drill is:
 
-1. Record the target timestamp and write a sentinel row through RepoCausal.
+1. Record the target timestamp and write a sentinel row through Causehound.
 2. Let the test change or delete that row.
 3. Restore the managed cluster to a new instance at the recorded timestamp.
-4. Verify the sentinel, `repocausal_schema_migrations`, incidents, jobs and coordination records.
-5. Point a staging RepoCausal process at the restored instance and check `/api/health/ready`.
+4. Verify the sentinel, `causehound_schema_migrations`, incidents, jobs and coordination records.
+5. Point a staging Causehound process at the restored instance and check `/api/health/ready`.
 6. Run the tenant export and evidence-ledger verification before promoting the restore.
 
 Define RPO and RTO before choosing a retention window. The customer-managed key must be backed up separately because PostgreSQL recovery cannot decrypt inbox content without it. Do not restore over the primary database until the restored copy has passed these checks.
 
 Expired revocations, rate windows, webhook replay keys and SAML state can be removed from the shared coordination tables with `pnpm cli postgres prune`. Schedule it at an interval shorter than the audit-retention requirement for the deployment.
 
-The live PostgreSQL tests are opt-in through `REPOCAUSAL_TEST_POSTGRES_URL`. Fake SQL clients and PGlite still cover query construction and rapid SQL iteration without a server.
+The live PostgreSQL tests are opt-in through `CAUSEHOUND_TEST_POSTGRES_URL`. Fake SQL clients and PGlite still cover query construction and rapid SQL iteration without a server.
 
 ## Tenant data controls
 
@@ -182,28 +182,28 @@ Administrators can export a per-store tenant bundle from `/admin`. Deletion requ
 
 ## Regional tenant routing
 
-Set `REPOCAUSAL_REGIONS` to a JSON object describing regions and `REPOCAUSAL_TENANT_REGIONS` to map tenants into them.
+Set `CAUSEHOUND_REGIONS` to a JSON object describing regions and `CAUSEHOUND_TENANT_REGIONS` to map tenants into them.
 
 ```json
 {
   "defaultRegion": "us",
   "regions": {
-    "us": { "inboxDir": "/app/.repocausal/us", "postgresUrlEnv": "REPOCAUSAL_POSTGRES_URL_US" },
-    "eu": { "label": "EU", "inboxDir": "/app/.repocausal/eu", "postgresUrlEnv": "REPOCAUSAL_POSTGRES_URL_EU" }
+    "us": { "inboxDir": "/app/.causehound/us", "postgresUrlEnv": "CAUSEHOUND_POSTGRES_URL_US" },
+    "eu": { "label": "EU", "inboxDir": "/app/.causehound/eu", "postgresUrlEnv": "CAUSEHOUND_POSTGRES_URL_EU" }
   }
 }
 ```
 
-`REPOCAUSAL_TENANT_REGIONS` accepts `{"acme":"eu"}`. Each regional PostgreSQL URL gets its own pool, and filesystem fallback uses the region's inbox directory. Unknown tenants use `defaultRegion`.
+`CAUSEHOUND_TENANT_REGIONS` accepts `{"acme":"eu"}`. Each regional PostgreSQL URL gets its own pool, and filesystem fallback uses the region's inbox directory. Unknown tenants use `defaultRegion`.
 
 ## Edge host routing
 
-`src/proxy.ts` can redirect aliased hostnames to canonical regional hosts. It is disabled unless `REPOCAUSAL_REGION_ROUTING=redirect`.
+`src/proxy.ts` can redirect aliased hostnames to canonical regional hosts. It is disabled unless `CAUSEHOUND_REGION_ROUTING=redirect`.
 
 ```bash
-REPOCAUSAL_REGION_ROUTING=redirect
-REPOCAUSAL_REGION_HOSTS='{"us":"us.example.com","eu":"eu.example.com"}'
-REPOCAUSAL_HOST_REGION_ALIASES='{"app.example.com":"eu"}'
+CAUSEHOUND_REGION_ROUTING=redirect
+CAUSEHOUND_REGION_HOSTS='{"us":"us.example.com","eu":"eu.example.com"}'
+CAUSEHOUND_HOST_REGION_ALIASES='{"app.example.com":"eu"}'
 ```
 
 Only `GET` and `HEAD` are redirected. Health checks and Next.js assets are excluded, and a canonical host is never redirected again. Tenant data routing remains separate.
@@ -219,7 +219,7 @@ docker compose -f deploy/docker-compose.postgres.yml up -d
 Run the opt-in test:
 
 ```bash
-REPOCAUSAL_TEST_POSTGRES_URL='postgres://repocausal:repocausal-local@localhost:5432/repocausal' pnpm test
+CAUSEHOUND_TEST_POSTGRES_URL='postgres://causehound:causehound-local@localhost:5432/causehound' pnpm test
 ```
 
 Without the environment variable the test is skipped. With it, the test runs migration, tenant isolation, status update, export and archive deletion against a real PostgreSQL server.
@@ -234,8 +234,8 @@ metrics:
   serviceMonitor:
     enabled: true
     bearerTokenSecret:
-      name: repocausal-secrets
-      key: REPOCAUSAL_METRICS_TOKEN
+      name: causehound-secrets
+      key: CAUSEHOUND_METRICS_TOKEN
 ```
 
 The ServiceMonitor is disabled by default because it requires the `monitoring.coreos.com` CRDs. The bearer token must exist in the referenced Secret.

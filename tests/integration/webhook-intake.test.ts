@@ -13,19 +13,19 @@ let previousInbox: string | undefined;
 let previousReplay: string | undefined;
 
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-inbox-"));
-  previousSecret = process.env.REPOCAUSAL_WEBHOOK_SECRET;
-  previousInbox = process.env.REPOCAUSAL_INBOX_DIR;
-  previousReplay = process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR;
-  process.env.REPOCAUSAL_WEBHOOK_SECRET = "test-webhook-secret";
-  process.env.REPOCAUSAL_INBOX_DIR = root;
-  process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-inbox-"));
+  previousSecret = process.env.CAUSEHOUND_WEBHOOK_SECRET;
+  previousInbox = process.env.CAUSEHOUND_INBOX_DIR;
+  previousReplay = process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR;
+  process.env.CAUSEHOUND_WEBHOOK_SECRET = "test-webhook-secret";
+  process.env.CAUSEHOUND_INBOX_DIR = root;
+  process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
 });
 
 afterEach(async () => {
-  if (previousSecret === undefined) delete process.env.REPOCAUSAL_WEBHOOK_SECRET; else process.env.REPOCAUSAL_WEBHOOK_SECRET = previousSecret;
-  if (previousInbox === undefined) delete process.env.REPOCAUSAL_INBOX_DIR; else process.env.REPOCAUSAL_INBOX_DIR = previousInbox;
-  if (previousReplay === undefined) delete process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR; else process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = previousReplay;
+  if (previousSecret === undefined) delete process.env.CAUSEHOUND_WEBHOOK_SECRET; else process.env.CAUSEHOUND_WEBHOOK_SECRET = previousSecret;
+  if (previousInbox === undefined) delete process.env.CAUSEHOUND_INBOX_DIR; else process.env.CAUSEHOUND_INBOX_DIR = previousInbox;
+  if (previousReplay === undefined) delete process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR; else process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR = previousReplay;
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -68,7 +68,7 @@ describe("webhook intake", () => {
 
     const second = await POST(new Request("http://localhost/api/webhooks/incidents?source=crashlytics", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-repocausal-secret": "test-webhook-secret" },
+      headers: { "content-type": "application/json", "x-causehound-secret": "test-webhook-secret" },
       body: JSON.stringify(payload)
     }));
     expect(second.status).toBe(409);

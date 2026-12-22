@@ -4,7 +4,7 @@ import { heartbeatLease, JobSchema, type DurableJobQueue, type JobQueueSnapshot,
 import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_JOB_SCHEMA = `
-CREATE TABLE IF NOT EXISTS repocausal_jobs (
+CREATE TABLE IF NOT EXISTS causehound_jobs (
   id uuid PRIMARY KEY,
   type text NOT NULL,
   tenant text NOT NULL,
@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS repocausal_jobs (
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL
 );
-CREATE INDEX IF NOT EXISTS repocausal_jobs_claim ON repocausal_jobs (status, available_at, created_at);
-CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant ON repocausal_jobs (tenant, created_at DESC);
+CREATE INDEX IF NOT EXISTS causehound_jobs_claim ON causehound_jobs (status, available_at, created_at);
+CREATE INDEX IF NOT EXISTS causehound_jobs_tenant ON causehound_jobs (tenant, created_at DESC);
 `;
 
 interface JobRow {
@@ -35,31 +35,31 @@ export class PostgresJobQueue implements DurableJobQueue {
   constructor(private readonly db: SqlClient) {}
 
   async migrate(): Promise<void> {
-    await runMigrations(this.db, "repocausal-jobs", [
+    await runMigrations(this.db, "causehound-jobs", [
       { version: "001-initial", statements: POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
-      { version: "002-stream-index", statements: ["CREATE INDEX IF NOT EXISTS repocausal_jobs_tenant_updated ON repocausal_jobs (tenant, updated_at DESC);"] }
+      { version: "002-stream-index", statements: ["CREATE INDEX IF NOT EXISTS causehound_jobs_tenant_updated ON causehound_jobs (tenant, updated_at DESC);"] }
     ]);
   }
 
   async enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord> {
     const now = new Date().toISOString();
     const result = await this.db.query<JobRow>(`
-      INSERT INTO repocausal_jobs (id,type,tenant,payload,priority,status,attempts,max_attempts,available_at,lease_until,locked_by,last_error,result,created_at,updated_at)
+      INSERT INTO causehound_jobs (id,type,tenant,payload,priority,status,attempts,max_attempts,available_at,lease_until,locked_by,last_error,result,created_at,updated_at)
       VALUES ($1,$2,$3,$4::jsonb,$5,'queued',0,$6,$7,NULL,NULL,NULL,NULL,$8,$8) RETURNING *`,
       [randomUUID(), input.type, input.tenant, JSON.stringify(input.payload), input.priority ?? 0, input.maxAttempts ?? 3, input.availableAt ?? now, now]);
     return rowToJob(result.rows[0]);
   }
 
   async list(): Promise<JobRecord[]> {
-    const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs ORDER BY created_at, id");
+    const result = await this.db.query<JobRow>("SELECT * FROM causehound_jobs ORDER BY created_at, id");
     return result.rows.map(rowToJob);
   }
 
   async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
     const limit = Math.max(1, Math.min(500, options.limit ?? 100));
     const [counts, jobs] = await Promise.all([
-      this.db.query<{ status: string; count: number }>("SELECT status, count(*)::int AS count FROM repocausal_jobs WHERE ($1::text IS NULL OR tenant=$1) GROUP BY status", [options.tenant ?? null]),
-      this.db.query<JobRow>("SELECT * FROM repocausal_jobs WHERE ($1::text IS NULL OR tenant=$1) ORDER BY updated_at DESC, id LIMIT $2", [options.tenant ?? null, limit])
+      this.db.query<{ status: string; count: number }>("SELECT status, count(*)::int AS count FROM causehound_jobs WHERE ($1::text IS NULL OR tenant=$1) GROUP BY status", [options.tenant ?? null]),
+      this.db.query<JobRow>("SELECT * FROM causehound_jobs WHERE ($1::text IS NULL OR tenant=$1) ORDER BY updated_at DESC, id LIMIT $2", [options.tenant ?? null, limit])
     ]);
     return {
       counts: Object.fromEntries(counts.rows.map((row) => [row.status, Number(row.count)])),
@@ -69,7 +69,7 @@ export class PostgresJobQueue implements DurableJobQueue {
 
   async get(id: string): Promise<JobRecord | null> {
     if (!/^[a-f0-9-]{36}$/.test(id)) return null;
-    const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs WHERE id=$1", [id]);
+    const result = await this.db.query<JobRow>("SELECT * FROM causehound_jobs WHERE id=$1", [id]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 
@@ -78,14 +78,14 @@ export class PostgresJobQueue implements DurableJobQueue {
     const leaseMs = options.leaseMs ?? 60_000;
     const result = await this.db.query<JobRow>(`
       WITH candidate AS (
-        SELECT id FROM repocausal_jobs
+        SELECT id FROM causehound_jobs
         WHERE status IN ('queued','running') AND available_at <= now()
           AND ($3::text IS NULL OR tenant=$3)
           AND (status='queued' OR lease_until IS NULL OR lease_until < now())
         ORDER BY priority + LEAST(20, GREATEST(0, EXTRACT(EPOCH FROM (now() - created_at)) / 3600)) DESC, created_at, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
-      UPDATE repocausal_jobs AS job SET
+      UPDATE causehound_jobs AS job SET
         status='running', attempts=job.attempts+1, locked_by=$1,
         lease_until=now()+($2 * interval '1 millisecond'), updated_at=now()
       FROM candidate WHERE job.id=candidate.id RETURNING job.*`, [workerId, leaseMs, options.tenant ?? null]);
@@ -93,39 +93,39 @@ export class PostgresJobQueue implements DurableJobQueue {
   }
 
   async cancel(id: string, reason = "cancelled by operator"): Promise<JobRecord | null> {
-    const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET status='dead', last_error=left($2,4000), locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING *", [id, reason]);
+    const result = await this.db.query<JobRow>("UPDATE causehound_jobs SET status='dead', last_error=left($2,4000), locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING *", [id, reason]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 
   async exportTenant(tenant: string): Promise<JobRecord[]> {
-    const result = await this.db.query<JobRow>("SELECT * FROM repocausal_jobs WHERE tenant=$1 ORDER BY created_at, id", [tenant]);
+    const result = await this.db.query<JobRow>("SELECT * FROM causehound_jobs WHERE tenant=$1 ORDER BY created_at, id", [tenant]);
     return result.rows.map(rowToJob);
   }
 
   async deleteTenant(tenant: string): Promise<number> {
-    const result = await this.db.query<{ id: string }>("DELETE FROM repocausal_jobs WHERE tenant=$1 RETURNING id", [tenant]);
+    const result = await this.db.query<{ id: string }>("DELETE FROM causehound_jobs WHERE tenant=$1 RETURNING id", [tenant]);
     return result.rows.length;
   }
 
   async pruneCompleted(retentionDays: number): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
-    const result = await this.db.query("DELETE FROM repocausal_jobs WHERE status IN ('succeeded','dead') AND updated_at < now() - ($1 * interval '1 day') RETURNING id", [retentionDays]);
+    const result = await this.db.query("DELETE FROM causehound_jobs WHERE status IN ('succeeded','dead') AND updated_at < now() - ($1 * interval '1 day') RETURNING id", [retentionDays]);
     return result.rows.length;
   }
 
   async heartbeat(id: string, workerId: string, leaseMs = 60_000): Promise<JobRecord | null> {
-    const result = await this.db.query<JobRow>("UPDATE repocausal_jobs SET lease_until=now()+($3 * interval '1 millisecond'), updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, leaseMs]);
+    const result = await this.db.query<JobRow>("UPDATE causehound_jobs SET lease_until=now()+($3 * interval '1 millisecond'), updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, leaseMs]);
     return result.rows[0] ? rowToJob(result.rows[0]) : null;
   }
 
   async succeed(id: string, workerId: string, result: unknown = null): Promise<JobRecord | null> {
-    const updated = await this.db.query<JobRow>("UPDATE repocausal_jobs SET status='succeeded', result=$3::jsonb, locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, JSON.stringify(result)]);
+    const updated = await this.db.query<JobRow>("UPDATE causehound_jobs SET status='succeeded', result=$3::jsonb, locked_by=NULL, lease_until=NULL, updated_at=now() WHERE id=$1 AND locked_by=$2 AND status='running' RETURNING *", [id, workerId, JSON.stringify(result)]);
     return updated.rows[0] ? rowToJob(updated.rows[0]) : null;
   }
 
   async fail(id: string, workerId: string, error: string): Promise<JobRecord | null> {
     const result = await this.db.query<JobRow>(`
-      UPDATE repocausal_jobs SET
+      UPDATE causehound_jobs SET
         status=CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
         available_at=CASE WHEN attempts >= max_attempts THEN available_at ELSE now()+(least(60000, power(2,greatest(0,attempts-1))*1000) * interval '1 millisecond') END,
         locked_by=NULL, lease_until=NULL, last_error=left($3,4000), updated_at=now()

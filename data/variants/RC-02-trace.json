@@ -1,9 +1,9 @@
 {
-  "id": "rc-e21f423f3f3b4e",
+  "id": "rc-bfb8080ebcb4fd",
   "caseId": "RC-02",
   "title": "Missing cache invalidation after a successful user update",
   "repositoryName": "repo",
-  "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+  "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
   "bugReport": "Updating a user's email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.\n\nTrace the failing value backwards from the assertion to its earliest incorrect producer. Cite each transition.",
   "rootCause": {
     "title": "Missing cache invalidation after a successful user update",
@@ -242,9 +242,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "bc58a429082f9b7add836edbcb4b4008c30ac3a7ba4f8e5b14659bf12c657e77",
+    "repositoryHash": "0b91498f61dd6f882ad7535f46a2302cb03c04669441c7e63f74d9875eb027dc",
     "generatedAt": "2026-12-14T03:16:26.698Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -304,7 +304,7 @@
         "path": "README.md",
         "bytes": 79,
         "estimatedTokens": 20,
-        "sha256": "35a4ea7c51f6d4b35ceb807c9df0d3637760279b9e4c61f47ed5c24e4e2abb9f",
+        "sha256": "344a9d37c5718c2eb6ea46638fd5bccd737c628d83d5625d56b96c5f59b5a4d7",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -325,18 +325,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "f05705513ad9f9ab6a1c45e47f99a2c2bb38aa5304dd554e3af67f7f3c134db3",
+    "manifestSha256": "ba06b2517010ba98e272fad75a10738425cd7aca94328a0719c0d37869c5df22",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1.trace.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1.trace.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T03:19:26.962Z",
     "responseHash": "faf69b50083ec1682ff5f85a0a3a647251188543cc8d16795fb3d0d56a44f6f8",
-    "cacheKey": "e21f423f3f3b4eee42b8faca49fd5054abc52384a9d4cf73c050f62dcac42903",
+    "cacheKey": "bfb8080ebcb4fdb9b26e0a1b1d0f5d3368a16b8531227501e935bf0bc5453ce4",
     "latencyMs": 180261,
     "usage": {
       "inputTokens": 1527,
@@ -357,7 +357,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 990,
-    "isolatedPath": "repocausal-FSaPws",
+    "isolatedPath": "causehound-FSaPws",
     "checkedAt": "2026-12-14T03:19:40.945Z"
   },
   "retrievalComparison": null,

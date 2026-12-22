@@ -13,7 +13,7 @@ export const SAML_REQUEST_TTL_MS = 10 * 60_000;
 
 export class FileSamlCache implements CacheProvider {
   constructor(
-    private readonly root = process.env.REPOCAUSAL_SAML_CACHE_DIR ?? path.join(process.cwd(), ".repocausal", "saml-cache"),
+    private readonly root = process.env.CAUSEHOUND_SAML_CACHE_DIR ?? path.join(process.cwd(), ".causehound", "saml-cache"),
     private readonly keyExpirationMs = SAML_REQUEST_TTL_MS,
     private readonly now: () => number = Date.now
   ) {}
@@ -125,20 +125,20 @@ export function samlClientFromEnv(): SAML | null {
     rejectReplayedAssertions: true,
     requestIdExpirationPeriodMs: SAML_REQUEST_TTL_MS,
     disableRequestedAuthnContext: true,
-    cacheProvider: process.env.REPOCAUSAL_POSTGRES_URL && !process.env.REPOCAUSAL_SAML_CACHE_DIR ? new PostgresSamlCache() : new FileSamlCache()
+    cacheProvider: process.env.CAUSEHOUND_POSTGRES_URL && !process.env.CAUSEHOUND_SAML_CACHE_DIR ? new PostgresSamlCache() : new FileSamlCache()
   });
 }
 
 export function samlIdentity(profile: Profile, teamMap: TeamMap = {}): SamlIdentity {
-  const groupsValue = profile[process.env.REPOCAUSAL_SAML_GROUP_CLAIM ?? "groups"] ?? profile.memberOf;
+  const groupsValue = profile[process.env.CAUSEHOUND_SAML_GROUP_CLAIM ?? "groups"] ?? profile.memberOf;
   const groups = Array.isArray(groupsValue) ? groupsValue.map(String) : typeof groupsValue === "string" ? groupsValue.split(/[ ,]+/).filter(Boolean) : [];
-  const tenantValue = profile[process.env.REPOCAUSAL_SAML_TENANT_CLAIM ?? "tenant"];
+  const tenantValue = profile[process.env.CAUSEHOUND_SAML_TENANT_CLAIM ?? "tenant"];
   const base = {
     sub: profile.nameID,
     email: profile.email ?? profile.mail ?? (profile.nameID.includes("@") ? profile.nameID : null),
     name: typeof profile.displayName === "string" ? profile.displayName : profile.nameID,
     role: "viewer" as Role,
-    tenant: typeof tenantValue === "string" && tenantValue ? tenantValue : process.env.REPOCAUSAL_TENANT_ID ?? "default",
+    tenant: typeof tenantValue === "string" && tenantValue ? tenantValue : process.env.CAUSEHOUND_TENANT_ID ?? "default",
     groups
   };
   return applyTeamMap(base, teamMap);
@@ -148,6 +148,6 @@ export function roleRank(role: Role): number { return ROLES.indexOf(role); }
 
 async function defaultSamlStore(): Promise<PostgresCoordination | null> {
   const store = await PostgresCoordination.fromEnvironment();
-  if (store) await store.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  if (store) await store.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return store;
 }

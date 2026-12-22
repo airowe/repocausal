@@ -195,7 +195,7 @@ function nullableMean(values: Array<number | null>): number | null {
 
 function renderMarkdown(report: BenchmarkReport): string {
   const lines = [
-    "# RepoCausal Benchmark Report",
+    "# Causehound Benchmark Report",
     "",
     `Generated: ${report.generatedAt}`,
     "",

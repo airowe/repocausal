@@ -13,10 +13,10 @@ export async function GET(request: NextRequest): Promise<Response> {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  const expectedState = request.cookies.get("repocausal_oidc_state")?.value;
-  const verifier = request.cookies.get("repocausal_oidc_verifier")?.value;
-  const nonce = request.cookies.get("repocausal_oidc_nonce")?.value;
-  const next = request.cookies.get("repocausal_oidc_next")?.value ?? "/inbox";
+  const expectedState = request.cookies.get("causehound_oidc_state")?.value;
+  const verifier = request.cookies.get("causehound_oidc_verifier")?.value;
+  const nonce = request.cookies.get("causehound_oidc_nonce")?.value;
+  const next = request.cookies.get("causehound_oidc_next")?.value ?? "/inbox";
   if (url.searchParams.get("error")) return NextResponse.json({ error: url.searchParams.get("error_description") ?? url.searchParams.get("error") }, { status: 401 });
   if (!code || !state || !expectedState || state !== expectedState || !verifier || !nonce) return NextResponse.json({ error: "Invalid OIDC state or missing code." }, { status: 400 });
   try {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
     const response = NextResponse.redirect(new URL(destination, request.url));
     response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS });
-    for (const name of ["repocausal_oidc_state", "repocausal_oidc_verifier", "repocausal_oidc_nonce", "repocausal_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });
+    for (const name of ["causehound_oidc_state", "causehound_oidc_verifier", "causehound_oidc_nonce", "causehound_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });
     return response;
   } catch (error) { return apiErrorResponse(error, { status: 502, code: "OIDC_CALLBACK_FAILED", message: "OIDC login could not be completed." }); }
 }

@@ -18,7 +18,7 @@ describe("notification sinks", () => {
     await new PagerDutySink("routing-key", fetchImpl).send(incident);
     const body = JSON.parse(String((fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0][1].body));
     expect(body.event_action).toBe("trigger");
-    expect(body.dedup_key).toBe("repocausal-abc");
+    expect(body.dedup_key).toBe("causehound-abc");
     expect(body.payload.custom_details.repository).toBe("mobile/checkout");
   });
 
@@ -31,13 +31,13 @@ describe("notification sinks", () => {
   });
 
   it("retries a transient server failure", async () => {
-    process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS = "0";
+    process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS = "0";
     let calls = 0;
     const fetchImpl = vi.fn(async () => { calls += 1; return calls === 1 ? new Response("temporary", { status: 503 }) : new Response("ok", { status: 200 }); }) as unknown as typeof fetch;
     try {
       expect((await new TeamsSink("https://teams.example/webhook", fetchImpl).send(incident)).ok).toBe(true);
       expect(fetchImpl).toHaveBeenCalledTimes(2);
-    } finally { delete process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS; }
+    } finally { delete process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS; }
   });
 
   it("does not hide provider failures", async () => {
@@ -70,26 +70,26 @@ describe("notification sinks", () => {
     const networkFailure = vi.fn(async () => { throw new Error("dns failed"); }) as unknown as typeof fetch;
     expect(await new SlackSink("https://hooks.example/slack", networkFailure).send(incident)).toMatchObject({ sink: "slack", ok: false, status: null, error: "dns failed" });
 
-    process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS = "0";
+    process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS = "0";
     try {
       const retrying = vi.fn(async () => new Response("still unavailable", { status: 503 })) as unknown as typeof fetch;
       expect(await new TeamsSink("https://teams.example/webhook", retrying).send(incident)).toMatchObject({ sink: "teams", ok: false, status: 503, error: "still unavailable" });
       expect(retrying).toHaveBeenCalledTimes(3);
-    } finally { delete process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS; }
+    } finally { delete process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS; }
   });
 
   it("builds configured sinks and suppresses every sink in air-gapped mode", async () => {
-    const previous = { slack: process.env.REPOCAUSAL_SLACK_WEBHOOK_URL, teams: process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL, pagerduty: process.env.REPOCAUSAL_PAGERDUTY_ROUTING_KEY, air: process.env.REPOCAUSAL_AIR_GAPPED };
-    process.env.REPOCAUSAL_SLACK_WEBHOOK_URL = "https://hooks.example/slack";
-    process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL = "https://hooks.example/teams";
-    process.env.REPOCAUSAL_PAGERDUTY_ROUTING_KEY = "routing-key";
+    const previous = { slack: process.env.CAUSEHOUND_SLACK_WEBHOOK_URL, teams: process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL, pagerduty: process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY, air: process.env.CAUSEHOUND_AIR_GAPPED };
+    process.env.CAUSEHOUND_SLACK_WEBHOOK_URL = "https://hooks.example/slack";
+    process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL = "https://hooks.example/teams";
+    process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY = "routing-key";
     try {
-      delete process.env.REPOCAUSAL_AIR_GAPPED;
+      delete process.env.CAUSEHOUND_AIR_GAPPED;
       expect(sinksFromEnvironment().map((sink) => sink.id)).toEqual(["slack", "teams", "pagerduty"]);
-      process.env.REPOCAUSAL_AIR_GAPPED = "1";
+      process.env.CAUSEHOUND_AIR_GAPPED = "1";
       expect(sinksFromEnvironment()).toEqual([]);
     } finally {
-      for (const [name, value] of Object.entries({ REPOCAUSAL_SLACK_WEBHOOK_URL: previous.slack, REPOCAUSAL_TEAMS_WEBHOOK_URL: previous.teams, REPOCAUSAL_PAGERDUTY_ROUTING_KEY: previous.pagerduty, REPOCAUSAL_AIR_GAPPED: previous.air })) {
+      for (const [name, value] of Object.entries({ CAUSEHOUND_SLACK_WEBHOOK_URL: previous.slack, CAUSEHOUND_TEAMS_WEBHOOK_URL: previous.teams, CAUSEHOUND_PAGERDUTY_ROUTING_KEY: previous.pagerduty, CAUSEHOUND_AIR_GAPPED: previous.air })) {
         if (value === undefined) delete process.env[name]; else process.env[name] = value;
       }
     }

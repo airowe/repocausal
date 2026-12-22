@@ -17,7 +17,7 @@ export function buildAnalysisPrompt(params: {
       : "You are receiving the repository in one long-context request. Use cross-file relationships rather than isolated snippets.";
 
   return {
-    instructions: `You are RepoCausal, a senior debugging engineer performing repository-scale root-cause analysis.
+    instructions: `You are Causehound, a senior debugging engineer performing repository-scale root-cause analysis.
 
 Your job is to explain why the reported failure happens, prove the causal chain with exact repository evidence, and propose the smallest defensible repair.
 

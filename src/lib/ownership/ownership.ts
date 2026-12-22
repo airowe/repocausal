@@ -165,7 +165,7 @@ function rollbackFor(root: string, commit: BlameCommit): RollbackCandidate {
 
 function buildNotification(input: { incidentTitle?: string }, file: string, owners: OwnershipReport["owners"], codeOwners: string[], rollback: RollbackCandidate[]): OwnershipReport["notification"] {
   const to = [...new Set([...codeOwners, ...owners.map((owner) => owner.email).filter(Boolean)])];
-  const subject = `[RepoCausal] Ownership review for ${file}`;
+  const subject = `[Causehound] Ownership review for ${file}`;
   const body = [
     input.incidentTitle ? `Incident: ${input.incidentTitle}` : "Incident ownership review",
     `File: ${file}`,
@@ -175,7 +175,7 @@ function buildNotification(input: { incidentTitle?: string }, file: string, owne
     "Rollback candidates:",
     ...rollback.map((candidate) => `- ${candidate.sha.slice(0, 12)} ${candidate.summary} [${candidate.risk}] ${candidate.command}`),
     "",
-    "This is a draft. RepoCausal does not send notifications without explicit authorization."
+    "This is a draft. Causehound does not send notifications without explicit authorization."
   ].join("\n");
   return { to, subject, body };
 }

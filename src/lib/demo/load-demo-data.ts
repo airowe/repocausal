@@ -15,7 +15,7 @@ import type { OwnershipReport } from "@/lib/ownership/ownership";
 let productionDataset: Promise<DemoDataset> | null = null;
 
 export function loadDemoDataset(): Promise<DemoDataset> {
-  if (process.env.NODE_ENV === "production" && !process.env.REPOCAUSAL_DISABLE_DATA_CACHE) {
+  if (process.env.NODE_ENV === "production" && !process.env.CAUSEHOUND_DISABLE_DATA_CACHE) {
     productionDataset ??= loadDemoDatasetUncached();
     return productionDataset;
   }

@@ -19,10 +19,10 @@ const RequestSchema = AnalysisRequestSchema.extend({
 });
 
 export async function POST(request: Request) {
-  const allowed = process.env.REPOCAUSAL_ROOT;
+  const allowed = process.env.CAUSEHOUND_ROOT;
   if (!allowed || !isLoopbackOrigin(request) ||
       !request.headers.get("content-type")?.startsWith("application/json")) {
-    return NextResponse.json({ error: "Local analysis requires a loopback origin and REPOCAUSAL_ROOT." }, { status: 403 });
+    return NextResponse.json({ error: "Local analysis requires a loopback origin and CAUSEHOUND_ROOT." }, { status: 403 });
   }
   let body: z.infer<typeof RequestSchema>;
   let repositoryPath: string;
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       root = await realpath(allowed);
       repositoryPath = await realpath(path.resolve(root, body.repositoryPath));
     } catch {
-      return apiErrorResponse(publicError(400, "REPOSITORY_UNAVAILABLE", "Repository path is not available inside REPOCAUSAL_ROOT."), { status: 400, code: "REPOSITORY_UNAVAILABLE", message: "Repository path is not available inside REPOCAUSAL_ROOT." });
+      return apiErrorResponse(publicError(400, "REPOSITORY_UNAVAILABLE", "Repository path is not available inside CAUSEHOUND_ROOT."), { status: 400, code: "REPOSITORY_UNAVAILABLE", message: "Repository path is not available inside CAUSEHOUND_ROOT." });
     }
     const relative = path.relative(root, repositoryPath);
     if (relative.startsWith("..") || path.isAbsolute(relative)) return NextResponse.json({ error: "Repository outside allowed root.", code: "REPOSITORY_OUTSIDE_ROOT" }, { status: 403 });

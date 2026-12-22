@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("tenant policy", () => {
   it("persists region and retention overrides with actor metadata", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-policy-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-policy-"));
     tempDirs.push(root);
     const saved = await saveTenantPolicy("acme", { region: "eu", retentionDays: 45, notificationPolicy: { defaultAction: "suppress", rules: [] }, allowedProviders: ["local", "oci"], maxConcurrentJobs: 4, webhookRateLimitPerMinute: 90 }, "admin@example.com", root);
     expect(saved).toMatchObject({ region: "eu", retentionDays: 45, updatedBy: "admin@example.com", notificationPolicy: { defaultAction: "suppress" }, allowedProviders: ["local", "oci"], maxConcurrentJobs: 4, webhookRateLimitPerMinute: 90 });
@@ -24,21 +24,21 @@ describe("tenant policy", () => {
   });
 
   it("applies a tenant region override ahead of the environment mapping", () => {
-    const previous = { regions: process.env.REPOCAUSAL_REGIONS, tenants: process.env.REPOCAUSAL_TENANT_REGIONS };
+    const previous = { regions: process.env.CAUSEHOUND_REGIONS, tenants: process.env.CAUSEHOUND_TENANT_REGIONS };
     try {
-      process.env.REPOCAUSAL_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: "/us" }, eu: { inboxDir: "/eu" } } });
-      process.env.REPOCAUSAL_TENANT_REGIONS = JSON.stringify({ acme: "us" });
+      process.env.CAUSEHOUND_REGIONS = JSON.stringify({ defaultRegion: "us", regions: { us: { inboxDir: "/us" }, eu: { inboxDir: "/eu" } } });
+      process.env.CAUSEHOUND_TENANT_REGIONS = JSON.stringify({ acme: "us" });
       expect(regionSettings("acme").region).toBe("us");
       expect(regionSettings("acme", "eu").region).toBe("eu");
       expect(regionSettings("acme", "eu").inboxDir).toBe("/eu");
     } finally {
-      if (previous.regions === undefined) delete process.env.REPOCAUSAL_REGIONS; else process.env.REPOCAUSAL_REGIONS = previous.regions;
-      if (previous.tenants === undefined) delete process.env.REPOCAUSAL_TENANT_REGIONS; else process.env.REPOCAUSAL_TENANT_REGIONS = previous.tenants;
+      if (previous.regions === undefined) delete process.env.CAUSEHOUND_REGIONS; else process.env.CAUSEHOUND_REGIONS = previous.regions;
+      if (previous.tenants === undefined) delete process.env.CAUSEHOUND_TENANT_REGIONS; else process.env.CAUSEHOUND_TENANT_REGIONS = previous.tenants;
     }
   });
 
   it("serializes concurrent tenant updates and deletes one tenant only", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-policy-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-policy-"));
     tempDirs.push(root);
     await Promise.all(Array.from({ length: 6 }, (_, index) => saveTenantPolicy(`tenant-${index}`, { retentionDays: 30 + index }, "admin", root)));
     expect(Object.keys(await loadTenantPolicies(root))).toHaveLength(6);

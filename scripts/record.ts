@@ -4,7 +4,7 @@ const browser = await chromium.launch();
 try {
   await mkdir("artifacts",{recursive:true});
   const size = {width:1600,height:1000};
-  const context = await browser.newContext({viewport:size,recordVideo:{dir:".repocausal/video",size}});
+  const context = await browser.newContext({viewport:size,recordVideo:{dir:".causehound/video",size}});
   const page = await context.newPage();
   await page.goto("http://localhost:3000/",{waitUntil:"networkidle"});
   await page.getByRole("button",{name:"Judge mode"}).click();

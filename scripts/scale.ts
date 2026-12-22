@@ -5,7 +5,7 @@ import { scanRepository } from "../src/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { writeJsonFile } from "../src/lib/persistence/file-store";
 
-const dir = `.repocausal/scale/${process.pid}/zod-v4`;
+const dir = `.causehound/scale/${process.pid}/zod-v4`;
 await mkdir(dir, { recursive: true });
 await cp("node_modules/zod/src/v4", dir, { recursive: true });
 await cp("node_modules/zod/LICENSE", dir + "/LICENSE");

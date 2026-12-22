@@ -14,7 +14,7 @@ export function BenchmarkComparison({ report, className, incidents, onOpenIncide
           <BarChart3 className="mx-auto size-8 text-faint" />
           <h3 className="mt-3 text-[13px] font-medium text-ink">No measured benchmark report yet</h3>
           <p className="mt-1 text-[11px] leading-4 text-muted">
-            RepoCausal will not invent a comparison. Run the benchmark harness to populate full-context, retrieval-limited, and counterfactual results from the same model and instruction contract.
+            Causehound will not invent a comparison. Run the benchmark harness to populate full-context, retrieval-limited, and counterfactual results from the same model and instruction contract.
           </p>
           <div className="mono mt-4 rounded border border-line bg-[#080b0f] px-3 py-2 text-[10px] text-faint">pnpm benchmark --live --verify-patches --max-calls 15</div>
         </div>

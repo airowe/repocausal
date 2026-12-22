@@ -255,7 +255,7 @@ function analysisLabel(investigation: DemoInvestigation): string {
 
 function exportAuditBundle(analysis: IncidentAnalysis, review: ReturnType<typeof buildAutonomousReview>, critic: DemoInvestigation["critic"]) {
   const bundle = {
-    schemaVersion: "repocausal.audit-bundle.v1",
+    schemaVersion: "causehound.audit-bundle.v1",
     exportedAt: new Date().toISOString(),
     incident: analysis,
     autonomousReview: review,

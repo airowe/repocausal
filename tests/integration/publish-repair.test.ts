@@ -26,7 +26,7 @@ class FakeCodeHost implements CodeHost {
 
 describe("repair publication", () => {
   it("commits in an isolated clone, pushes a branch, and opens evidence-backed PR surfaces", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-publish-test-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-publish-test-"));
     tempDirs.push(root);
     const remote = path.join(root, "remote.git");
     const source = path.join(root, "source");
@@ -53,7 +53,7 @@ describe("repair publication", () => {
       run: (executable, args, options) => nodeCommandRunner.run(executable, args, { ...options, env: { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com" } })
     };
     const host = new FakeCodeHost();
-    const result = await publishRepair({ repositoryPath: source, baseBranch: "main", branchName: "repocausal/fix", repository: "acme/repo", remote, analysis, codeHost: host, publish: true, runner });
+    const result = await publishRepair({ repositoryPath: source, baseBranch: "main", branchName: "causehound/fix", repository: "acme/repo", remote, analysis, codeHost: host, publish: true, runner });
     expect(result.pushed).toBe(true);
     expect(result.commitSha).toMatch(/^[a-f0-9]{40}$/);
     expect(result.pullRequest?.url).toBe("https://github.com/acme/repo/pull/12");
@@ -61,7 +61,7 @@ describe("repair publication", () => {
     expect(result.check?.ok).toBe(true);
     expect(host.publications.map((item) => item.kind)).toEqual(["pull-request", "inline-comment", "check-run"]);
     expect((host.publications[0] as { body: string }).body).toContain("## Root cause");
-    const pushed = (await execute("git", ["--git-dir", remote, "rev-parse", "repocausal/fix"])).stdout.trim();
+    const pushed = (await execute("git", ["--git-dir", remote, "rev-parse", "causehound/fix"])).stdout.trim();
     expect(pushed).toBe(result.commitSha);
   }, 30_000);
 });

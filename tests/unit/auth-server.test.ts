@@ -14,19 +14,19 @@ import { getSession, requireSession } from "@/lib/auth/server";
 import { createSession } from "@/lib/auth/session";
 import { revokeSession } from "@/lib/auth/revocation";
 
-const previous = { secret: process.env.REPOCAUSAL_SESSION_SECRET, revocation: process.env.REPOCAUSAL_SESSION_REVOCATION_FILE };
+const previous = { secret: process.env.CAUSEHOUND_SESSION_SECRET, revocation: process.env.CAUSEHOUND_SESSION_REVOCATION_FILE };
 let token: string | undefined;
 let root = "";
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-auth-server-"));
-  process.env.REPOCAUSAL_SESSION_SECRET = "test-session-secret-at-least-24-chars";
-  process.env.REPOCAUSAL_SESSION_REVOCATION_FILE = path.join(root, "revoked.json");
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-auth-server-"));
+  process.env.CAUSEHOUND_SESSION_SECRET = "test-session-secret-at-least-24-chars";
+  process.env.CAUSEHOUND_SESSION_REVOCATION_FILE = path.join(root, "revoked.json");
   cookies.mockResolvedValue({ get: () => token === undefined ? undefined : { value: token } });
   redirect.mockClear();
 });
 afterEach(async () => {
-  if (previous.secret === undefined) delete process.env.REPOCAUSAL_SESSION_SECRET; else process.env.REPOCAUSAL_SESSION_SECRET = previous.secret;
-  if (previous.revocation === undefined) delete process.env.REPOCAUSAL_SESSION_REVOCATION_FILE; else process.env.REPOCAUSAL_SESSION_REVOCATION_FILE = previous.revocation;
+  if (previous.secret === undefined) delete process.env.CAUSEHOUND_SESSION_SECRET; else process.env.CAUSEHOUND_SESSION_SECRET = previous.secret;
+  if (previous.revocation === undefined) delete process.env.CAUSEHOUND_SESSION_REVOCATION_FILE; else process.env.CAUSEHOUND_SESSION_REVOCATION_FILE = previous.revocation;
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -37,12 +37,12 @@ describe("server session access", () => {
     token = undefined;
     expect(await getSession()).toBeNull();
     token = createSession({ sub: "alice", role: "admin", tenant: "acme" });
-    delete process.env.REPOCAUSAL_SESSION_SECRET;
+    delete process.env.CAUSEHOUND_SESSION_SECRET;
     expect(await getSession()).toBeNull();
   });
 
   it("rejects a revoked session", async () => {
-    process.env.REPOCAUSAL_SESSION_SECRET = "test-session-secret-at-least-24-chars";
+    process.env.CAUSEHOUND_SESSION_SECRET = "test-session-secret-at-least-24-chars";
     token = createSession({ sub: "alice", role: "admin", tenant: "acme" });
     const session = (await getSession())!;
     await revokeSession(token, session.exp, session.tenant);

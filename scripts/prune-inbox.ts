@@ -2,7 +2,7 @@ import { loadTenantPolicies } from "../src/lib/tenants/policy";
 import { getIncidentStore } from "../src/lib/intake/store-factory";
 
 const policies = await loadTenantPolicies();
-const fallback = Number(process.env.REPOCAUSAL_INBOX_RETENTION_DAYS ?? 0);
+const fallback = Number(process.env.CAUSEHOUND_INBOX_RETENTION_DAYS ?? 0);
 const tenants = Object.keys(policies);
 if (tenants.length === 0 && fallback >= 1) {
   const store = await getIncidentStore();

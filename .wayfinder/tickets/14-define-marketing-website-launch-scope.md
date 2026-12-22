@@ -7,7 +7,7 @@ blocked_by: []
 
 ## Question
 
-What is the smallest public marketing website needed to support RepoCausal's first launch, and which audience, claims, proof, calls to action, hosting and maintenance responsibilities belong in it?
+What is the smallest public marketing website needed to support Causehound's first launch, and which audience, claims, proof, calls to action, hosting and maintenance responsibilities belong in it?
 
 This ticket decides scope first. It must not claim OIDC/SAML, multi-replica HA, managed PITR, live device-cloud support or full incident-platform coverage. The site should align with the selected single-replica self-hosted, token-auth, optional-PostgreSQL launch profile.
 

@@ -43,12 +43,12 @@ jobs:
           push: false
           tags: |
             ${{ steps.meta.outputs.tags }}
-            repocausal:scan
+            causehound:scan
           labels: ${{ steps.meta.outputs.labels }}
       - name: Scan local image before publication
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: repocausal:scan
+          image-ref: causehound:scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
@@ -79,7 +79,7 @@ jobs:
         with:
           image: ${{ env.IMAGE }}@${{ steps.digest.outputs.value }}
           format: cyclonedx-json
-          output-file: repocausal-sbom.cdx.json
+          output-file: causehound-sbom.cdx.json
           upload-artifact: true
       - uses: sigstore/cosign-installer@v3
       - name: Sign image and attest SBOM
@@ -87,4 +87,4 @@ jobs:
           IMAGE_DIGEST: ${{ env.IMAGE }}@${{ steps.digest.outputs.value }}
         run: |
           cosign sign --yes "$IMAGE_DIGEST"
-          cosign attest --yes --predicate repocausal-sbom.cdx.json --type cyclonedx "$IMAGE_DIGEST"
+          cosign attest --yes --predicate causehound-sbom.cdx.json --type cyclonedx "$IMAGE_DIGEST"

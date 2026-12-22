@@ -28,8 +28,8 @@
   "caseId": "RC-03",
   "candidateHash": "cafb62fe63a25900ca4d345754d51d66452aae23b7d348519e4e4bb1915fd8f3",
   "model": "subq-savant-1.4",
-  "promptVersion": "repocausal.critic.v2",
-  "schemaVersion": "repocausal.analysis.v1",
+  "promptVersion": "causehound.critic.v2",
+  "schemaVersion": "causehound.analysis.v1",
   "generatedAt": "2026-12-14T03:49:25.328Z",
   "latencyMs": 22525,
   "usage": {

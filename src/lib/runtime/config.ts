@@ -39,17 +39,17 @@ export function runtimeEnv(name: string, env: RuntimeEnvironment = runtimeEnviro
 
 export function runtimeConfig(env: RuntimeEnvironment = runtimeEnvironment()): RuntimeConfig {
   return {
-    regions: RegionsConfigSchema.parse(parseJson(env.REPOCAUSAL_REGIONS, {})),
-    tenantRegions: TenantRegionsSchema.parse(parseJson(env.REPOCAUSAL_TENANT_REGIONS, {})),
-    postgresUrl: nonEmpty(env.REPOCAUSAL_POSTGRES_URL),
-    inboxDir: nonEmpty(env.REPOCAUSAL_INBOX_DIR),
-    analysisCacheDir: nonEmpty(env.REPOCAUSAL_ANALYSIS_CACHE_DIR),
-    airGapped: env.REPOCAUSAL_AIR_GAPPED === "1",
+    regions: RegionsConfigSchema.parse(parseJson(env.CAUSEHOUND_REGIONS, {})),
+    tenantRegions: TenantRegionsSchema.parse(parseJson(env.CAUSEHOUND_TENANT_REGIONS, {})),
+    postgresUrl: nonEmpty(env.CAUSEHOUND_POSTGRES_URL),
+    inboxDir: nonEmpty(env.CAUSEHOUND_INBOX_DIR),
+    analysisCacheDir: nonEmpty(env.CAUSEHOUND_ANALYSIS_CACHE_DIR),
+    airGapped: env.CAUSEHOUND_AIR_GAPPED === "1",
     hostname: nonEmpty(env.HOSTNAME) ?? "local",
     postgres: {
-      poolSize: positiveSetting(env.REPOCAUSAL_POSTGRES_POOL_SIZE, 10),
-      connectTimeoutMs: positiveSetting(env.REPOCAUSAL_POSTGRES_CONNECT_TIMEOUT_MS, 5_000),
-      queryTimeoutMs: positiveSetting(env.REPOCAUSAL_POSTGRES_QUERY_TIMEOUT_MS, 10_000)
+      poolSize: positiveSetting(env.CAUSEHOUND_POSTGRES_POOL_SIZE, 10),
+      connectTimeoutMs: positiveSetting(env.CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS, 5_000),
+      queryTimeoutMs: positiveSetting(env.CAUSEHOUND_POSTGRES_QUERY_TIMEOUT_MS, 10_000)
     }
   };
 }

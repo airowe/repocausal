@@ -33,22 +33,22 @@ export interface OidcIdentity {
 }
 
 export function oidcConfigFromEnv(env: Record<string, string | undefined> = process.env): OidcConfig | null {
-  const issuer = env.REPOCAUSAL_OIDC_ISSUER;
-  const clientId = env.REPOCAUSAL_OIDC_CLIENT_ID;
-  const clientSecret = env.REPOCAUSAL_OIDC_CLIENT_SECRET;
-  const redirectUri = env.REPOCAUSAL_OIDC_REDIRECT_URI;
+  const issuer = env.CAUSEHOUND_OIDC_ISSUER;
+  const clientId = env.CAUSEHOUND_OIDC_CLIENT_ID;
+  const clientSecret = env.CAUSEHOUND_OIDC_CLIENT_SECRET;
+  const redirectUri = env.CAUSEHOUND_OIDC_REDIRECT_URI;
   if (!issuer || !clientId || !clientSecret || !redirectUri) return null;
   return {
     issuer: issuer.replace(/\/$/, ""),
     clientId,
     clientSecret,
     redirectUri,
-    scopes: env.REPOCAUSAL_OIDC_SCOPES ?? "openid email profile",
-    groupClaim: env.REPOCAUSAL_OIDC_GROUP_CLAIM ?? "groups",
-    adminGroup: env.REPOCAUSAL_OIDC_ADMIN_GROUP ?? null,
-    responderGroup: env.REPOCAUSAL_OIDC_RESPONDER_GROUP ?? null,
-    tenantClaim: env.REPOCAUSAL_OIDC_TENANT_CLAIM ?? "tenant",
-    defaultTenant: env.REPOCAUSAL_TENANT_ID ?? "default"
+    scopes: env.CAUSEHOUND_OIDC_SCOPES ?? "openid email profile",
+    groupClaim: env.CAUSEHOUND_OIDC_GROUP_CLAIM ?? "groups",
+    adminGroup: env.CAUSEHOUND_OIDC_ADMIN_GROUP ?? null,
+    responderGroup: env.CAUSEHOUND_OIDC_RESPONDER_GROUP ?? null,
+    tenantClaim: env.CAUSEHOUND_OIDC_TENANT_CLAIM ?? "tenant",
+    defaultTenant: env.CAUSEHOUND_TENANT_ID ?? "default"
   };
 }
 

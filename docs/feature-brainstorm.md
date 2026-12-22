@@ -87,7 +87,7 @@ Generated from the current product gaps. Effort is relative: S = days, M = 1–2
 
 **Dependencies.** Device builds, artifact storage. **Effort:** L.
 
-### 8. PR-native RepoCausal
+### 8. PR-native Causehound
 **Value.** Put the evidence where review already happens.
 
 **Plan.**
@@ -105,7 +105,7 @@ Generated from the current product gaps. Effort is relative: S = days, M = 1–2
 **Plan.**
 - Expose MCP tools for scan, analyze, replay, review and ownership.
 - Return structured evidence and file links.
-- Keep API credentials in the RepoCausal server, never the client.
+- Keep API credentials in the Causehound server, never the client.
 
 **Dependencies.** Stable contracts. **Effort:** M.
 

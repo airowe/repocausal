@@ -7,7 +7,7 @@ export interface Migration {
 }
 
 const MIGRATION_TABLE = `
-CREATE TABLE IF NOT EXISTS repocausal_schema_migrations (
+CREATE TABLE IF NOT EXISTS causehound_schema_migrations (
   namespace text NOT NULL,
   version text NOT NULL,
   applied_at timestamptz NOT NULL,
@@ -22,14 +22,14 @@ export async function runMigrations(db: SqlClient, namespace: string, migrations
   const apply = async (client: SqlClient) => {
     await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [advisoryKey(namespace)]);
     await client.query(MIGRATION_TABLE);
-    const applied = await client.query<{ version: string }>("SELECT version FROM repocausal_schema_migrations WHERE namespace=$1", [namespace]);
+    const applied = await client.query<{ version: string }>("SELECT version FROM causehound_schema_migrations WHERE namespace=$1", [namespace]);
     const versions = new Set(applied.rows.map((row) => row.version));
     for (const migration of ordered) {
       if (versions.has(migration.version)) continue;
       for (const statement of migration.statements) {
         if (statement.trim()) await client.query(statement);
       }
-      await client.query("INSERT INTO repocausal_schema_migrations (namespace,version,applied_at) VALUES ($1,$2,now())", [namespace, migration.version]);
+      await client.query("INSERT INTO causehound_schema_migrations (namespace,version,applied_at) VALUES ($1,$2,now())", [namespace, migration.version]);
     }
   };
   if (db.transaction) return db.transaction(apply);

@@ -14,14 +14,14 @@ export type StoreOutcome =
   | { status: "retained" | "unsupported" | "failed"; records: number; detail: string };
 
 export interface TenantDataBundle {
-  schemaVersion: "repocausal.tenant-export.v2";
+  schemaVersion: "causehound.tenant-export.v2";
   tenant: string;
   exportedAt: string;
   stores: Record<string, StoreOutcome>;
 }
 
 export interface TenantDeletionReport {
-  schemaVersion: "repocausal.tenant-deletion.v2";
+  schemaVersion: "causehound.tenant-deletion.v2";
   tenant: string;
   deletedAt: string;
   deleted: number;
@@ -57,7 +57,7 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
     getQueueControl(tenant, options.controlFile)
   ]);
   return {
-    schemaVersion: "repocausal.tenant-export.v2",
+    schemaVersion: "causehound.tenant-export.v2",
     tenant,
     exportedAt: new Date().toISOString(),
     stores: {
@@ -120,7 +120,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
 
   const deleted = Object.values(stores).filter((item) => item.status === "deleted").reduce((sum, item) => sum + item.records, 0);
   return {
-    schemaVersion: "repocausal.tenant-deletion.v2",
+    schemaVersion: "causehound.tenant-deletion.v2",
     tenant,
     deletedAt: new Date().toISOString(),
     deleted,

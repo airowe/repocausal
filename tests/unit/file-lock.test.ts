@@ -9,7 +9,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("file locks", () => {
   it("reclaims an expired owner and rejects an overlapping owner", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lock-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lock-"));
     tempDirs.push(root);
     const target = path.join(root, "state.lock");
     await fs.writeFile(target, JSON.stringify({ token: "dead", expiresAt: new Date(0).toISOString() }));
@@ -21,7 +21,7 @@ describe("file locks", () => {
   });
 
   it("does not remove a lock that was replaced by another owner", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lock-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lock-"));
     tempDirs.push(root);
     const target = path.join(root, "state.lock");
     const release = await acquireFileLock(target);
@@ -31,7 +31,7 @@ describe("file locks", () => {
   });
 
   it("reclaims a lock whose recorded expiry is malformed once its file is stale", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-lock-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-lock-"));
     tempDirs.push(root);
     const target = path.join(root, "state.lock");
     await fs.writeFile(target, JSON.stringify({ token: "corrupt", expiresAt: "not-a-date" }));

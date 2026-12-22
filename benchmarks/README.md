@@ -1,4 +1,4 @@
-# RepoCausal benchmark cases
+# Causehound benchmark cases
 
 There are two groups of cases:
 

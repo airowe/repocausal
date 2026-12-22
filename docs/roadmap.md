@@ -4,7 +4,7 @@ Status: architecture plan
 
 ## Product thesis
 
-RepoCausal should become the **causal verification layer** between production signals and executable environments.
+Causehound should become the **causal verification layer** between production signals and executable environments.
 
 It should not become a full observability vendor, on-call platform, or device farm. It should ingest their signals, reason over the repository, verify the repair, identify ownership, and return an auditable result to the tools teams already use.
 
@@ -20,7 +20,7 @@ flowchart LR
   end
   Sources --> I[Incident control plane]
   I --> Q[Durable investigation queue]
-  Q --> A[RepoCausal analysis]
+  Q --> A[Causehound analysis]
   A --> E[Evidence store]
   A --> G[Execution gateway]
   G --> P1[Local]
@@ -80,7 +80,7 @@ Start with local JSON plus hashes. Move to object storage with per-tenant prefix
 | `Repository` | Authorized source tree, provider identity and owner mapping |
 | `Signal` | Raw normalized event from a monitoring, crash, CI or manual source |
 | `Incident` | Deduplicated group of signals with severity and lifecycle |
-| `Investigation` | A queued or completed RepoCausal analysis |
+| `Investigation` | A queued or completed Causehound analysis |
 | `Evidence` | Verified source reference, output digest or artifact |
 | `Hypothesis` | Competing explanation with status and falsification check |
 | `PatchCandidate` | Proposed diff with risk and critic results |
@@ -299,7 +299,7 @@ Exit: a public deployment is safe to expose, and CI catches install/build regres
 - Check run.
 - Ownership and rollback panel.
 
-Exit: a developer can go from incident to reviewed draft PR without leaving RepoCausal.
+Exit: a developer can go from incident to reviewed draft PR without leaving Causehound.
 
 ### Milestone C: production signals
 

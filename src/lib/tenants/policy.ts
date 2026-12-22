@@ -72,8 +72,8 @@ async function loadFilePolicies(root: string): Promise<Record<string, TenantPoli
 }
 
 async function postgresPolicies(root: string): Promise<PostgresCoordination | null> {
-  if (root !== process.cwd() || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+  if (root !== process.cwd() || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
   const postgres = await PostgresCoordination.fromEnvironment();
-  if (postgres) await postgres.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  if (postgres) await postgres.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return postgres;
 }

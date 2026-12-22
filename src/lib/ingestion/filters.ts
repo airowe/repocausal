@@ -22,7 +22,7 @@ export const DEFAULT_IGNORES = [
   ".nuxt/",
   ".turbo/",
   ".cache/",
-  ".repocausal/",
+  ".causehound/",
   "dist/",
   "build/",
   "out/",

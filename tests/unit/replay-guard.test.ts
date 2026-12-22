@@ -9,7 +9,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("webhook replay guard", () => {
   it("atomically rejects a repeated delivery and expires it", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-replay-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-replay-"));
     tempDirs.push(root);
     let now = Date.parse("2026-12-17T12:00:00Z");
     const guard = new FileReplayGuard(root, 1_000, () => now);
@@ -22,7 +22,7 @@ describe("webhook replay guard", () => {
   });
 
   it("rejects an empty replay key", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-replay-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-replay-"));
     tempDirs.push(root);
     await expect(new FileReplayGuard(root).checkAndRemember("  ")).rejects.toThrow("Replay key is required");
   });

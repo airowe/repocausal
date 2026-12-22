@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const runtimeTraceExcludes = [
   "./.github/**/*",
-  "./.repocausal/**/*",
+  "./.causehound/**/*",
   "./artifacts/**/*",
   "./benchmarks/**/*",
   "./deploy/**/*",

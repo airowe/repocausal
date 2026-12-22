@@ -1,14 +1,14 @@
-# RepoCausal marketing website scope
+# Causehound marketing website scope
 
-Status: scoped for first launch. This is a product and communications deliverable, separate from the RepoCausal runtime.
+Status: scoped for first launch. This is a product and communications deliverable, separate from the Causehound runtime.
 
 ## Decision
 
-RepoCausal needs a small, static marketing website for public launch. Keep it a fast follower and do not make it a runtime dependency or a release blocker for the self-hosted application.
+Causehound needs a small, static marketing website for public launch. Keep it a fast follower and do not make it a runtime dependency or a release blocker for the self-hosted application.
 
 The website's job is to answer three questions quickly:
 
-1. What does RepoCausal do?
+1. What does Causehound do?
 2. Why should I trust its answer?
 3. How can I try it in under 20 minutes without giving away my repository or buying a Savant call?
 
@@ -33,9 +33,9 @@ Suggested primary headline:
 
 Supporting line:
 
-> RepoCausal gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.
+> Causehound gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.
 
-The site must position RepoCausal as an **auditable investigation and repair-verification layer**. It must not claim to replace Sentry, Datadog, PagerDuty, Rootly, Greptile or GitHub Copilot.
+The site must position Causehound as an **auditable investigation and repair-verification layer**. It must not claim to replace Sentry, Datadog, PagerDuty, Rootly, Greptile or GitHub Copilot.
 
 ## Approved launch claims
 
@@ -55,7 +55,7 @@ The first website may claim:
 
 Do not claim:
 
-- That RepoCausal replaces an observability, incident-response or code-review platform.
+- That Causehound replaces an observability, incident-response or code-review platform.
 - That OIDC/SAML is live-verified for first launch.
 - That multi-replica high availability is a supported first-launch topology.
 - That managed PostgreSQL point-in-time recovery has been exercised.
@@ -130,10 +130,10 @@ No email capture or contact form is required for the first version. If added lat
 
 - Static site, no application server or database required.
 - Use the same logo/type direction as the product: `ScanSearch` mark, amber accent, dark technical palette.
-- Keep marketing pages outside the authenticated RepoCausal application bundle.
+- Keep marketing pages outside the authenticated Causehound application bundle.
 - Local links must be validated in CI.
 - Use a privacy-friendly analytics option only if the owner approves it.
-- Suggested primary domain: `repocausal.dev` or `repocausal.com`, to be confirmed by the owner.
+- Suggested primary domain: `causehound.dev` or `causehound.com`, to be confirmed by the owner.
 - Effective target: usable on a 320-pixel viewport and with keyboard navigation.
 
 ## Owner decisions still needed before building

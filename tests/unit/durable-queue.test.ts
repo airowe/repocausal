@@ -9,7 +9,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("durable investigation queue", () => {
   it("leases a job, records success, retries failures and dead-letters", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     let now = Date.parse("2026-12-16T12:00:00Z");
     const queue = new FileJobQueue(root, () => now);
@@ -26,7 +26,7 @@ describe("durable investigation queue", () => {
   });
 
   it("runs a handler once and persists the result", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const job = await queue.enqueue({ type: "review", tenant: "acme", payload: { value: 2 } });
@@ -38,7 +38,7 @@ describe("durable investigation queue", () => {
   });
 
   it("renews a running lease so a long handler is not claimed twice", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     await queue.enqueue({ type: "slow", tenant: "acme", payload: {} });
@@ -52,7 +52,7 @@ describe("durable investigation queue", () => {
   });
 
   it("keeps a persistent index current across writes", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const now = Date.parse("2026-12-20T12:00:00Z");
     const queue = new FileJobQueue(root, () => now);
@@ -66,7 +66,7 @@ describe("durable investigation queue", () => {
   });
 
   it("rebuilds a missing or corrupt index from job files", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const job = await new FileJobQueue(root).enqueue({ type: "recover", tenant: "acme", payload: {} });
     await fs.writeFile(path.join(root, "jobs.index.json"), "corrupt", { mode: 0o600 });
@@ -78,7 +78,7 @@ describe("durable investigation queue", () => {
   });
 
   it("keeps a durable job when an index write fails and rebuilds later", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     await queue.enqueue({ type: "first", tenant: "acme", payload: {} });
@@ -92,7 +92,7 @@ describe("durable investigation queue", () => {
   });
 
   it("claims the highest-priority eligible job first", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const low = await queue.enqueue({ type: "low", tenant: "acme", payload: {}, priority: 10 });
@@ -104,7 +104,7 @@ describe("durable investigation queue", () => {
 
 describe("durable job retention", () => {
   it("removes only old terminal jobs", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     let now = Date.parse("2026-01-01T00:00:00Z");
     const queue = new FileJobQueue(root, () => now);
@@ -120,7 +120,7 @@ describe("durable job retention", () => {
   });
 
   it("rechecks authoritative job state before retention deletion", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const now = Date.parse("2026-01-11T00:00:00Z");
     const queue = new FileJobQueue(root, () => now);
@@ -146,7 +146,7 @@ describe("durable job retention", () => {
 
 describe("tenant-scoped worker claims", () => {
   it("does not claim another tenant's job", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const other = await queue.enqueue({ type: "other", tenant: "other", payload: {} });
@@ -157,7 +157,7 @@ describe("tenant-scoped worker claims", () => {
 
 describe("priority aging", () => {
   it("lets sufficiently old low-priority work beat a newer high-priority job", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-jobs-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);
     let now = Date.parse("2026-01-01T00:00:00Z");
     const queue = new FileJobQueue(root, () => now);

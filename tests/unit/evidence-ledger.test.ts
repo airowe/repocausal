@@ -9,7 +9,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("attested evidence ledger", () => {
   it("hash-chains appended records and detects payload tampering", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-ledger-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-ledger-"));
     tempDirs.push(root);
     const file = path.join(root, "ledger.jsonl");
     const ledger = new EvidenceLedger(file);
@@ -33,7 +33,7 @@ describe("signed evidence attestations", () => {
   it("signs the verified ledger head and rejects tampering", async () => {
     const { generateKeyPairSync } = await import("node:crypto");
     const { verifyLedgerAttestation } = await import("@/lib/audit/evidence-ledger");
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-attest-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-attest-"));
     tempDirs.push(root);
     const ledger = new EvidenceLedger(path.join(root, "ledger.jsonl"));
     await ledger.append({ kind: "review", actor: "a", tenant: "acme", subject: "i-1", payload: { decision: "accept" } });

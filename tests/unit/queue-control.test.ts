@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("Huse pause control", () => {
   it("persists an operator pause privately", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-control-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-control-"));
     tempDirs.push(root);
     const file = path.join(root, "control.json");
     expect((await getQueueControl("acme", file)).paused).toBe(false);
@@ -40,7 +40,7 @@ describe("Huse pause control", () => {
   });
 
   it("serializes concurrent tenant control updates", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-control-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-control-"));
     tempDirs.push(root);
     const file = path.join(root, "control.json");
     await Promise.all([

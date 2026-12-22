@@ -1,5 +1,5 @@
 {
-  "repositoryRoot": "/Users/adamrowe/Projects/repocausal",
+  "repositoryRoot": "/Users/adamrowe/Projects/causehound",
   "filePath": "benchmarks/RC-04-feature-flag-interaction/repo/src/checkout/strategy.ts",
   "startLine": 5,
   "endLine": 9,
@@ -35,14 +35,14 @@
       "reasons": [
         "89 files changed"
       ],
-      "command": "git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7"
+      "command": "git -C '/Users/adamrowe/Projects/causehound' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7"
     }
   ],
   "notification": {
     "to": [
       "adaminsley@gmail.com"
     ],
-    "subject": "[RepoCausal] Ownership review for benchmarks/RC-04-feature-flag-interaction/repo/src/checkout/strategy.ts",
-    "body": "Incident: Two valid feature flags select an incompatible checkout path\nFile: benchmarks/RC-04-feature-flag-interaction/repo/src/checkout/strategy.ts\nCode owners: no CODEOWNERS match\nBlame owners: Adam Rowe <adaminsley@gmail.com> (5 lines)\n\nRollback candidates:\n- 0ee048c656f5 Establish analysis contracts, safe context packing and reviewed fixture verification [high] git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7\n\nThis is a draft. RepoCausal does not send notifications without explicit authorization."
+    "subject": "[Causehound] Ownership review for benchmarks/RC-04-feature-flag-interaction/repo/src/checkout/strategy.ts",
+    "body": "Incident: Two valid feature flags select an incompatible checkout path\nFile: benchmarks/RC-04-feature-flag-interaction/repo/src/checkout/strategy.ts\nCode owners: no CODEOWNERS match\nBlame owners: Adam Rowe <adaminsley@gmail.com> (5 lines)\n\nRollback candidates:\n- 0ee048c656f5 Establish analysis contracts, safe context packing and reviewed fixture verification [high] git -C '/Users/adamrowe/Projects/causehound' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7\n\nThis is a draft. Causehound does not send notifications without explicit authorization."
   }
 }

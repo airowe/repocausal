@@ -1,9 +1,9 @@
 {
-  "id": "rc-ae60f107659dfa",
+  "id": "rc-f4f9d8f2a76a9a",
   "caseId": "RC-03",
   "title": "UTC-to-local round trip in parseDayKey shifts date-only keys",
   "repositoryName": "repo",
-  "repositoryHash": "afb0e2ca6a04eb6a934e818e6bc6ef1ea9f11d4e5d8c38f6eb60b13904ec4c7b",
+  "repositoryHash": "c0394f70b376b67d11f06007e3db72ca424b686557b944f1cb93a7771a989df5",
   "bugReport": "On the first day of daylight saving time, an event entered as March 8 is persisted and displayed as March 7. The bug appears only in America/New_York and affects both the stored day and the formatted label.",
   "rootCause": {
     "title": "UTC-to-local round trip in parseDayKey shifts date-only keys",
@@ -288,9 +288,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "afb0e2ca6a04eb6a934e818e6bc6ef1ea9f11d4e5d8c38f6eb60b13904ec4c7b",
+    "repositoryHash": "c0394f70b376b67d11f06007e3db72ca424b686557b944f1cb93a7771a989df5",
     "generatedAt": "2026-12-14T01:18:47.373Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -350,7 +350,7 @@
         "path": "README.md",
         "bytes": 92,
         "estimatedTokens": 24,
-        "sha256": "bb9d8d2a552769cb41378b5cd37579eeb8a57f7a8fc570fd3666e8694ab12d2b",
+        "sha256": "37f16d1cc08de661120a3806bf89cc2348150e1296c7adf98061e9cbb45126a1",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -371,18 +371,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "59befad336ef9a198ac437a9ec691e09153527f020a6d2a7d168f6cb9ed91415",
+    "manifestSha256": "0662215a5d7cbe02776ee924f59611f7a0dba2b9515c98a7ce77180dbdfadcf8",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T01:23:32.988Z",
     "responseHash": "d88fcc50561b8301b2e0b112bd5b7d5561ea9aa0ae18b7ed066a8a8820d0a17a",
-    "cacheKey": "ae60f107659dfafdcf0b65df996acfb23ddf7f88c97c8cf86a019366d2e7fdde",
+    "cacheKey": "f4f9d8f2a76a9ae3a83c08640c4ca32c8162f92ebde8d4e230fff0f6a0c82fe4",
     "latencyMs": 285456,
     "usage": {
       "inputTokens": 1364,
@@ -403,7 +403,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 1095,
-    "isolatedPath": "repocausal-QoRNZc",
+    "isolatedPath": "causehound-QoRNZc",
     "checkedAt": "2026-12-14T01:26:43.733Z"
   },
   "retrievalComparison": null,

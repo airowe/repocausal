@@ -15,7 +15,7 @@ export interface AuditEntry {
   detail: string;
 }
 
-export async function collectAuditEntries(inboxRoot = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox")): Promise<AuditEntry[]> {
+export async function collectAuditEntries(inboxRoot = process.env.CAUSEHOUND_INBOX_DIR ?? path.join(process.cwd(), ".causehound", "inbox")): Promise<AuditEntry[]> {
   const inbox = new IncidentInbox(inboxRoot);
   const incidents = await inbox.list(10_000, { includeMerged: true });
   const entries: AuditEntry[] = [];
@@ -71,7 +71,7 @@ export async function collectAuditEntries(inboxRoot = process.env.REPOCAUSAL_INB
 
 export function auditToMarkdown(entries: AuditEntry[]): string {
   return [
-    "# RepoCausal audit export",
+    "# Causehound audit export",
     "",
     `Generated: ${new Date().toISOString()}`,
     `Entries: ${entries.length}`,

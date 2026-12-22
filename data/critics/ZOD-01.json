@@ -22,8 +22,8 @@
   "caseId": "ZOD-01",
   "candidateHash": "b76ea1f5b266209802209bb43b5bff779a964ca3daccdf766a608cc0e09868db",
   "model": "subq-savant-1.4",
-  "promptVersion": "repocausal.critic.v2",
-  "schemaVersion": "repocausal.analysis.v1",
+  "promptVersion": "causehound.critic.v2",
+  "schemaVersion": "causehound.analysis.v1",
   "generatedAt": "2026-12-14T03:48:24.724Z",
   "latencyMs": 17883,
   "usage": {

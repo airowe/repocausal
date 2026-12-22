@@ -1,5 +1,5 @@
 {
-  "repositoryRoot": "/Users/adamrowe/Projects/repocausal",
+  "repositoryRoot": "/Users/adamrowe/Projects/causehound",
   "filePath": "benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts",
   "startLine": 1,
   "endLine": 4,
@@ -35,14 +35,14 @@
       "reasons": [
         "89 files changed"
       ],
-      "command": "git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7"
+      "command": "git -C '/Users/adamrowe/Projects/causehound' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7"
     }
   ],
   "notification": {
     "to": [
       "adaminsley@gmail.com"
     ],
-    "subject": "[RepoCausal] Ownership review for benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts",
-    "body": "Incident: Date-only values shift across a DST boundary\nFile: benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts\nCode owners: no CODEOWNERS match\nBlame owners: Adam Rowe <adaminsley@gmail.com> (4 lines)\n\nRollback candidates:\n- 0ee048c656f5 Establish analysis contracts, safe context packing and reviewed fixture verification [high] git -C '/Users/adamrowe/Projects/repocausal' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7\n\nThis is a draft. RepoCausal does not send notifications without explicit authorization."
+    "subject": "[Causehound] Ownership review for benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts",
+    "body": "Incident: Date-only values shift across a DST boundary\nFile: benchmarks/RC-03-timezone-boundary/repo/src/domain/day.ts\nCode owners: no CODEOWNERS match\nBlame owners: Adam Rowe <adaminsley@gmail.com> (4 lines)\n\nRollback candidates:\n- 0ee048c656f5 Establish analysis contracts, safe context packing and reviewed fixture verification [high] git -C '/Users/adamrowe/Projects/causehound' revert --no-edit 0ee048c656f54b1495f2609100ed65dc8dcc8df7\n\nThis is a draft. Causehound does not send notifications without explicit authorization."
   }
 }

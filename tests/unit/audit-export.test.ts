@@ -12,7 +12,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("audit export", () => {
   it("combines status history and retention deletions", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-audit-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-audit-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(root);
     const stored = await inbox.ingest(normalizeIncident("generic", { id: "a-1", title: "Audit me", summary: "status" }), {});
@@ -21,16 +21,16 @@ describe("audit export", () => {
     const record = JSON.parse(await fs.readFile(file, "utf8"));
     record.lastSeenAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
     await fs.writeFile(file, JSON.stringify(record));
-    const previousLedger = process.env.REPOCAUSAL_EVIDENCE_LEDGER;
-    process.env.REPOCAUSAL_EVIDENCE_LEDGER = path.join(root, "ledger.jsonl");
+    const previousLedger = process.env.CAUSEHOUND_EVIDENCE_LEDGER;
+    process.env.CAUSEHOUND_EVIDENCE_LEDGER = path.join(root, "ledger.jsonl");
     await new EvidenceLedger().append({ kind: "tenant-policy-update", actor: "admin@example.com", tenant: "acme", subject: "tenant-policy", payload: { retentionDays: 2 } });
     const statusEntries = await collectAuditEntries(root);
-    if (previousLedger === undefined) delete process.env.REPOCAUSAL_EVIDENCE_LEDGER; else process.env.REPOCAUSAL_EVIDENCE_LEDGER = previousLedger;
+    if (previousLedger === undefined) delete process.env.CAUSEHOUND_EVIDENCE_LEDGER; else process.env.CAUSEHOUND_EVIDENCE_LEDGER = previousLedger;
     expect(statusEntries.some((entry) => entry.type === "evidence-ledger" && entry.tenant === "acme")).toBe(true);
     expect(statusEntries.some((entry) => entry.type === "incident-status" && entry.actor === "responder@example.com")).toBe(true);
     expect(await inbox.prune(1)).toBe(1);
     const entries = await collectAuditEntries(root);
     expect(entries.some((entry) => entry.type === "retention-deletion")).toBe(true);
-    expect(auditToMarkdown(entries)).toContain("# RepoCausal audit export");
+    expect(auditToMarkdown(entries)).toContain("# Causehound audit export");
   });
 });

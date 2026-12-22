@@ -70,7 +70,7 @@ async function expectStructuralAccessibility(page: Page, label: string) {
 
 test("investigation workspace renders a verified causal replay", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("RepoCausal", { exact: true })).toBeVisible();
+  await expect(page.getByText("Causehound", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Root cause", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Causal graph")).toBeVisible();
@@ -326,7 +326,7 @@ test("HTTP authorization matrix rejects anonymous and viewer mutations and accep
   expect((await request.get("/api/admin/team-map")).status()).toBe(200);
   expect((await request.get("/api/metrics")).status()).toBe(503);
   const wrongTenant = await request.post("/api/webhooks/incidents?source=generic", {
-    headers: { authorization: "Bearer test-webhook-secret", "x-repocausal-tenant": "acme" },
+    headers: { authorization: "Bearer test-webhook-secret", "x-causehound-tenant": "acme" },
     data: { id: "wrong-tenant", title: "Must not ingest" }
   });
   expect(wrongTenant.status()).toBe(403);
@@ -334,7 +334,7 @@ test("HTTP authorization matrix rejects anonymous and viewer mutations and accep
 
 test("incident inbox requires login and supports the incident lifecycle", async ({ page, request }) => {
   test.slow();
-  const inboxDir = ".repocausal/e2e-inbox";
+  const inboxDir = ".causehound/e2e-inbox";
   const fsp = await import("node:fs/promises");
   await fsp.rm(inboxDir, { recursive: true, force: true });
   const externalId = `e2e-incident-${Date.now()}`;

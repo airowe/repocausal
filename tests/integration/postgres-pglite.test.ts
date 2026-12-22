@@ -30,7 +30,7 @@ describe("embedded PostgreSQL incident store", () => {
       expect(await store.exportTenant(tenant)).toHaveLength(1);
       const deleted = await store.deleteTenant(tenant, "pglite");
       expect(deleted.deleted).toBe(1);
-      expect(deleted.archivePath).toContain("repocausal_tenant_archives");
+      expect(deleted.archivePath).toContain("causehound_tenant_archives");
       expect(await store.exportTenant(tenant)).toHaveLength(0);
       const archiveId = deleted.archivePath!.split("/").at(-1)!;
       expect(await store.listTenantArchives(tenant)).toMatchObject([{ id: archiveId, documentCount: 1 }]);
@@ -38,7 +38,7 @@ describe("embedded PostgreSQL incident store", () => {
       expect(await store.restoreTenantArchive(archiveId, "other", "pglite")).toBeNull();
       expect(await store.restoreTenantArchive(archiveId, tenant, "pglite")).toMatchObject({ restored: 1, skipped: 0 });
       expect(await store.exportTenant(tenant)).toHaveLength(1);
-      await db.query("UPDATE repocausal_tenant_archives SET archived_at=now()-interval '10 days' WHERE id=$1", [archiveId]);
+      await db.query("UPDATE causehound_tenant_archives SET archived_at=now()-interval '10 days' WHERE id=$1", [archiveId]);
       expect(await store.pruneTenantArchives(1, tenant)).toBe(1);
       expect(await store.deleteTenant("no-such-tenant", "pglite")).toEqual({ deleted: 0, archivePath: null });
     } finally {

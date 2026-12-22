@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("incident splitting", () => {
   it("detaches selected events into a new auditable incident", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-split-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-split-"));
     tempDirs.push(root);
     const inbox = new IncidentInbox(root);
     const signal = normalizeIncident("generic", { id: "split-1", title: "Repeated crash" });

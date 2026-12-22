@@ -69,7 +69,7 @@ Two retrieval attempts around the scale case failed schema validation, one for e
 ## API accounting
 
 - `data/api-call-ledger.jsonl` has 39 entries, including timeouts, invalid outputs, repeats, smoke, scale, prompt-variant and critic work.
-- The default guard, and the original sprint ceiling, is 38. The owner later authorized use while Savant is free, so this session set `REPOCAUSAL_MAX_REQUESTS=60`. `.repocausal/requests` now holds 42 reservations for concurrent, aborted or in-flight work.
+- The default guard, and the original sprint ceiling, is 38. The owner later authorized use while Savant is free, so this session set `CAUSEHOUND_MAX_REQUESTS=60`. `.causehound/requests` now holds 42 reservations for concurrent, aborted or in-flight work.
 - New requests stopped with a fifteen-minute buffer before the conservative midnight cutoff. No call was made after that point.
 - No further live requests were made during documentation and QA.
 - The promotion banner gave a free Savant cutoff of `2026-12-14T08:00:00Z`. Paid usage also qualifies. No paid usage was intentionally incurred.

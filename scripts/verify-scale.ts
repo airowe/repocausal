@@ -14,7 +14,7 @@ const started = Date.now();
 const snapshot = "data/scale/full-context.json";
 const data = JSON.parse(await readFile(snapshot,"utf8"));
 const analysis = IncidentAnalysisSchema.parse(data.analysis);
-const scratch = await mkdtemp(path.join(tmpdir(),"repocausal-zod-"));
+const scratch = await mkdtemp(path.join(tmpdir(),"causehound-zod-"));
 const repo = path.join(scratch,"zod-v4");
 const env: NodeJS.ProcessEnv = {NODE_ENV:"test",HOME:scratch,PATH:"/usr/bin:/bin",GIT_CONFIG_NOSYSTEM:"1",GIT_CEILING_DIRECTORIES:scratch};
 async function digest() {

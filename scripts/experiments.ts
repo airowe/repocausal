@@ -39,7 +39,7 @@ const ids = new Set(options.cases.split(",").map(id => id.trim().toUpperCase()))
 if ([...ids].some(id => !/^RC-0[1-5]$/.test(id))) throw Error("Only RC-01 through RC-05 are supported");
 const ledger = "data/api-call-ledger.jsonl";
 const batch = "experiment-" + randomUUID();
-const output = ".repocausal/experiments/" + batch;
+const output = ".causehound/experiments/" + batch;
 const reports: object[] = [];
 let calls = 0;
 const directories = await readdir("benchmarks");

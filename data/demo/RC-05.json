@@ -1,9 +1,9 @@
 {
-  "id": "rc-8379246d9bba72",
+  "id": "rc-bf12ba66d96035",
   "caseId": "RC-05",
   "title": "Stale row-to-domain mapping after the email-to-contact_email migration",
   "repositoryName": "repo",
-  "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+  "repositoryHash": "b20c11d239a51c7956ad92cc3aef3345c182ab70227d38d5e6b9c3fc8d3e1575",
   "bugReport": "After migration 002, the user endpoint returns an invalid response even though rows contain the address in contact_email. The database and repository disagree about the field name, and validation rejects the result.",
   "rootCause": {
     "title": "Stale row-to-domain mapping after the email-to-contact_email migration",
@@ -263,9 +263,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "59b1f28eeb5a29b832a02d6f9876d8e2226f0307e5796f9d2bdb48fae5b0aa1f",
+    "repositoryHash": "b20c11d239a51c7956ad92cc3aef3345c182ab70227d38d5e6b9c3fc8d3e1575",
     "generatedAt": "2026-12-14T01:12:29.237Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -333,7 +333,7 @@
         "path": "README.md",
         "bytes": 96,
         "estimatedTokens": 25,
-        "sha256": "44666214bbe691eccda0e2d0f1673b58af5a0b1630acf7f23e41e4d112ca1f40",
+        "sha256": "0d68ccb32497b18dfaaaa0cc3bd95762ec0514190419115ba325a8f5894868fb",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -354,18 +354,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "65986da08469eb0f52b5e9a07d5343c5c114a84484631d40655354a56035d085",
+    "manifestSha256": "d104382214f78193dc1abc106595f657989f5f8e58fd34d21e863d3cde84419c",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T01:14:00.524Z",
     "responseHash": "1de39e5d53fb72fe087f03de6ab1f0583120b6f56077b159da46b201efb35684",
-    "cacheKey": "8379246d9bba72c3b5f275eaa6b5167dd603b51b12e08539e894d5a089836506",
+    "cacheKey": "bf12ba66d96035987d0cb20e9be3f28aa063822b22c7710bb43729d58965d35d",
     "latencyMs": 91160,
     "usage": {
       "inputTokens": 1443,
@@ -386,7 +386,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 1098,
-    "isolatedPath": "repocausal-tVfMc0",
+    "isolatedPath": "causehound-tVfMc0",
     "checkedAt": "2026-12-14T01:26:49.407Z"
   },
   "retrievalComparison": null,

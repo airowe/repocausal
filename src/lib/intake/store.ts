@@ -98,7 +98,7 @@ export function escalateIncident(incident: StoredIncident, target: string, reaso
 export class IncidentInbox implements IncidentStore {
   private readonly cipher: DataCipher | null;
   constructor(
-    private readonly root = process.env.REPOCAUSAL_INBOX_DIR ?? path.join(process.cwd(), ".repocausal", "inbox"),
+    private readonly root = process.env.CAUSEHOUND_INBOX_DIR ?? path.join(process.cwd(), ".causehound", "inbox"),
     cipher: DataCipher | null = DataCipher.fromEnvironment()
   ) {
     this.cipher = cipher;
@@ -489,7 +489,7 @@ async function readIncident(file: string, cipher: DataCipher | null): Promise<St
     const plaintext = DataCipher.isEncrypted(serialized)
       ? cipher
         ? cipher.decrypt(serialized, path.basename(file))
-        : (() => { throw new Error("Encrypted incident requires REPOCAUSAL_CMK"); })()
+        : (() => { throw new Error("Encrypted incident requires CAUSEHOUND_CMK"); })()
       : serialized;
     return StoredIncidentSchema.parse(JSON.parse(plaintext));
   } catch (error) {

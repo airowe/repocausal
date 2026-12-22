@@ -78,7 +78,7 @@ export class GitHubAppClient {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "RepoCausal",
+        "User-Agent": "Causehound",
         Authorization: `Bearer ${bearer}`,
         ...(init.body ? { "Content-Type": "application/json" } : {}),
         ...init.headers

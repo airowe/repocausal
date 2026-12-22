@@ -13,7 +13,7 @@ export interface SqlClient {
 
 const pools = new Map<string, Pool>();
 
-export async function getPostgresPool(url = runtimeEnv("REPOCAUSAL_POSTGRES_URL")): Promise<Pool | null> {
+export async function getPostgresPool(url = runtimeEnv("CAUSEHOUND_POSTGRES_URL")): Promise<Pool | null> {
   if (!url) return null;
   const existing = pools.get(url);
   if (existing) return existing;
@@ -30,7 +30,7 @@ export async function getPostgresPool(url = runtimeEnv("REPOCAUSAL_POSTGRES_URL"
   return pool;
 }
 
-export async function getSqlClient(url = runtimeEnv("REPOCAUSAL_POSTGRES_URL")): Promise<SqlClient | null> {
+export async function getSqlClient(url = runtimeEnv("CAUSEHOUND_POSTGRES_URL")): Promise<SqlClient | null> {
   const pool = await getPostgresPool(url);
   if (!pool) return null;
   return {

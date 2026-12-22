@@ -9,7 +9,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("ownership command isolation", () => {
   it("does not pass application secrets to Git and disables textconv for blame", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-ownership-security-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-ownership-security-"));
     tempDirs.push(root);
     const repo = path.join(root, "repo");
     const bin = path.join(root, "bin");

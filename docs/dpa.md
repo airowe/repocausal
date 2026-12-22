@@ -4,7 +4,7 @@
 
 ## 1. Parties and roles
 
-This Data Processing Addendum (“DPA”) forms part of the agreement between the customer (“Controller”) and RepoCausal’s operator (“Processor”). The Controller determines the purposes of processing. The Processor processes customer content only to provide, secure and support RepoCausal, or as documented by the Controller.
+This Data Processing Addendum (“DPA”) forms part of the agreement between the customer (“Controller”) and Causehound’s operator (“Processor”). The Controller determines the purposes of processing. The Processor processes customer content only to provide, secure and support Causehound, or as documented by the Controller.
 
 ## 2. Scope and customer content
 
@@ -43,7 +43,7 @@ The Controller authorizes subprocessors used for hosting, model inference, devic
 
 ## 6. Data residency
 
-Tenants can be routed to configured regions through `REPOCAUSAL_REGIONS` and `REPOCAUSAL_TENANT_REGIONS`. The Controller is responsible for confirming that every configured region and subprocessor satisfies its residency requirements. Cross-region repositories, backups and support access must be explicitly reviewed.
+Tenants can be routed to configured regions through `CAUSEHOUND_REGIONS` and `CAUSEHOUND_TENANT_REGIONS`. The Controller is responsible for confirming that every configured region and subprocessor satisfies its residency requirements. Cross-region repositories, backups and support access must be explicitly reviewed.
 
 ## 7. Retention and deletion
 

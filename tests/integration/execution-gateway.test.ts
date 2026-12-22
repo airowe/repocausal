@@ -51,7 +51,7 @@ describe("execution gateway", () => {
       if (args[0] === "run" && args[1] === "summary") return { stdout: '{"summary":"passed"}' };
       return {};
     });
-    const quarantineDir = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-revyl-"));
+    const quarantineDir = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-revyl-"));
     try {
       const evidence = await createDefaultGateway(runner).execute({
         providerId: "revyl",

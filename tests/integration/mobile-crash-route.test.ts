@@ -7,16 +7,16 @@ import { IncidentInbox } from "@/lib/intake/store";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 
 let root = "";
-const previous = { inbox: process.env.REPOCAUSAL_INBOX_DIR, quarantine: process.env.REPOCAUSAL_QUARANTINE_DIR, secret: process.env.REPOCAUSAL_WEBHOOK_SECRET, replay: process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR };
+const previous = { inbox: process.env.CAUSEHOUND_INBOX_DIR, quarantine: process.env.CAUSEHOUND_QUARANTINE_DIR, secret: process.env.CAUSEHOUND_WEBHOOK_SECRET, replay: process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR };
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-crash-route-"));
-  process.env.REPOCAUSAL_INBOX_DIR = path.join(root, "inbox");
-  process.env.REPOCAUSAL_QUARANTINE_DIR = path.join(root, "quarantine");
-  process.env.REPOCAUSAL_WEBHOOK_SECRET = "test-secret";
-  process.env.REPOCAUSAL_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-crash-route-"));
+  process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
+  process.env.CAUSEHOUND_QUARANTINE_DIR = path.join(root, "quarantine");
+  process.env.CAUSEHOUND_WEBHOOK_SECRET = "test-secret";
+  process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR = path.join(root, "replays");
 });
 afterEach(async () => {
-  for (const [key, value] of Object.entries({ REPOCAUSAL_INBOX_DIR: previous.inbox, REPOCAUSAL_QUARANTINE_DIR: previous.quarantine, REPOCAUSAL_WEBHOOK_SECRET: previous.secret, REPOCAUSAL_WEBHOOK_REPLAY_DIR: previous.replay })) {
+  for (const [key, value] of Object.entries({ CAUSEHOUND_INBOX_DIR: previous.inbox, CAUSEHOUND_QUARANTINE_DIR: previous.quarantine, CAUSEHOUND_WEBHOOK_SECRET: previous.secret, CAUSEHOUND_WEBHOOK_REPLAY_DIR: previous.replay })) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
   await fs.rm(root, { recursive: true, force: true });

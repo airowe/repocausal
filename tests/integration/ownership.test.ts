@@ -17,7 +17,7 @@ async function git(root: string, ...args: string[]): Promise<string> {
 
 describe("ownership intelligence", () => {
   it("blames lines, resolves CODEOWNERS, drafts notification and proposes rollback", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-own-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-own-"));
     tempDirs.push(root);
     await git(root, "init");
     await git(root, "config", "user.name", "First Author");
@@ -48,7 +48,7 @@ describe("ownership intelligence", () => {
   }, 15_000);
 
   it("rejects a path outside the repository", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-own-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-own-"));
     tempDirs.push(root);
     await expect(collectOwnership({ repositoryPath: root, filePath: "../escape.ts", startLine: 1, endLine: 1 })).rejects.toThrow();
   });

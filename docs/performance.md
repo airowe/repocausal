@@ -15,7 +15,7 @@ Environment: local macOS, Next.js 16.5.1 production build, Chromium via Playwrig
 Changes:
 
 - Non-initial tabs and dialogs are dynamically imported so their code is requested only when opened.
-- The production replay dataset is memoized in-process. Development and `REPOCAUSAL_DISABLE_DATA_CACHE=1` keep live filesystem reads.
+- The production replay dataset is memoized in-process. Development and `CAUSEHOUND_DISABLE_DATA_CACHE=1` keep live filesystem reads.
 - The initial causal graph remains eagerly loaded because it is the first screen.
 
 Reproduce:
@@ -49,6 +49,6 @@ A pragmatic split is TypeScript for the product surface and orchestration, with 
 
 ## Additional hardening
 
-- Repository file reads now use bounded concurrency (`REPOCAUSAL_SCAN_CONCURRENCY`, default 8, capped at 32). Serial and parallel scans are tested to produce identical manifests.
+- Repository file reads now use bounded concurrency (`CAUSEHOUND_SCAN_CONCURRENCY`, default 8, capped at 32). Serial and parallel scans are tested to produce identical manifests.
 - `pnpm perf:bundle` enforces a 410 KB gzip budget across all client JavaScript chunks. CI runs it immediately after the production build.
 - The budget is a regression gate, not a first-load measurement. The measured first-load transfer remains lower because not every route chunk is requested.

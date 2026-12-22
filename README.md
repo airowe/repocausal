@@ -1,8 +1,8 @@
-# RepoCausal
+# Causehound
 
 Repository-scale root-cause analysis for incidents that span files, services, and assumptions.
 
-RepoCausal gives Savant a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
+Causehound gives Savant a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
 [15-minute quickstart](docs/quickstart.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
 
@@ -12,7 +12,7 @@ RepoCausal gives Savant a deterministic package of the filtered repository, asks
 
 ## Huse
 
-Huse is RepoCausal's durable investigation agent. It moves an incident through grouping, analysis, local criticism, patch preparation, verification, and an explicit human approval gate. The CLI exposes it as `huse`, with `commander` kept as a compatibility alias.
+Huse is Causehound's durable investigation agent. It moves an incident through grouping, analysis, local criticism, patch preparation, verification, and an explicit human approval gate. The CLI exposes it as `huse`, with `commander` kept as a compatibility alias.
 
 ## Run the offline demo
 
@@ -35,7 +35,7 @@ A fixture badge marks a human-authored diagnosis.
 
 ## How we use Savant
 
-One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-text/) request gives `subq-savant-1.4` an incident and a deterministic repository package. Savant returns a graph, evidence, alternative explanations, a unified diff, and regression checks under a strict schema. RepoCausal resolves citations against the actual input, caches results, and verifies eligible repairs locally. Retrieval and evidence-removal runs use independent calls.
+One server-side [SubQ Responses](https://docs.subq.ai/using-the-api/generate-text/) request gives `subq-savant-1.4` an incident and a deterministic repository package. Savant returns a graph, evidence, alternative explanations, a unified diff, and regression checks under a strict schema. Causehound resolves citations against the actual input, caches results, and verifies eligible repairs locally. Retrieval and evidence-removal runs use independent calls.
 
 The API key stays server-side. Repository content is fenced as untrusted data. Secret paths are excluded, and common credentials are redacted. Private repository material is sent only after explicit authorization.
 
@@ -104,7 +104,7 @@ pnpm tsx scripts/verify-scale.ts
 pnpm tsx scripts/replay.ts
 pnpm benchmark:offline --published --verify-patches
 pnpm cli ownership . --file src/lib/hash.ts --lines 1-5
-pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo --patch benchmarks/RC-02-cache-invalidation/fix.patch --test-command 'vitest run --config "$REPOCAUSAL_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' --cleanup
+pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo --patch benchmarks/RC-02-cache-invalidation/fix.patch --test-command 'vitest run --config "$CAUSEHOUND_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' --cleanup
 ```
 
 `env redgreen` runs the command you provide as your own user. Use it only with code you trust.
@@ -117,7 +117,7 @@ Provide `SUBQ_API_KEY` to the server process through your secret manager. Check 
 pnpm cli analyze ./my-project --bug "Profile returns the old email after an update" --authorize --verify-patch --out incident.json
 ```
 
-Use `--offline` in place of `--authorize` for a cache-only run. For local browser analysis, launch with `REPOCAUSAL_ROOT` set to the directory containing authorized repositories and use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space, and only reviewed benchmark tree pairs can run tests.
+Use `--offline` in place of `--authorize` for a cache-only run. For local browser analysis, launch with `CAUSEHOUND_ROOT` set to the directory containing authorized repositories and use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space, and only reviewed benchmark tree pairs can run tests.
 
 ## Project map
 
@@ -151,8 +151,8 @@ pnpm build && pnpm start
 Deploy the repository with Node and its `data` and `benchmarks` directories. For a replay-only server, use the container recipe. It needs no key or cache.
 
 ```sh
-docker build -t repocausal .
-docker run --rm -p 127.0.0.1:3000:3000 repocausal
+docker build -t causehound .
+docker run --rm -p 127.0.0.1:3000:3000 causehound
 ```
 
 ## Documentation
@@ -180,4 +180,4 @@ Built with Next.js, React, Tailwind, React Flow, Radix, Lucide, Commander, Zod, 
 
 ## License
 
-RepoCausal is released under the MIT license. See [`LICENSE`](LICENSE).
+Causehound is released under the MIT license. See [`LICENSE`](LICENSE).

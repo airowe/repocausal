@@ -34,7 +34,7 @@ import { backupPostgres, restorePostgres } from "../src/lib/db/postgres-backup";
 import { PostgresCoordination } from "../src/lib/persistence/postgres-coordination";
 
 const program = new Command()
-  .name("repocausal")
+  .name("huse")
   .description("Repository-scale causal debugging with SubQ Savant")
   .version("0.1.0");
 
@@ -131,14 +131,14 @@ const mcp = program.command("mcp").description("Model Context Protocol integrati
 
 mcp
   .command("serve")
-  .description("Serve RepoCausal MCP tools over stdio")
+  .description("Serve Causehound MCP tools over stdio")
   .action(() => serveMcp());
 
 const jobs = program.command("jobs").description("Durable Huse job administration");
 
 jobs
   .command("prune")
-  .option("--days <count>", "terminal-job retention in days", process.env.REPOCAUSAL_JOB_RETENTION_DAYS ?? "30")
+  .option("--days <count>", "terminal-job retention in days", process.env.CAUSEHOUND_JOB_RETENTION_DAYS ?? "30")
   .action(async (options: { days: string }) => {
     const removed = await (await getJobQueue()).pruneCompleted(Number(options.days));
     console.log(`Removed ${removed} terminal job(s).`);
@@ -149,7 +149,7 @@ const postgres = program.command("postgres").description("PostgreSQL backup and 
 postgres
   .command("backup")
   .requiredOption("--out <file>", "archive output path")
-  .option("--url-env <name>", "environment variable containing the connection URL", "REPOCAUSAL_POSTGRES_URL")
+  .option("--url-env <name>", "environment variable containing the connection URL", "CAUSEHOUND_POSTGRES_URL")
   .action(async (options: { out: string; urlEnv: string }) => {
     const connectionString = process.env[options.urlEnv];
     if (!connectionString) throw new Error(`${options.urlEnv} is required`);
@@ -163,7 +163,7 @@ postgres
   .command("restore")
   .argument("<backup>", "verified pg_dump custom archive")
   .requiredOption("--confirm-database <name>", "exact target database name")
-  .option("--url-env <name>", "environment variable containing the connection URL", "REPOCAUSAL_POSTGRES_URL")
+  .option("--url-env <name>", "environment variable containing the connection URL", "CAUSEHOUND_POSTGRES_URL")
   .action(async (backup: string, options: { confirmDatabase: string; urlEnv: string }) => {
     const connectionString = process.env[options.urlEnv];
     if (!connectionString) throw new Error(`${options.urlEnv} is required`);
@@ -176,8 +176,8 @@ postgres
   .description("remove expired revocations, rate windows, replay keys and SAML state from PostgreSQL")
   .action(async () => {
     const coordination = await PostgresCoordination.fromEnvironment();
-    if (!coordination) throw new Error("REPOCAUSAL_POSTGRES_URL is required");
-    await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+    if (!coordination) throw new Error("CAUSEHOUND_POSTGRES_URL is required");
+    await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
     console.log(JSON.stringify(await coordination.pruneExpired(), null, 2));
   });
 
@@ -223,7 +223,7 @@ mobile
 
 mobile
   .command("quarantine-prune")
-  .option("--days <count>", "retention in days", process.env.REPOCAUSAL_QUARANTINE_RETENTION_DAYS ?? "30")
+  .option("--days <count>", "retention in days", process.env.CAUSEHOUND_QUARANTINE_RETENTION_DAYS ?? "30")
   .action(async (options: { days: string }) => {
     const removed = await new ArtifactQuarantine().prune(Number(options.days));
     console.log(`Removed ${removed} expired quarantined artifact(s).`);
@@ -240,76 +240,81 @@ mobile
     else process.stdout.write(result.output + "\n");
   });
 
-const huse = program.command("huse").alias("commander").description("Run Huse, the RepoCausal investigation agent");
-
-huse
-  .command("run")
-  .argument("<incidentId>", "incident identifier")
-  .requiredOption("--analysis <file>", "incident analysis JSON")
-  .option("--tenant <tenant>", "tenant", "default")
-  .option("--steps <count>", "maximum stages to run", "8")
-  .option("--json", "print one JSON object per stage")
-  .action(async (incidentId: string, options: { analysis: string; tenant: string; steps: string; json?: boolean }) => {
-    const maxSteps = Number(options.steps);
-    if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > 32) throw Error("--steps must be 1-32");
-    const queue = await getJobQueue();
-    const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
-    const start = await agent.start({ tenant: options.tenant, incidentId });
-    if (!options.json) console.log(`started ${start.id}`);
-    for (let index = 0; index < maxSteps; index += 1) {
-      const result = await agent.runOnce({ workerId: `huse-${process.pid}` });
-      if (options.json) console.log(JSON.stringify({ stage: result.stage, outcome: result.outcome, nextJobId: result.nextJobId, reason: result.reason }));
-      else console.log(`${result.outcome.padEnd(10)} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
-      if (["approval", "waiting", "completed", "failed", "empty"].includes(result.outcome)) break;
-    }
-  });
-
-huse
-  .command("worker")
-  .requiredOption("--analysis <file>", "incident analysis JSON for offline handlers")
-  .option("--tenant <tenant>", "tenant", "default")
-  .option("--max-jobs <count>", "maximum jobs to process", "20")
-  .option("--poll-ms <ms>", "idle poll interval", "1000")
-  .option("--concurrency <count>", "parallel workers", "1")
-  .option("--drain-timeout-ms <ms>", "maximum shutdown drain time", "30000")
-  .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string; drainTimeoutMs: string }) => {
-    const queue = await getJobQueue();
-    const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
-    const maxJobs = Number(options.maxJobs);
-    const pollMs = Number(options.pollMs);
-    const [control, tenantPolicy] = await Promise.all([getQueueControl(options.tenant), getTenantPolicy(options.tenant)]);
-    const concurrency = effectiveConcurrency(Number(options.concurrency), tenantPolicy);
-    if (concurrency !== Number(options.concurrency)) console.log(`Huse concurrency clamped to ${concurrency} by tenant policy.`);
-    if (control.paused) console.log(`Huse queue is paused: ${control.reason ?? "no reason recorded"}`);
-    let stopped = false;
-    process.once("SIGINT", () => { stopped = true; });
-    process.once("SIGTERM", () => { stopped = true; });
-    const run = await runWorkerLoop({
-      runOnce: () => agent.runOnce({ workerId: `huse-worker-${process.pid}`, tenant: options.tenant }),
-      outcome: (result) => result.outcome === "empty" ? "empty" : "processed",
-      onResult: (result) => console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`),
-      maxJobs,
-      concurrency,
-      drainTimeoutMs: Number(options.drainTimeoutMs),
-      pollMs,
-      isStopped: () => stopped,
-      isPaused: () => control.paused
+function registerHuseCommands(target: Command): void {
+  target
+    .command("run")
+    .argument("<incidentId>", "incident identifier")
+    .requiredOption("--analysis <file>", "incident analysis JSON")
+    .option("--tenant <tenant>", "tenant", "default")
+    .option("--steps <count>", "maximum stages to run", "8")
+    .option("--json", "print one JSON object per stage")
+    .action(async (incidentId: string, options: { analysis: string; tenant: string; steps: string; json?: boolean }) => {
+      const maxSteps = Number(options.steps);
+      if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > 32) throw Error("--steps must be 1-32");
+      const queue = await getJobQueue();
+      const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
+      const start = await agent.start({ tenant: options.tenant, incidentId });
+      if (!options.json) console.log(`started ${start.id}`);
+      for (let index = 0; index < maxSteps; index += 1) {
+        const result = await agent.runOnce({ workerId: `huse-${process.pid}` });
+        if (options.json) console.log(JSON.stringify({ stage: result.stage, outcome: result.outcome, nextJobId: result.nextJobId, reason: result.reason }));
+        else console.log(`${result.outcome.padEnd(10)} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
+        if (["approval", "waiting", "completed", "failed", "empty"].includes(result.outcome)) break;
+      }
     });
-    console.log(`Huse worker processed ${run.processed} job(s).`);
-  });
 
-huse
-  .command("approve")
-  .argument("<incidentId>", "incident identifier")
-  .option("--tenant <tenant>", "tenant", "default")
-  .option("--actor <actor>", "approver identity", "operator")
-  .option("--json", "print machine-readable output")
-  .action(async (incidentId: string, options: { tenant: string; actor: string; json?: boolean }) => {
-    const approved = await new IncidentCommander(await getJobQueue(), {}).approve(incidentId, options.actor, options.tenant);
-    if (options.json) console.log(JSON.stringify(approved, null, 2));
-    else console.log(approved ? `Approved ${incidentId}; publishing job ${approved.id}` : `No awaiting-approval job found for ${incidentId}`);
-    if (!approved) process.exitCode = 1;
-  });
+  target
+    .command("worker")
+    .requiredOption("--analysis <file>", "incident analysis JSON for offline handlers")
+    .option("--tenant <tenant>", "tenant", "default")
+    .option("--max-jobs <count>", "maximum jobs to process", "20")
+    .option("--poll-ms <ms>", "idle poll interval", "1000")
+    .option("--concurrency <count>", "parallel workers", "1")
+    .option("--drain-timeout-ms <ms>", "maximum shutdown drain time", "30000")
+    .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string; drainTimeoutMs: string }) => {
+      const queue = await getJobQueue();
+      const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
+      const maxJobs = Number(options.maxJobs);
+      const pollMs = Number(options.pollMs);
+      const [control, tenantPolicy] = await Promise.all([getQueueControl(options.tenant), getTenantPolicy(options.tenant)]);
+      const concurrency = effectiveConcurrency(Number(options.concurrency), tenantPolicy);
+      if (concurrency !== Number(options.concurrency)) console.log(`Huse concurrency clamped to ${concurrency} by tenant policy.`);
+      if (control.paused) console.log(`Huse queue is paused: ${control.reason ?? "no reason recorded"}`);
+      let stopped = false;
+      process.once("SIGINT", () => { stopped = true; });
+      process.once("SIGTERM", () => { stopped = true; });
+      const run = await runWorkerLoop({
+        runOnce: () => agent.runOnce({ workerId: `huse-worker-${process.pid}`, tenant: options.tenant }),
+        outcome: (result) => result.outcome === "empty" ? "empty" : "processed",
+        onResult: (result) => console.log(`${result.outcome} ${result.stage ?? "-"}${result.nextJobId ? ` -> ${result.nextJobId}` : ""}`),
+        maxJobs,
+        concurrency,
+        drainTimeoutMs: Number(options.drainTimeoutMs),
+        pollMs,
+        isStopped: () => stopped,
+        isPaused: () => control.paused
+      });
+      console.log(`Huse worker processed ${run.processed} job(s).`);
+    });
+
+  target
+    .command("approve")
+    .argument("<incidentId>", "incident identifier")
+    .option("--tenant <tenant>", "tenant", "default")
+    .option("--actor <actor>", "approver identity", "operator")
+    .option("--json", "print machine-readable output")
+    .action(async (incidentId: string, options: { tenant: string; actor: string; json?: boolean }) => {
+      const approved = await new IncidentCommander(await getJobQueue(), {}).approve(incidentId, options.actor, options.tenant);
+      if (options.json) console.log(JSON.stringify(approved, null, 2));
+      else console.log(approved ? `Approved ${incidentId}; publishing job ${approved.id}` : `No awaiting-approval job found for ${incidentId}`);
+      if (!approved) process.exitCode = 1;
+    });
+}
+
+registerHuseCommands(program);
+
+const huse = program.command("huse").alias("commander").description("Run Huse, the Causehound investigation agent");
+registerHuseCommands(huse);
 
 const rollback = program.command("rollback").description("Simulate a commit rollback in isolation");
 
@@ -444,8 +449,8 @@ audit
   .option("--signer <name>", "signer label", "operator")
   .option("--out <file>", "write the signed attestation")
   .action(async (options: { signer: string; out?: string }) => {
-    const privateKey = process.env.REPOCAUSAL_LEDGER_SIGNING_KEY;
-    if (!privateKey) throw Error("REPOCAUSAL_LEDGER_SIGNING_KEY is required");
+    const privateKey = process.env.CAUSEHOUND_LEDGER_SIGNING_KEY;
+    if (!privateKey) throw Error("CAUSEHOUND_LEDGER_SIGNING_KEY is required");
     const attestation = await new EvidenceLedger().exportAttestation({ privateKey, signer: options.signer });
     const content = JSON.stringify(attestation, null, 2) + "\n";
     if (options.out) {

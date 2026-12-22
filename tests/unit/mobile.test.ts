@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("mobile artifact quarantine", () => {
   it("stores artifacts privately, idempotently, and never marks them executable", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-quarantine-"));
     tempDirs.push(root);
     const quarantine = new ArtifactQuarantine(root);
     const first = await quarantine.ingest({ content: '{"crash":true}', filename: "crash.json", source: "revyl" });
@@ -27,7 +27,7 @@ describe("mobile artifact quarantine", () => {
   });
 
   it("prunes expired artifacts without touching recent ones", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-quarantine-"));
     tempDirs.push(root);
     const quarantine = new ArtifactQuarantine(root);
     const old = await quarantine.ingest({ content: "old", filename: "old.log", source: "test" });
@@ -41,7 +41,7 @@ describe("mobile artifact quarantine", () => {
   });
 
   it("keeps identical artifact bytes isolated between tenants", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-quarantine-"));
     tempDirs.push(root);
     const quarantine = new ArtifactQuarantine(root);
     const acme = await quarantine.ingest({ content: "shared bytes", filename: "acme.log", source: "acme-provider", labels: { tenant: "acme", kind: "logs" } });
@@ -55,7 +55,7 @@ describe("mobile artifact quarantine", () => {
   });
 
   it("serializes concurrent writes for the same tenant and digest", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-quarantine-"));
     tempDirs.push(root);
     const quarantine = new ArtifactQuarantine(root);
     const results = await Promise.all(Array.from({ length: 6 }, (_, index) => quarantine.ingest({ content: "concurrent", filename: `artifact-${index}.log`, source: `source-${index}`, labels: { tenant: "acme" } })));
@@ -64,7 +64,7 @@ describe("mobile artifact quarantine", () => {
   });
 
   it("rejects oversized artifacts", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-quarantine-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-quarantine-"));
     tempDirs.push(root);
     await expect(new ArtifactQuarantine(root, 4).ingest({ content: "too large", filename: "log.txt", source: "test" })).rejects.toThrow("exceeds");
   });

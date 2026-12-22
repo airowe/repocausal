@@ -6,7 +6,7 @@ import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 
 const RevocationSchema = z.object({ version: z.literal(1), entries: z.record(z.string(), z.number()) });
-const file = () => process.env.REPOCAUSAL_SESSION_REVOCATION_FILE ?? path.join(process.cwd(), ".repocausal", "auth", "revoked-sessions.json");
+const file = () => process.env.CAUSEHOUND_SESSION_REVOCATION_FILE ?? path.join(process.cwd(), ".causehound", "auth", "revoked-sessions.json");
 
 export async function revokeSession(token: string, expiresAt: number, tenant = "default"): Promise<void> {
   const postgres = await postgresCoordination();
@@ -54,9 +54,9 @@ export async function pruneRevokedSessions(): Promise<number> {
 }
 
 async function postgresCoordination(): Promise<PostgresCoordination | null> {
-  if (!process.env.REPOCAUSAL_POSTGRES_URL || process.env.REPOCAUSAL_SESSION_REVOCATION_FILE) return null;
+  if (!process.env.CAUSEHOUND_POSTGRES_URL || process.env.CAUSEHOUND_SESSION_REVOCATION_FILE) return null;
   const coordination = await PostgresCoordination.fromEnvironment();
-  if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return coordination;
 }
 

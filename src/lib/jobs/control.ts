@@ -70,7 +70,7 @@ export async function deleteQueueControlTenant(tenant: string, file?: string): P
 }
 
 function targetFile(file?: string): string {
-  return file ?? process.env.REPOCAUSAL_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".repocausal", "jobs", "control.json");
+  return file ?? process.env.CAUSEHOUND_JOB_CONTROL_FILE ?? path.join(process.cwd(), ".causehound", "jobs", "control.json");
 }
 
 function controlScope(tenant?: string): string {
@@ -78,9 +78,9 @@ function controlScope(tenant?: string): string {
 }
 
 async function postgresControl(file?: string): Promise<PostgresCoordination | null> {
-  if (file || process.env.REPOCAUSAL_JOB_CONTROL_FILE || !process.env.REPOCAUSAL_POSTGRES_URL) return null;
+  if (file || process.env.CAUSEHOUND_JOB_CONTROL_FILE || !process.env.CAUSEHOUND_POSTGRES_URL) return null;
   const coordination = await PostgresCoordination.fromEnvironment();
-  if (coordination) await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  if (coordination) await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return coordination;
 }
 

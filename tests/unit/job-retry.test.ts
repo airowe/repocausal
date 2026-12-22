@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("Huse job retry", () => {
   it("creates a fresh queued job from a dead tenant job", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-retry-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-retry-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const original = await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { stage: "analyzing", incidentId: "i-1" }, maxAttempts: 1 });
@@ -27,7 +27,7 @@ describe("Huse job retry", () => {
 describe("Huse job cancellation", () => {
   it("cancels a queued job only for its tenant", async () => {
     const { cancelJob } = await import("@/lib/jobs/cancel");
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-cancel-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-cancel-"));
     tempDirs.push(root);
     const queue = new FileJobQueue(root);
     const job = await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { stage: "received" } });

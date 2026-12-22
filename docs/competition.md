@@ -69,7 +69,7 @@ The user or team must confirm eligibility and authority to submit before posting
 
 No purchase is necessary. Paid Savant usage counts the same as free-period usage.
 
-## RepoCausal positioning
+## Causehound positioning
 
 The strongest category fit is **Best Coding Application**, with the same entry also considered for the Grand Prize. The project's long-context claim is direct: the full filtered repository is packed into one Savant request, and the evaluation compares that against a retrieval-limited baseline and a decisive-evidence ablation.
 

@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(
 
 describe("analysis service", () => {
   it("packs, validates, verifies, and caches a structured Savant result", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repocausal-analysis-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-analysis-"));
     tempDirs.push(root);
     const repo = path.join(root, "repo");
     await fs.mkdir(path.join(repo, "src"), { recursive: true });

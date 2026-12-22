@@ -52,7 +52,7 @@ export class PagerDutySink implements NotificationSink {
     return postJson(this.id, "https://events.pagerduty.com/v2/enqueue", {
       routing_key: this.routingKey,
       event_action: "trigger",
-      dedup_key: `repocausal-${incident.id}`,
+      dedup_key: `causehound-${incident.id}`,
       payload: {
         summary: `[${incident.severity}] ${incident.title}`,
         source: incident.service ?? incident.source,
@@ -72,9 +72,9 @@ export class PagerDutySink implements NotificationSink {
 export function sinksFromEnvironment(fetchImpl: Fetch = fetch): NotificationSink[] {
   if (isAirGapped()) return [];
   const sinks: NotificationSink[] = [];
-  if (process.env.REPOCAUSAL_SLACK_WEBHOOK_URL) sinks.push(new SlackSink(process.env.REPOCAUSAL_SLACK_WEBHOOK_URL, fetchImpl));
-  if (process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL) sinks.push(new TeamsSink(process.env.REPOCAUSAL_TEAMS_WEBHOOK_URL, fetchImpl));
-  if (process.env.REPOCAUSAL_PAGERDUTY_ROUTING_KEY) sinks.push(new PagerDutySink(process.env.REPOCAUSAL_PAGERDUTY_ROUTING_KEY, fetchImpl));
+  if (process.env.CAUSEHOUND_SLACK_WEBHOOK_URL) sinks.push(new SlackSink(process.env.CAUSEHOUND_SLACK_WEBHOOK_URL, fetchImpl));
+  if (process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL) sinks.push(new TeamsSink(process.env.CAUSEHOUND_TEAMS_WEBHOOK_URL, fetchImpl));
+  if (process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY) sinks.push(new PagerDutySink(process.env.CAUSEHOUND_PAGERDUTY_ROUTING_KEY, fetchImpl));
   return sinks;
 }
 
@@ -110,7 +110,7 @@ async function postJson(sink: string, url: string, body: unknown, fetchImpl: Fet
       const text = (await response.text()).slice(0, 500);
       if ((response.status === 429 || response.status >= 500) && attempt < 2) {
         const retryAfter = response.headers.get("retry-after");
-        const base = Number(process.env.REPOCAUSAL_NOTIFICATION_RETRY_BASE_MS ?? 250);
+        const base = Number(process.env.CAUSEHOUND_NOTIFICATION_RETRY_BASE_MS ?? 250);
         const delay = retryAfter !== null ? Number(retryAfter) * 1_000 : base * 2 ** attempt;
         await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, Math.max(0, delay))));
         continue;

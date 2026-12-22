@@ -1,9 +1,9 @@
 {
-  "id": "rc-d418966150ab36",
+  "id": "rc-d74dc446655a59",
   "caseId": "RC-04",
   "title": "Flag precedence in resolveCheckoutStrategy routes modern checkout into the legacy pricer",
   "repositoryName": "repo",
-  "repositoryHash": "762bea9c44e3f17775248281386d041e0e69e5b583aedb6e8708156dea521b8c",
+  "repositoryHash": "2e6dfd4c05df89a776b38206470cd7713f8e5cebfb5a82ed7705af3d1511a615",
   "bugReport": "Enabling NEW_CHECKOUT=true and LEGACY_PRICING=true together crashes checkout with cart.legacyItems is not iterable. Each flag works alone. The new checkout supplies items, but the combined state selects the legacy pricing implementation.",
   "rootCause": {
     "title": "Flag precedence in resolveCheckoutStrategy routes modern checkout into the legacy pricer",
@@ -252,9 +252,9 @@
     }
   ],
   "contextReceipt": {
-    "schemaVersion": "repocausal.analysis.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "repositoryName": "repo",
-    "repositoryHash": "762bea9c44e3f17775248281386d041e0e69e5b583aedb6e8708156dea521b8c",
+    "repositoryHash": "2e6dfd4c05df89a776b38206470cd7713f8e5cebfb5a82ed7705af3d1511a615",
     "generatedAt": "2026-12-14T01:12:29.232Z",
     "packingStrategy": "single-request full repository context, deterministic priority packing",
     "contextWindowTokens": 4000000,
@@ -322,7 +322,7 @@
         "path": "README.md",
         "bytes": 97,
         "estimatedTokens": 25,
-        "sha256": "baafdad48d2d6b98a856050270950eb4b7186254e7e3ceafb4c973658c919b12",
+        "sha256": "b7f14355ff6012aaf32093e2386ca0d571fc5841e4e5b9b1566efcc674a77f51",
         "category": "documentation",
         "reason": "included within the full-context budget"
       },
@@ -343,18 +343,18 @@
       }
     ],
     "redactions": 0,
-    "manifestSha256": "990cef0c22d7690e583702794c1af80634d8f16da263fbff2a00a952a6c94fa1",
+    "manifestSha256": "d131f759944d342f3a87efb80101da291c5ea8703479377542502535cc1ac845",
     "truncated": false
   },
   "provenance": {
     "mode": "cached",
     "analysisMode": "full-context",
     "model": "subq-savant-1.4",
-    "promptVersion": "repocausal.prompt.v1",
-    "schemaVersion": "repocausal.analysis.v1",
+    "promptVersion": "causehound.prompt.v1",
+    "schemaVersion": "causehound.analysis.v1",
     "generatedAt": "2026-12-14T01:14:20.091Z",
     "responseHash": "bf2eb3b43e53ca33cf4c6d471f52efe0821569beb3e7e75442e5e9241cf4dc23",
-    "cacheKey": "d418966150ab36fa9d8629bbbd7da39c0fbf1960bc7d834948d948aee04e55d1",
+    "cacheKey": "d74dc446655a59d85ea63cebba38b28820aee6c809bcc5510448af4832914528",
     "latencyMs": 110807,
     "usage": {
       "inputTokens": 1515,
@@ -375,7 +375,7 @@
     "stdout": "Regression failed before: true. Passed after: true.",
     "stderr": "",
     "durationMs": 1092,
-    "isolatedPath": "repocausal-XdjdFE",
+    "isolatedPath": "causehound-XdjdFE",
     "checkedAt": "2026-12-14T01:26:46.075Z"
   },
   "retrievalComparison": null,

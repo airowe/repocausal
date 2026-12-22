@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const SCHEMA_VERSION = "repocausal.analysis.v1";
-export const PROMPT_VERSION = "repocausal.prompt.v1";
+export const SCHEMA_VERSION = "causehound.analysis.v1";
+export const PROMPT_VERSION = "causehound.prompt.v1";
 
 export const AnalysisModeSchema = z.enum(["full-context", "retrieval", "counterfactual"]);
 export type AnalysisMode = z.infer<typeof AnalysisModeSchema>;

@@ -17,7 +17,7 @@ export interface VerifyPatchOptions {
 
 const execute = promisify(execFile);
 const benchmarkCommand = 'pnpm exec vitest run --config "$PWD/vitest.benchmark.config.ts" --root {repo} --reporter=dot';
-const excluded = new Set([".git", "node_modules", ".next", "dist", "coverage", ".repocausal"]);
+const excluded = new Set([".git", "node_modules", ".next", "dist", "coverage", ".causehound"]);
 const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 // Hash every regular file and its path. A recognized test name alone would
@@ -36,7 +36,7 @@ async function snapshot(root: string) {
 
 export async function verifyPatch(options: VerifyPatchOptions): Promise<VerificationResult> {
   const startedAt = Date.now();
-  const scratch = await fs.mkdtemp(path.join(tmpdir(), "repocausal-"));
+  const scratch = await fs.mkdtemp(path.join(tmpdir(), "causehound-"));
   const checkout = path.join(scratch, "repo");
   const original = path.join(scratch, "original");
   const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin", HOME: scratch, TMPDIR: scratch, TZ: "America/New_York", GIT_CONFIG_NOSYSTEM: "1" };

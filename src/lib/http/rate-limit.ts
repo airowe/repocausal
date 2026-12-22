@@ -9,7 +9,7 @@ export interface RateLimitResult { allowed: boolean; remaining: number; resetAt:
 export interface RateLimiter { check(key: string, limit?: number, windowMs?: number): Promise<RateLimitResult> }
 
 export class FileRateLimiter {
-  constructor(private readonly root = process.env.REPOCAUSAL_RATE_LIMIT_DIR ?? path.join(process.cwd(), ".repocausal", "rate-limits"), private readonly now: () => number = Date.now) {}
+  constructor(private readonly root = process.env.CAUSEHOUND_RATE_LIMIT_DIR ?? path.join(process.cwd(), ".causehound", "rate-limits"), private readonly now: () => number = Date.now) {}
 
   async check(key: string, limit = 120, windowMs = 60_000): Promise<RateLimitResult> {
     if (!key.trim()) throw new Error("Rate-limit key is required");
@@ -40,7 +40,7 @@ class PostgresRateLimiter implements RateLimiter {
 }
 
 export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
-  const limit = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
+  const limit = Number(process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE ?? 120);
   if (!Number.isFinite(limit) || limit <= 0) return null;
   const result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
   if (result.allowed) return null;
@@ -49,7 +49,7 @@ export async function enforceRateLimit(request: Request, scope: string): Promise
 
 export async function enforceTenantRateLimit(tenant: string, scope: string): Promise<Response | null> {
   const policy = await getTenantPolicy(tenant);
-  const fallback = Number(process.env.REPOCAUSAL_RATE_LIMIT_PER_MINUTE ?? 120);
+  const fallback = Number(process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE ?? 120);
   const limit = policy.webhookRateLimitPerMinute ?? fallback;
   if (!Number.isFinite(limit) || limit <= 0) return null;
   const result = await checkRateLimit(`${scope}:tenant:${tenant}`, limit, 60_000);
@@ -62,7 +62,7 @@ export async function checkRateLimit(key: string, limit: number, windowMs: numbe
 }
 
 export function clientAddress(request: Request, env: Record<string, string | undefined> = process.env): string {
-  const hops = Number(env.REPOCAUSAL_TRUSTED_PROXY_HOPS ?? 0);
+  const hops = Number(env.CAUSEHOUND_TRUSTED_PROXY_HOPS ?? 0);
   if (!Number.isInteger(hops) || hops < 1) return "direct";
   const forwarded = (request.headers.get("x-forwarded-for") ?? "").split(",").map((item) => item.trim()).filter(Boolean);
   if (forwarded.length >= hops) return forwarded[forwarded.length - hops];
@@ -70,9 +70,9 @@ export function clientAddress(request: Request, env: Record<string, string | und
 }
 
 async function configuredRateLimiter(): Promise<RateLimiter> {
-  if (!process.env.REPOCAUSAL_POSTGRES_URL) return new FileRateLimiter();
+  if (!process.env.CAUSEHOUND_POSTGRES_URL) return new FileRateLimiter();
   const coordination = await PostgresCoordination.fromEnvironment();
   if (!coordination) return new FileRateLimiter();
-  await coordination.migrate(process.env.REPOCAUSAL_POSTGRES_URL);
+  await coordination.migrate(process.env.CAUSEHOUND_POSTGRES_URL);
   return new PostgresRateLimiter(coordination);
 }

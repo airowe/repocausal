@@ -28,7 +28,7 @@ beforeEach(async () => {
     }
     if (url.pathname === "/userinfo") {
       if (request.headers.authorization !== "Bearer access") { response.writeHead(401); response.end(); return; }
-      return json(response, { sub: "route-user", email: "user@example.com", groups: ["repocausal-admins"], tenant: "acme" });
+      return json(response, { sub: "route-user", email: "user@example.com", groups: ["causehound-admins"], tenant: "acme" });
     }
     response.writeHead(404); response.end();
   });
@@ -37,13 +37,13 @@ beforeEach(async () => {
   if (!address || typeof address === "string") throw new Error("Mock issuer did not bind");
   issuer = `http://127.0.0.1:${address.port}`;
   Object.assign(process.env, {
-    REPOCAUSAL_OIDC_ISSUER: issuer,
-    REPOCAUSAL_OIDC_CLIENT_ID: "client",
-    REPOCAUSAL_OIDC_CLIENT_SECRET: "client-secret",
-    REPOCAUSAL_OIDC_REDIRECT_URI: "http://localhost/api/auth/oidc/callback",
-    REPOCAUSAL_OIDC_ADMIN_GROUP: "repocausal-admins",
-    REPOCAUSAL_SESSION_SECRET: "route-test-session-secret-at-least-24",
-    REPOCAUSAL_TEAM_MAP: "{}"
+    CAUSEHOUND_OIDC_ISSUER: issuer,
+    CAUSEHOUND_OIDC_CLIENT_ID: "client",
+    CAUSEHOUND_OIDC_CLIENT_SECRET: "client-secret",
+    CAUSEHOUND_OIDC_REDIRECT_URI: "http://localhost/api/auth/oidc/callback",
+    CAUSEHOUND_OIDC_ADMIN_GROUP: "causehound-admins",
+    CAUSEHOUND_SESSION_SECRET: "route-test-session-secret-at-least-24",
+    CAUSEHOUND_TEAM_MAP: "{}"
   });
 });
 
@@ -56,20 +56,20 @@ afterEach(async () => {
 describe("OIDC callback route with a local mock issuer", () => {
   it("validates the code exchange and creates a signed tenant session", async () => {
     const request = new NextRequest(`http://localhost/api/auth/oidc/callback?code=route-code&state=${state}`, {
-      headers: { cookie: `repocausal_oidc_state=${state}; repocausal_oidc_verifier=${verifier}; repocausal_oidc_nonce=${nonce}; repocausal_oidc_next=%2Finbox` }
+      headers: { cookie: `causehound_oidc_state=${state}; causehound_oidc_verifier=${verifier}; causehound_oidc_nonce=${nonce}; causehound_oidc_next=%2Finbox` }
     });
     const response = await callback(request);
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost/inbox");
     expect(tokenRequestValid).toBe(true);
-    const cookie = /repocausal_session=([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1];
+    const cookie = /causehound_session=([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1];
     expect(cookie).toBeTruthy();
     expect(verifySession(cookie)).toMatchObject({ sub: "route-user", role: "admin", tenant: "acme" });
   });
 
   it("rejects a state mismatch before contacting the issuer", async () => {
     const request = new NextRequest(`http://localhost/api/auth/oidc/callback?code=route-code&state=wrong`, {
-      headers: { cookie: `repocausal_oidc_state=${state}; repocausal_oidc_verifier=${verifier}; repocausal_oidc_nonce=${nonce}` }
+      headers: { cookie: `causehound_oidc_state=${state}; causehound_oidc_verifier=${verifier}; causehound_oidc_nonce=${nonce}` }
     });
     const response = await callback(request);
     expect(response.status).toBe(400);

@@ -15,10 +15,10 @@ export async function GET(request: Request): Promise<Response> {
     const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/inbox";
     const response = NextResponse.redirect(flow.url);
     const secure = process.env.NODE_ENV === "production";
-    response.cookies.set("repocausal_oidc_state", flow.state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
-    response.cookies.set("repocausal_oidc_verifier", flow.verifier, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
-    response.cookies.set("repocausal_oidc_nonce", flow.nonce, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
-    response.cookies.set("repocausal_oidc_next", next, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("causehound_oidc_state", flow.state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("causehound_oidc_verifier", flow.verifier, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("causehound_oidc_nonce", flow.nonce, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
+    response.cookies.set("causehound_oidc_next", next, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
     return response;
   } catch (error) { return apiErrorResponse(error, { status: 502, code: "OIDC_START_FAILED", message: "OIDC login could not be started." }); }
 }

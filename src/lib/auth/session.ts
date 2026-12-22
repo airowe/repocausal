@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sha256 } from "@/lib/hash";
 
-export const SESSION_COOKIE = "repocausal_session";
+export const SESSION_COOKIE = "causehound_session";
 export const SESSION_TTL_SECONDS = 8 * 60 * 60;
 export const ROLES = ["viewer", "responder", "admin"] as const;
 export type Role = (typeof ROLES)[number];
@@ -16,9 +16,9 @@ export interface Session {
 }
 
 export function authenticateAccessToken(token: string): Omit<Session, "exp"> | null {
-  const inboxToken = process.env.REPOCAUSAL_INBOX_TOKEN;
-  const viewerToken = process.env.REPOCAUSAL_VIEWER_TOKEN;
-  const tenant = process.env.REPOCAUSAL_TENANT_ID ?? "default";
+  const inboxToken = process.env.CAUSEHOUND_INBOX_TOKEN;
+  const viewerToken = process.env.CAUSEHOUND_VIEWER_TOKEN;
+  const tenant = process.env.CAUSEHOUND_TENANT_ID ?? "default";
   if (inboxToken && constantEqual(token, inboxToken)) return { sub: "inbox-admin", role: "admin", tenant };
   if (viewerToken && constantEqual(token, viewerToken)) return { sub: "inbox-viewer", role: "viewer", tenant };
   return null;
@@ -63,8 +63,8 @@ function signature(payload: string): string {
 }
 
 function signatureFor(payload: string): string {
-  const secret = process.env.REPOCAUSAL_SESSION_SECRET;
-  if (!secret || secret.length < 24) throw new Error("REPOCAUSAL_SESSION_SECRET must be at least 24 characters");
+  const secret = process.env.CAUSEHOUND_SESSION_SECRET;
+  if (!secret || secret.length < 24) throw new Error("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 

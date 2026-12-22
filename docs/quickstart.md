@@ -34,7 +34,7 @@ Open **Patch** and **Verify**. Read the diff, rationale, publication readiness a
 ```sh
 pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo \
   --patch benchmarks/RC-02-cache-invalidation/fix.patch \
-  --test-command 'vitest run --config "$REPOCAUSAL_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' \
+  --test-command 'vitest run --config "$CAUSEHOUND_PROJECT_ROOT/vitest.benchmark.config.ts" --root .' \
   --cleanup
 
 pnpm cli review data/demo/RC-02.json
@@ -49,7 +49,7 @@ Export Markdown or JSON from the workspace. Keep the context receipt and verific
 ## Next step with a real bug
 
 1. Send or import the incident through the authenticated inbox.
-2. Open **Investigate** and confirm the repository path is inside `REPOCAUSAL_ROOT`.
+2. Open **Investigate** and confirm the repository path is inside `CAUSEHOUND_ROOT`.
 3. Authorize the remote analysis only after reviewing what will be sent.
 4. Inspect evidence and alternatives before the patch.
 5. Run the repair in an isolated environment.
