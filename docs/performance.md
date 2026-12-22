@@ -102,42 +102,44 @@ pnpm chaos:test --scenario db-interrupt --base-url http://127.0.0.1:3310 \
 
 | Run | Backend | Duration / concurrency | Requests | Req/s | Errors | p50 ms | p95 ms | p99 ms | Max ms | RSS start/peak/end MB |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Burst load | Filesystem | 30s / 16 | 5,207 | 169.46 | 0 | 28.69 | 427.57 | 607.85 | 2,355.22 | 114.98 / 504.05 / 504.05 |
-| Soak | Filesystem | 120s / 8 | 12,389 | 103.08 | 0 | 18.02 | 483.81 | 838.85 | 2,410.88 | 114.72 / 637.94 / 594.27 |
-| Burst load | PostgreSQL 13.21 | 30s / 16 | 9,539 | 315.43 | 0 | 19.69 | 155.99 | 187.73 | 1,953.66 | 124.88 / 685.70 / 638.75 |
-| Soak | PostgreSQL 13.21 | 60s / 8 | 12,455 | 207.51 | 0 | 7.31 | 198.44 | 286.87 | 2,065.10 | 241.78 / 949.72 / 931.27 |
+| Burst load | Filesystem | 30s / 16 | 6,047 | 200.76 | 0 | 18.75 | 415.63 | 549.17 | 2,372.12 | 115.59 / 467.95 / 455.45 |
+| Soak | Filesystem | 120s / 8 | 18,900 | 156.45 | 0 | 14.94 | 195.40 | 285.57 | 4,730.00 | 94.64 / 496.11 / 406.20 |
+| Burst load | PostgreSQL 13.21 | 30s / 16 | 7,060 | 230.90 | 0 | 31.93 | 231.70 | 326.60 | 2,363.96 | 118.50 / 493.47 / 462.36 |
+| Soak | PostgreSQL 13.21 | 60s / 8 | 14,371 | 239.38 | 0 | 11.53 | 132.89 | 219.62 | 2,027.29 | 210.72 / 489.39 / 443.17 |
 | Webhook-only | Filesystem | 10s / 8 | 5,952 | 594.01 | 0 | 5.47 | 44.35 | 81.40 | 225.14 | 389.14 / 462.70 / 462.70 |
 | SSE first event | PostgreSQL 13.21 | 10s / 4 | 18,105 | 1,810.32 | 0 | 2.06 | 3.73 | 4.88 | 13.27 | 315.72 / 323.03 / 323.03 |
+
+The filesystem burst and soak rows are from the final tree with the per-process incident metadata cache and `counts()`. The webhook-only and SSE rows were recorded with the same harness before that cache. These are single-machine measurements on a shared host and vary with load: a final-tree webhook-only re-run measured 260-270 req/s with 0 errors while host load average was near 19, versus 594 req/s in the lighter-load run. The list and metrics improvements are structural: the earlier filesystem run without the cache measured 169.46 req/s burst and 103.08 req/s soak, with `/inbox` p50 392.52 ms and `/api/metrics` p50 171.70 ms at about 1.6k incidents; the final 120-second soak held about 5,670 incidents at `/inbox` p50 107.85 ms and `/api/metrics` p50 12.13 ms.
 
 Per-scenario latency for the 30-second burst runs, in milliseconds:
 
 | Scenario | Backend | Requests | p50 | p95 | p99 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| health | Filesystem | 1,300 | 10.63 | 14.74 | 17.78 |
-| ready | Filesystem | 1,040 | 27.38 | 85.89 | 100.03 |
-| webhook | Filesystem | 1,560 | 45.20 | 474.13 | 637.93 |
-| pages | Filesystem | 780 | 105.64 | 189.99 | 202.62 |
-| inbox | Filesystem | 263 | 392.52 | 597.83 | 613.77 |
-| metrics | Filesystem | 264 | 171.70 | 1,023.36 | 2,343.83 |
-| health | PostgreSQL | 2,375 | 11.99 | 67.69 | 104.62 |
-| ready | PostgreSQL | 1,900 | 10.19 | 102.65 | 123.99 |
-| webhook | PostgreSQL | 2,880 | 13.03 | 87.29 | 118.09 |
-| pages | PostgreSQL | 1,433 | 130.81 | 189.05 | 220.56 |
-| inbox | PostgreSQL | 475 | 107.75 | 161.25 | 178.46 |
-| metrics | PostgreSQL | 476 | 69.71 | 154.73 | 1,952.84 |
+| health | Filesystem | 1,500 | 6.29 | 13.27 | 22.91 |
+| ready | Filesystem | 1,200 | 8.85 | 90.67 | 117.76 |
+| webhook | Filesystem | 1,830 | 52.72 | 506.99 | 653.07 |
+| pages | Filesystem | 908 | 124.37 | 233.15 | 299.85 |
+| inbox | Filesystem | 304 | 94.49 | 129.17 | 149.06 |
+| metrics | Filesystem | 305 | 6.42 | 23.02 | 2,323.13 |
+| health | PostgreSQL | 1,754 | 18.98 | 46.22 | 64.81 |
+| ready | PostgreSQL | 1,401 | 27.55 | 165.22 | 231.29 |
+| webhook | PostgreSQL | 2,130 | 29.70 | 98.31 | 179.78 |
+| pages | PostgreSQL | 1,065 | 197.81 | 326.60 | 455.50 |
+| inbox | PostgreSQL | 355 | 87.14 | 170.82 | 205.45 |
+| metrics | PostgreSQL | 355 | 19.17 | 150.91 | 2,352.84 |
 
-During the 120-second filesystem soak the filesystem store grew to about 3,700 stored incidents. `/inbox` and `/api/metrics` read every stored incident in filesystem mode, so their latency rose to about 0.45-0.50 s p50 by the end. The PostgreSQL runs stayed at 0.11-0.14 s for `/inbox` and 0.07-0.23 s for `/api/metrics` while holding similar volumes.
+The filesystem store keeps a per-process metadata cache, and `/api/metrics` uses `store.counts()` instead of loading every incident. `list()` reads only the selected page of incident files. The cache is rebuilt from the files when directory membership changes, and it assumes the supported single-replica profile. PostgreSQL uses SQL aggregation for counts.
 
 ### Chaos results
 
 | Scenario | Backend | Result | Evidence |
 | --- | --- | --- | --- |
-| Saturated queue (200 jobs, 4 workers, 5 ms handler) | Filesystem | Passed | Drained in 1,848 ms (108.23 jobs/s), 0 duplicates, 0 failures, snapshot capped at 100/100, oldest queued age observed 1 s, RSS 83.6-118.9 MB |
-| Saturated queue (200 jobs, 4 workers, 5 ms handler) | PostgreSQL | Passed | Drained in 348 ms (574.71 jobs/s), 0 duplicates, 0 failures, snapshot capped at 100/100, RSS 89.4-100.4 MB |
-| Worker kill | Filesystem | Passed | Victim worker killed with `SIGKILL`, early claim blocked, lease expired after 1,084 ms, recovery worker completed on attempt 2 |
-| Worker kill | PostgreSQL | Passed | Victim worker killed with `SIGKILL`, early claim blocked, lease expired after 1,091 ms, recovery worker completed on attempt 2 |
+| Saturated queue (200 jobs, 4 workers, 5 ms handler) | Filesystem | Passed | Drained in 3,235 ms (61.82 jobs/s), 0 duplicates, 0 failures, snapshot capped at 100/100 |
+| Saturated queue (200 jobs, 4 workers, 5 ms handler) | PostgreSQL | Passed | Drained in 324 ms (617.28 jobs/s), 0 duplicates, 0 failures, snapshot capped at 100/100 |
+| Worker kill | Filesystem | Passed | Victim worker killed with `SIGKILL`, early claim blocked, lease expired after 1,062 ms, recovery worker completed on attempt 2 |
+| Worker kill | PostgreSQL | Passed | Victim worker killed with `SIGKILL`, early claim blocked, lease expired after 1,089 ms, recovery worker completed on attempt 2 |
 | Webhook flood at the default 120/minute limit | Filesystem | Passed | 140 requests: 120 accepted `202`, 20 rejected `429` with `Retry-After: 60`, 0 other errors, `/api/health` still `200` |
-| Database interruption | PostgreSQL | Passed | Stop 114.15 ms. During the outage `/api/health` was `200` in 3.56 ms, `/api/health/ready` was `503` in 3.67 ms with `incident-store`, `job-queue` and `coordination-store` in `error`, webhook returned `503` in 3.32 ms with the generic `RATE_LIMIT_UNAVAILABLE` body and no credential leak. Start 134.98 ms, readiness recovered in 12 ms, post-recovery webhook `202` in 15.47 ms and the pre-outage incident was still stored. |
+| Database interruption | PostgreSQL | Passed | Stop 115.34 ms. During the outage `/api/health` was `200` in 5.13 ms, `/api/health/ready` was `503` in 4.30 ms with `incident-store`, `job-queue` and `coordination-store` in `error`, webhook returned `503` in 3.74 ms with the generic `RATE_LIMIT_UNAVAILABLE` body and no credential leak. Start 459.03 ms, readiness recovered in 16 ms, post-recovery webhook `202` in 19.14 ms and the pre-outage incident was still stored. |
 
 ### Defects found and fixed by this suite
 
@@ -154,7 +156,7 @@ During the 120-second filesystem soak the filesystem store grew to about 3,700 s
 
 ### Operating limits
 
-- **Filesystem mode is for low thousands of incidents.** `/inbox` and `/api/metrics` read every incident file in filesystem mode. Parallel reads keep that usable (about 0.4-0.5 s p50 at 1.6k-3.7k incidents) but the cost grows linearly. Use PostgreSQL for larger volumes or lower concurrency.
+- **Filesystem mode uses a per-process incident metadata cache.** Warm `/inbox` and `/api/metrics` stay bounded by the requested page size rather than the total incident count (about 0.11 s and 0.012 s p50 at ~5.7k incidents). The cache is process-local and fits the single-replica launch profile. Use PostgreSQL for multiple processes or much larger incident volumes.
 - **PostgreSQL pool defaults** are 10 connections, 5 s connect timeout and 10 s query timeout (`CAUSEHOUND_POSTGRES_POOL_SIZE`, `CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS`, `CAUSEHOUND_POSTGRES_QUERY_TIMEOUT_MS`).
 - **Provider availability is cached for 30 seconds** by default. A newly installed provider CLI can take up to that long to appear in `/api/metrics` and `/admin`. Set `CAUSEHOUND_PROVIDER_AVAILABILITY_TTL_MS=0` to probe every request.
 - **Webhook rate limits** default to 120 requests per minute per client scope and per tenant. With `CAUSEHOUND_TRUSTED_PROXY_HOPS=0` every caller shares the `direct` client scope, so set the trusted proxy hop count when running behind a proxy.

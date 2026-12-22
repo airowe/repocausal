@@ -30,4 +30,29 @@ describe("GitLab CodeHost adapter", () => {
     expect(call[0]).toContain("/merge_requests/8/discussions");
     expect(JSON.parse(String(call[1].body)).position).toMatchObject({ base_sha: "base", start_sha: "start", head_sha: "head", new_path: "src/a.ts", new_line: 4 });
   });
+
+  it("resolves merge-request diff refs automatically for automated inline comments", async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/merge_requests/12")) {
+        return Response.json({ id: 12, diff_refs: { base_sha: "base-sha", start_sha: "start-sha", head_sha: "head-sha" } });
+      }
+      return Response.json({ id: 99 });
+    }) as unknown as typeof fetch;
+    const host = new GitLabCodeHost({ token: "token", projectId: "acme/repo", fetchImpl });
+    const result = await host.publish({ kind: "inline-comment", repository: "acme/repo", pullNumber: 12, commitId: "head-sha", path: "src/a.ts", line: 7, body: "Evidence" });
+    expect(result.ok).toBe(true);
+    const calls = (fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls;
+    expect(calls[0][0]).toBe("https://gitlab.com/api/v4/projects/acme%2Frepo/merge_requests/12");
+    expect((calls[0][1].headers as Record<string, string>)["PRIVATE-TOKEN"]).toBe("token");
+    expect(calls[1][0]).toContain("/merge_requests/12/discussions");
+    expect(JSON.parse(String(calls[1][1].body)).position).toMatchObject({ base_sha: "base-sha", start_sha: "start-sha", head_sha: "head-sha", new_path: "src/a.ts", new_line: 7 });
+  });
+
+  it("rejects an automated inline comment when the merge request has no diff refs", async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ id: 12 })) as unknown as typeof fetch;
+    const host = new GitLabCodeHost({ token: "token", projectId: "acme/repo", fetchImpl });
+    const result = await host.publish({ kind: "inline-comment", repository: "acme/repo", pullNumber: 12, commitId: "head-sha", path: "src/a.ts", line: 7, body: "Evidence" });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("base, start and head SHAs");
+  });
 });

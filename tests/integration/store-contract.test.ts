@@ -105,11 +105,16 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       expect(second.id).toBe(first.id);
       expect(second.occurrences).toBe(2);
       expect(second.events).toHaveLength(2);
+      expect((await store.counts()).filter((row) => row.tenant === tenant)).toEqual([{ tenant, status: "new", source: "generic", count: 1 }]);
 
       const other = await store.ingest(signal, { id: "event-1" }, `${tenant}-other`);
       expect(other.id).not.toBe(first.id);
       expect(await store.get(first.id, `${tenant}-other`)).toBeNull();
       expect((await store.list(10, { tenant })).map((item) => item.id)).toEqual([first.id]);
+      expect((await store.counts()).filter((row) => row.tenant === tenant || row.tenant === `${tenant}-other`)).toEqual([
+        { tenant, status: "new", source: "generic", count: 1 },
+        { tenant: `${tenant}-other`, status: "new", source: "generic", count: 1 }
+      ]);
     }, 30_000);
 
     it("keeps lifecycle, collaboration, severity and tag mutations in parity", async () => {
@@ -131,6 +136,7 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       expect((await store.escalate(stored.id, "oncall@example.com", "urgent", "alice", tenant))?.assignee).toBe("oncall@example.com");
       expect(await store.updateStatus(stored.id, "resolved", "alice", tenant)).toMatchObject({ status: "resolved", resolvedBy: "alice" });
       expect(await store.get(stored.id, "some-other-tenant")).toBeNull();
+      expect((await store.counts()).filter((row) => row.tenant === tenant)).toEqual([{ tenant, status: "resolved", source: "generic", count: 1 }]);
     }, 30_000);
 
     it("merges incidents and splits events consistently", async () => {

@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256, stableStringify } from "@/lib/hash";
-import { StoredIncidentSchema, type IncidentSignal, type IncidentStatus, type StoredIncident } from "./types";
+import { StoredIncidentSchema, type IncidentSignal, type IncidentSource, type IncidentStatus, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
@@ -10,6 +10,36 @@ import { storageSettings } from "@/lib/runtime/settings";
 
 
 const LIST_CONCURRENCY = 32;
+
+export interface IncidentCount {
+  tenant: string;
+  status: IncidentStatus;
+  source: IncidentSource;
+  count: number;
+}
+
+interface IncidentIndexEntry {
+  id: string;
+  tenant: string;
+  status: IncidentStatus;
+  source: IncidentSource;
+  mergedInto: string | null;
+  lastSeenAt: string;
+}
+
+// Per-process metadata cache for the file store, rebuilt from files whenever directory membership changes.
+const incidentIndexCaches = new Map<string, Map<string, IncidentIndexEntry>>();
+
+function indexEntry(incident: StoredIncident): IncidentIndexEntry {
+  return {
+    id: incident.id,
+    tenant: incident.tenant,
+    status: incident.status,
+    source: incident.source,
+    mergedInto: incident.mergedInto,
+    lastSeenAt: incident.lastSeenAt
+  };
+}
 
 export interface TenantArchiveSummary {
   id: string;
@@ -30,6 +60,7 @@ export interface TenantRestoreResult {
 export interface IncidentStore {
   ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
   list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
+  counts(): Promise<IncidentCount[]>;
   get(id: string, tenant?: string): Promise<StoredIncident | null>;
   updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
@@ -100,6 +131,7 @@ export class IncidentInbox implements IncidentStore {
         ? applySignalToIncident(existing, signal, { rawPayloadHash, event, triage, now })
         : createIncidentFromSignal(signal, { id, tenant, dedupeKey, rawPayloadHash, event, triage, now });
       await writePrivateJson(file, StoredIncidentSchema.parse(stored), this.cipher);
+      this.updateIndex(stored);
       return stored;
     } finally {
       await release();
@@ -109,10 +141,71 @@ export class IncidentInbox implements IncidentStore {
   async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
     const incidentsDir = path.join(this.root, "incidents");
     const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
+    if (names.length === 0) return [];
+    const index = await this.loadIndex(incidentsDir, names);
+    const candidates = [...index.values()]
+      .filter((entry) => (options.includeMerged || !entry.mergedInto) && (!options.tenant || entry.tenant === options.tenant))
+      .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt) || left.id.localeCompare(right.id))
+      .slice(0, limit);
+    const loaded = await mapLimit(candidates, LIST_CONCURRENCY, (entry) => readIncident(path.join(incidentsDir, `${entry.id}.json`), this.cipher));
+    return loaded
+      .filter((incident): incident is StoredIncident =>
+        incident !== null && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant))
+      .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt) || left.id.localeCompare(right.id))
+      .slice(0, limit);
+  }
+
+  async counts(): Promise<IncidentCount[]> {
+    const incidentsDir = path.join(this.root, "incidents");
+    const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
+    if (names.length === 0) return [];
+    const index = await this.loadIndex(incidentsDir, names);
+    const totals = new Map<string, IncidentCount>();
+    for (const entry of index.values()) {
+      const key = `${entry.tenant}\0${entry.status}\0${entry.source}`;
+      const current = totals.get(key);
+      if (current) current.count += 1;
+      else totals.set(key, { tenant: entry.tenant, status: entry.status, source: entry.source, count: 1 });
+    }
+    return [...totals.values()];
+  }
+
+  private cacheKey(): string {
+    return path.resolve(this.root);
+  }
+
+  private updateIndex(incident: StoredIncident): void {
+    incidentIndexCaches.get(this.cacheKey())?.set(incident.id, indexEntry(incident));
+  }
+
+  private removeFromIndex(id: string): void {
+    incidentIndexCaches.get(this.cacheKey())?.delete(id);
+  }
+
+  private async loadIndex(incidentsDir: string, names: string[]): Promise<Map<string, IncidentIndexEntry>> {
+    const key = this.cacheKey();
+    const existing = incidentIndexCaches.get(key);
+    if (existing) {
+      const currentIds = new Set(names.map((name) => name.slice(0, -5)));
+      for (const id of [...existing.keys()]) {
+        if (!currentIds.has(id)) existing.delete(id);
+      }
+      const missing = [...currentIds].filter((id) => !existing.has(id));
+      if (missing.length > 0) {
+        const loaded = await mapLimit(missing, LIST_CONCURRENCY, (id) => readIncident(path.join(incidentsDir, `${id}.json`), this.cipher));
+        for (const incident of loaded) {
+          if (incident) existing.set(incident.id, indexEntry(incident));
+        }
+      }
+      if ([...currentIds].every((id) => existing.has(id))) return existing;
+    }
     const loaded = await mapLimit(names, LIST_CONCURRENCY, (name) => readIncident(path.join(incidentsDir, name), this.cipher));
-    const incidents = loaded.filter((incident): incident is StoredIncident =>
-      incident !== null && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant));
-    return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
+    const built = new Map<string, IncidentIndexEntry>();
+    for (const incident of loaded) {
+      if (incident) built.set(incident.id, indexEntry(incident));
+    }
+    incidentIndexCaches.set(key, built);
+    return built;
   }
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {
@@ -130,6 +223,7 @@ export class IncidentInbox implements IncidentStore {
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
       const next = transitionIncidentStatus(incident, status, actor);
       await writePrivateJson(file, StoredIncidentSchema.parse(next), this.cipher);
+      this.updateIndex(next);
       return next;
     } finally {
       await release();
@@ -148,6 +242,8 @@ export class IncidentInbox implements IncidentStore {
       const { target: nextTarget, source: nextSource } = mergeIncidents(target, source, actor);
       await writePrivateJson(files.find((file) => file.includes(targetId))!, StoredIncidentSchema.parse(nextTarget), this.cipher);
       await writePrivateJson(files.find((file) => file.includes(sourceId))!, StoredIncidentSchema.parse(nextSource), this.cipher);
+      this.updateIndex(nextTarget);
+      this.updateIndex(nextSource);
       return nextTarget;
     } finally {
       for (const release of releases.reverse()) await release();
@@ -167,6 +263,8 @@ export class IncidentInbox implements IncidentStore {
       if (await readIncident(targetFile, this.cipher)) return null;
       await writePrivateJson(file, StoredIncidentSchema.parse(result.source), this.cipher);
       await writePrivateJson(targetFile, StoredIncidentSchema.parse(result.detached), this.cipher);
+      this.updateIndex(result.source);
+      this.updateIndex(result.detached);
       return result.detached;
     } finally {
       await release();
@@ -208,6 +306,7 @@ export class IncidentInbox implements IncidentStore {
       if (!incident || (tenant && incident.tenant !== tenant)) return null;
       const next = change(incident);
       await writePrivateJson(file, StoredIncidentSchema.parse(next), this.cipher);
+      this.updateIndex(next);
       return next;
     } finally {
       await release();
@@ -247,7 +346,10 @@ export class IncidentInbox implements IncidentStore {
     await fs.mkdir(archiveDir, { recursive: true, mode: 0o700 });
     const archivePath = path.join(archiveDir, `${tenant.replace(/[^a-zA-Z0-9._-]/g, "_")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
     await fs.writeFile(archivePath, `${JSON.stringify({ tenant, exportedAt: new Date().toISOString(), incidents }, null, 2)}\n`, { mode: 0o600 });
-    for (const incident of incidents) await fs.rm(path.join(this.root, "incidents", `${incident.id}.json`), { force: true });
+    for (const incident of incidents) {
+      await fs.rm(path.join(this.root, "incidents", `${incident.id}.json`), { force: true });
+      this.removeFromIndex(incident.id);
+    }
     const auditFile = path.join(this.root, "audit", "tenant-deletions.jsonl");
     await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
     await fs.appendFile(auditFile, `${JSON.stringify({ tenant, actor, deleted: incidents.length, archivePath, deletedAt: new Date().toISOString() })}\n`, { mode: 0o600 });
@@ -299,6 +401,7 @@ export class IncidentInbox implements IncidentStore {
       const file = path.join(this.root, "incidents", `${incident.id}.json`);
       if (await readIncident(file, this.cipher)) { skipped += 1; continue; }
       await writePrivateJson(file, incident, this.cipher);
+      this.updateIndex(incident);
       restored += 1;
     }
     const audit = path.join(this.root, "audit", "tenant-restorations.jsonl");
@@ -323,6 +426,7 @@ export class IncidentInbox implements IncidentStore {
       await fs.appendFile(auditFile, `${JSON.stringify({ id: incident.id, source: incident.source, lastSeenAt: incident.lastSeenAt, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
 `, { mode: 0o600 });
       await fs.rm(file, { force: true });
+      this.removeFromIndex(incident.id);
       removed += 1;
     }
     return removed;

@@ -45,7 +45,8 @@ export class GitLabCodeHost implements CodeHost {
         });
       }
       if (publication.kind === "inline-comment") {
-        if (!publication.position) {
+        const position = publication.position ?? await this.mergeRequestPosition(publication.pullNumber);
+        if (!position) {
           return {
             ok: false,
             kind: publication.kind,
@@ -62,9 +63,9 @@ export class GitLabCodeHost implements CodeHost {
             body: publication.body,
             position: {
               position_type: "text",
-              base_sha: publication.position.baseSha,
-              start_sha: publication.position.startSha,
-              head_sha: publication.position.headSha,
+              base_sha: position.baseSha,
+              start_sha: position.startSha,
+              head_sha: position.headSha,
               new_path: publication.path,
               new_line: publication.line
             }
@@ -82,6 +83,23 @@ export class GitLabCodeHost implements CodeHost {
       });
     } catch (error) {
       return { ok: false, kind: publication.kind, provider: "gitlab", id: null, url: null, output: "", error: error instanceof Error ? error.message : "GitLab request failed" };
+    }
+  }
+
+  private async mergeRequestPosition(pullNumber: number): Promise<{ baseSha: string; startSha: string; headSha: string } | null> {
+    try {
+      const project = encodeURIComponent(this.projectId);
+      const response = await this.fetchImpl(`${this.baseUrl}/api/v4/projects/${project}/merge_requests/${pullNumber}`, {
+        headers: { "PRIVATE-TOKEN": this.token },
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (!response.ok) return null;
+      const value = await response.json() as { diff_refs?: { base_sha?: string; start_sha?: string; head_sha?: string } };
+      const refs = value.diff_refs;
+      if (!refs?.base_sha || !refs.start_sha || !refs.head_sha) return null;
+      return { baseSha: refs.base_sha, startSha: refs.start_sha, headSha: refs.head_sha };
+    } catch {
+      return null;
     }
   }
 

@@ -1,11 +1,10 @@
 # Remaining gaps
 
-Audited December 20, 2026 against the roadmap and the current test suite.
+Audited December 20, 2026 and updated December 22, 2026 against the roadmap and the current test suite.
 
 ## Blocked on external credentials or infrastructure
 
 - **Live GitHub App installation.** App JWT, token exchange, repository discovery and API publication are implemented and fake-tested. No real installation token has been used.
-- **GitLab inline comments in automated publication.** Positioned inline comments work through `codehost comment --provider gitlab` when base, start and head SHAs are supplied. The automated repair-publication flow (`codehost publish` / `publishRepair`) is GitHub-focused and does not yet populate GitLab position SHAs.
 - **Live device-cloud execution.** Revyl and Expo adapters exist. No authorized simulator or physical-device run has happened.
 - **BrowserStack.** The Maestro adapter exists and is fake-HTTP tested. No authorized BrowserStack run has happened.
 - **Managed PostgreSQL recovery.** Live PostgreSQL 13 store and control-plane tests plus a logical backup/restore have passed. The single-replica Helm chart was installed and smoke-tested in a disposable kind cluster (PVC bound, zero restarts, HTTP 200). Managed-service point-in-time recovery still needs provider credentials and a disposable restore target.

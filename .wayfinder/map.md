@@ -16,7 +16,7 @@ Reach a defensible launch decision for Causehound: every remaining blocker is ei
 - Priority labels are `priority:release-blocker`, `priority:high`, and `priority:fast-follower`.
 - Treat the audit at [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md) as the evidence baseline, not as permission to mark unavailable integrations complete.
 - A ticket resolves only when its question is answered with evidence. Product or deployment decisions must be made by the owner, not inferred by an agent.
-- Current baseline: 406 Vitest checks pass (7 opt-in live checks skipped by default), 23 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, load/soak/chaos measurements pass, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
+- Current baseline: 417 Vitest checks pass (7 opt-in live checks skipped by default), 28 Playwright checks pass, live PostgreSQL 13 incident and control-plane checks pass, backup/restore passes, load/soak/chaos measurements pass, Helm lint/render/kubeconform pass, actionlint and Hadolint pass.
 - Active post-launch items: manual screen-reader/browser-zoom review, tag-triggered release publication, experimental device providers, GitHub App live verification, and first-party telemetry and PR UX. Load, soak and chaos testing was completed on December 22, 2026. The owner approved first-launch go/no-go on December 21, 2026.
 - Design risks RC-AUD-D1 through RC-AUD-D9 from the December 19 audit are resolved or explicitly mitigated as documented in [docs/audit-2026-12-19.md](../docs/audit-2026-12-19.md).
 

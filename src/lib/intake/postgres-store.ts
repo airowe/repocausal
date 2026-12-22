@@ -15,6 +15,7 @@ import {
   updateIncidentSeverity,
   updateIncidentTags,
   validateIncidentTags,
+  type IncidentCount,
   type IncidentStore,
   type TenantArchiveSummary
 } from "./store";
@@ -123,6 +124,18 @@ export class PostgresIncidentStore implements IncidentStore {
       [options.tenant ?? null, Boolean(options.includeMerged), limit]
     );
     return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+  }
+
+  async counts(): Promise<IncidentCount[]> {
+    const result = await this.db.query<{ tenant: string; status: string; source: string; count: number }>(
+      "SELECT tenant, status, source, count(*)::int AS count FROM causehound_incidents GROUP BY tenant, status, source ORDER BY tenant, status, source"
+    );
+    return result.rows.map((row) => ({
+      tenant: row.tenant,
+      status: row.status as IncidentCount["status"],
+      source: row.source as IncidentCount["source"],
+      count: Number(row.count)
+    }));
   }
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {

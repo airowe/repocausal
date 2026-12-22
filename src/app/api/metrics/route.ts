@@ -1,4 +1,5 @@
 import { getIncidentStore } from "@/lib/intake/store-factory";
+import type { IncidentCount } from "@/lib/intake/store";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import { getQueueControl } from "@/lib/jobs/control";
 import { isAirGapped } from "@/lib/runtime/policy";
@@ -18,12 +19,12 @@ export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
   const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), providerAvailability.load(), loadTenantPolicies()]);
   const tenantControls = Object.fromEntries(await Promise.all(Object.keys(policies).map(async (tenant) => [tenant, await getQueueControl(tenant)] as const)));
-  const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
+  const [incidentCounts, jobs] = await Promise.all([store.counts(), queue.list()]);
   const samples: MetricSample[] = [
     { name: "causehound_build_info", help: "Build information.", type: "gauge", labels: { version: "0.1.0" }, value: 1 },
     { name: "causehound_air_gapped", help: "Whether air-gapped mode is enabled.", type: "gauge", value: isAirGapped() ? 1 : 0 },
     { name: "causehound_huse_queue_paused", help: "Whether the Huse queue is paused globally.", type: "gauge", value: control.paused ? 1 : 0 },
-    ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.status])).map(([key, value]) => {
+    ...Object.entries(countIncidents(incidentCounts, (incident) => [incident.tenant, incident.status])).map(([key, value]) => {
       const [tenant, status] = key.split("\0");
       return { name: "causehound_incidents", help: "Stored incidents.", type: "gauge" as const, labels: { tenant, status }, value };
     }),
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
       const [tenant, status] = key.split("\0");
       return { name: "causehound_huse_jobs", help: "Durable Huse jobs.", type: "gauge" as const, labels: { tenant, status }, value };
     }),
-    ...Object.entries(countBy(incidents, (incident) => [incident.tenant, incident.source])).map(([key, value]) => {
+    ...Object.entries(countIncidents(incidentCounts, (incident) => [incident.tenant, incident.source])).map(([key, value]) => {
       const [tenant, source] = key.split("\0");
       return { name: "causehound_incidents_by_source", help: "Stored incidents by intake source.", type: "gauge" as const, labels: { tenant, source }, value };
     }),
@@ -62,6 +63,16 @@ function countBy<T>(items: T[], key: (item: T) => [string, string]): Record<stri
     const [first, second] = key(item);
     const composite = `${first}\0${second}`;
     counts[composite] = (counts[composite] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function countIncidents(items: IncidentCount[], key: (item: IncidentCount) => [string, string]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const [first, second] = key(item);
+    const composite = `${first}\0${second}`;
+    counts[composite] = (counts[composite] ?? 0) + item.count;
   }
   return counts;
 }

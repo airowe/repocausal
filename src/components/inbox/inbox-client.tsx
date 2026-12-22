@@ -12,6 +12,7 @@ import { scoreIncidentPriority } from "@/lib/intake/priority";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { incidentTimeline, priorityClass, severityVariant } from "@/lib/inbox/inbox-view";
 
 export function InboxClient({ incidents, initialId, role, actor }: { incidents: StoredIncident[]; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string }) {
   const router = useRouter();
@@ -632,26 +633,6 @@ function Triage({ label, value }: { label: string; value: string }) {
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return <div className="flex items-start gap-2"><dt className="w-20 shrink-0 text-faint">{label}</dt><dd className={cn("min-w-0 break-all text-muted", mono && "mono text-[9px]")}>{value}</dd></div>;
-}
-
-function priorityClass(band: string): string {
-  return band === "P0" ? "text-red" : band === "P1" ? "text-amber" : band === "P2" ? "text-cyan" : "text-faint";
-}
-
-function incidentTimeline(incident: StoredIncident): Array<{ id: string; at: string; kind: string; actor: string; text: string }> {
-  return [
-    ...incident.statusHistory.map((item, index) => ({ id: `status-${index}-${item.at}`, at: item.at, kind: "status", actor: item.by, text: `changed to ${item.status}` })),
-    ...incident.notes.map((note) => ({ id: `note-${note.id}`, at: note.at, kind: "note", actor: note.by, text: note.body })),
-    ...incident.events.map((event) => ({ id: `event-${event.id}`, at: event.at, kind: "signal", actor: "webhook", text: `received ${event.externalId}` })),
-    ...(incident.mergedInto ? [{ id: `merged-${incident.mergedInto}`, at: incident.lastSeenAt, kind: "merge", actor: "inbox", text: `merged into ${incident.mergedInto}` }] : [])
-  ].sort((left, right) => right.at.localeCompare(left.at));
-}
-
-function severityVariant(severity: StoredIncident["severity"]) {
-  if (severity === "critical" || severity === "high") return "red" as const;
-  if (severity === "medium") return "amber" as const;
-  if (severity === "low") return "cyan" as const;
-  return "outline" as const;
 }
 
 const SAVED_VIEWS_KEY = "causehound.inbox.views.v1";
