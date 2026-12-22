@@ -1642,3 +1642,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Verified the image under a read-only root filesystem as UID/GID 1000 with writable `/tmp`, `/app/.next/cache` and `/app/.causehound` tmpfs mounts: `/api/health`, `/api/health/ready`, `/?case=RC-02&tab=graph`, `/login` and `/benchmarks` returned `200`, and the page title is `Causehound — repository-scale root cause analysis`.
 - Verified `actionlint`, `pnpm perf:bundle` (425.7 KB gzip across 28 chunks, budget 430 KB), `pnpm --silent sbom` (CycloneDX component `causehound`) and `pnpm security:container` (Trivy and Cosign are not installed locally).
 - Re-ran `pnpm typecheck`, `pnpm lint`, `pnpm test` (357 passed, 3 opt-in skips), `pnpm build` and `pnpm test:e2e` (22 passed).
+
+## Load, soak and chaos suite
+
+- Added `pnpm load:test` (`scripts/load-test.ts`, `src/lib/performance/load-harness.ts`) for closed-loop HTTP load and soak measurement with per-scenario latency percentiles, error rates, RSS sampling and Huse queue gauges.
+- Added `pnpm chaos:test` (`scripts/chaos-test.ts`, `src/lib/performance/chaos-harness.ts`) for saturated-queue, worker-kill, webhook-flood and database-interruption failure injection.
+- Fixed production standalone origin checks (`Host` header matching), missing PostgreSQL packages in standalone output tracing, concurrent first-run migration races, per-request provider CLI probing, sequential file-backed incident listing, the worker-loop drain timer, missing `pg` pool error handling and rate-limit backend failures escaping as `500`.
+- Measured filesystem and PostgreSQL 13 load/soak/chaos runs and documented the results and operating limits in `docs/performance.md`.
+- Rebuilt the production image (`causehound:local`, `sha256:558544e881da8cb258330a8ec10fc9443cbdbe31637ef632d098ce7760636f7b`, 97,009,678 bytes) and verified health, readiness, workspace, login and origin rejection under a read-only root filesystem as UID/GID 1000, including PostgreSQL mode through `host.docker.internal` (readiness `200`, webhook `202`, metrics `200`) and a live database-interruption drill (readiness `503` during the outage, `32 ms` recovery, persisted incident).
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (384 passed, 3 opt-in skips), `pnpm test:coverage` (88.72% statements, 75.95% branches, 91.21% functions, 95.1% lines), `pnpm build`, `pnpm test:e2e` (22 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached runs), and live PostgreSQL 13 `pnpm test` (386 passed, 1 opt-in skip).
+- Code commit: `7eefe39`.
