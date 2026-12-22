@@ -1679,3 +1679,14 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Updated `docs/marketing-site.md` and wayfinder ticket 14 with implementation evidence.
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (410 passed, 7 opt-in skips), `pnpm test:coverage` (88.95% statements, 76.64% branches, 91.38% functions, 95.27% lines), `pnpm build`, `pnpm test:e2e` (28 passed), `pnpm marketing:check -- --check-external` (7 pages, 120 local links, 7 in-page anchors, 53 external links, 18 unique external targets resolved) and `actionlint`.
 - Code commit: `31c435c`.
+
+## Remaining design-risk follow-up
+
+- Filesystem incident listing now uses a per-process metadata cache and `IncidentStore.counts()`. `list()` reads only the selected page of incident files and `/api/metrics` aggregates counts instead of loading every incident. PostgreSQL implements `counts()` with SQL aggregation.
+- With the cache, a 120-second filesystem soak holding ~5,670 incidents measured `/inbox` p50 107.85 ms and `/api/metrics` p50 12.13 ms, versus 503.36 ms and 448.17 ms at ~3,720 incidents before the cache. The final 30-second filesystem mixed run reached 200.76 req/s (6037 requests, 0 errors) and the 120-second soak 156.45 req/s (18,900 requests, 0 errors).
+- `GitLabCodeHost` now fetches merge-request `diff_refs` when no position is supplied, so the automated repair publication flow can create positioned GitLab inline comments. The database-interruption, worker-kill, saturated-queue and webhook-flood chaos runs still pass.
+- Split `scripts/cli.ts` (667 lines) into `scripts/cli/{investigation,operations,agent}.ts` with a 19-line entrypoint, and moved pure inbox view helpers to `src/lib/inbox/inbox-view.ts`.
+- Added `tests/unit/incident-index.test.ts`, `tests/unit/metrics-route.test.ts` and `tests/unit/inbox-view.test.ts`, and extended `tests/integration/store-contract.test.ts` and `tests/integration/gitlab-codehost.test.ts`.
+- Updated `docs/performance.md`, `docs/gaps.md`, `docs/audit-2026-12-19.md` and `.wayfinder/map.md` with final measurements and resolved items.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (417 passed, 7 opt-in skips), `pnpm test:coverage` (89.06% statements, 77.03% branches, 91.55% functions, 95.34% lines), `pnpm build`, `pnpm test:e2e` (28 passed), `pnpm marketing:check` and live PostgreSQL 13 `pnpm test` (423 passed, 1 opt-in skip). The rebuilt Docker image `causehound:local` (`sha256:ff9e0924f397c41c2dcc5930368300250c402b3f41e2b3a91af229c41210b0fe`, 97,031,345 bytes) passed PostgreSQL readiness, same-origin login, webhook, mutation and metrics-count smoke checks.
+- Code commit: `2703848`.
