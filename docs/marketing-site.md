@@ -1,6 +1,6 @@
 # Causehound marketing website scope
 
-Status: implemented as a static site in [marketing/](../marketing/README.md). This is a product and communications deliverable, separate from the Causehound runtime.
+Status: implemented and deployed at `https://causehound.com/` as a static site in [marketing/](../marketing/README.md). This is a product and communications deliverable, separate from the Causehound runtime.
 
 ## Decision
 
@@ -136,10 +136,8 @@ No email capture or contact form is required for the first version. If added lat
 - Primary domain: `causehound.com` (acquired December 22, 2026).
 - Effective target: usable on a 320-pixel viewport and with keyboard navigation.
 
-## Owner decisions still needed before publishing
+## Owner decisions still open
 
-- Hosting provider for `causehound.com` (the site is static and has no build step).
-- Whether the site is public before or after the self-hosted release.
 - Whether to include pricing, a contact form or waitlist.
 - Whether to add analytics and which privacy policy to use.
 - Whether GitHub links point to the public repository immediately.
@@ -157,3 +155,16 @@ The site is implemented as dependency-free static HTML and CSS in [marketing/](.
 - `tests/unit/marketing-site.test.ts` runs the link and structure checks inside `pnpm test`.
 - `tests/e2e/marketing.spec.ts` runs axe scans, 320/640-pixel overflow checks, structural accessibility and skip-link focus checks inside `pnpm test:e2e`.
 - `.github/workflows/ci.yml` runs `pnpm marketing:check` on every push and pull request.
+
+## Deployment (2026-12-22)
+
+The site is deployed at `https://causehound.com/` on Cloudflare Workers Static Assets as Worker `causehound-site`, with `www.causehound.com` attached as a custom domain in the `causehound.com` Cloudflare zone.
+
+- Configuration: [wrangler.marketing.toml](../wrangler.marketing.toml)
+- Worker entrypoint: [deploy/cloudflare/causehound-marketing-worker.ts](../deploy/cloudflare/causehound-marketing-worker.ts)
+- Deploy command: `wrangler deploy --config wrangler.marketing.toml`
+- Redirects: all `http://` requests and all `www.causehound.com` requests return `301` to the equivalent `https://causehound.com` URL, preserving path and query string.
+- Asset handling: `[assets]` serves [marketing/](../marketing/README.md) with `html_handling = "none"` so the `.html` URLs used by internal links, canonical tags and [sitemap.xml](../marketing/sitemap.xml) return `200` directly. The Worker maps `/` to `/index.html`.
+- Hardening: [marketing/_headers](../marketing/_headers) sets CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`. [marketing/.assetsignore](../marketing/.assetsignore) excludes the repository README from deployed assets.
+- Tests: [tests/unit/marketing-worker.test.ts](../tests/unit/marketing-worker.test.ts) covers HTTP and `www` redirects, root mapping, canonical HTML passthrough and the `workers.dev` hostname.
+- Live verification: every marketing page, stylesheet, favicon, `robots.txt` and `sitemap.xml` returned `200` on `https://causehound.com/`; `/missing-page`, `/README.md`, `/_headers` and `/.assetsignore` returned `404`; HTTP and `www` requests returned `301` to the canonical HTTPS apex URL.

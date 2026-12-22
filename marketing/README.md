@@ -17,7 +17,7 @@ The scope and claim rules live in [docs/marketing-site.md](../docs/marketing-sit
 ## Preview and checks
 
 There is no build step.
-Any static host can serve the `marketing/` directory at the `causehound.com` root.
+`pnpm marketing:serve` serves the `marketing/` directory locally at the `causehound.com` root.
 
 ```bash
 pnpm marketing:serve      # http://127.0.0.1:4173
@@ -27,6 +27,17 @@ pnpm test                   # runs tests/unit/marketing-site.test.ts
 pnpm test:e2e              # runs tests/e2e/marketing.spec.ts (axe, 320/640px, skip link)
 ```
 
-Hosting provider for `causehound.com` is still an owner decision.
+## Deployment
+
+The site is deployed to <https://causehound.com/> on Cloudflare Workers Static Assets as Worker `causehound-site`.
+The `causehound.com` and `www.causehound.com` custom domains are attached in the `causehound.com` Cloudflare zone.
+
+- Configuration: [wrangler.marketing.toml](../wrangler.marketing.toml)
+- Worker entrypoint: [deploy/cloudflare/causehound-marketing-worker.ts](../deploy/cloudflare/causehound-marketing-worker.ts)
+- Deploy command: `wrangler deploy --config wrangler.marketing.toml`
+- Redirects: `http://` requests and `www.causehound.com` requests return `301` to the equivalent `https://causehound.com` URL.
+- Headers: `_headers` sets CSP, HSTS, frame denial, `nosniff`, referrer policy and a restricted permissions policy.
+- `.assetsignore` keeps this README out of the deployed assets.
+
 The site has no analytics, cookies or tracking scripts.
 Do not add credentials, tenant data or generated logs to this directory.

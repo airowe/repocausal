@@ -1690,3 +1690,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Updated `docs/performance.md`, `docs/gaps.md`, `docs/audit-2026-12-19.md` and `.wayfinder/map.md` with final measurements and resolved items.
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (417 passed, 7 opt-in skips), `pnpm test:coverage` (89.06% statements, 77.03% branches, 91.55% functions, 95.34% lines), `pnpm build`, `pnpm test:e2e` (28 passed), `pnpm marketing:check` and live PostgreSQL 13 `pnpm test` (423 passed, 1 opt-in skip). The rebuilt Docker image `causehound:local` (`sha256:ff9e0924f397c41c2dcc5930368300250c402b3f41e2b3a91af229c41210b0fe`, 97,031,345 bytes) passed PostgreSQL readiness, same-origin login, webhook, mutation and metrics-count smoke checks.
 - Code commit: `2703848`.
+
+## Marketing site deployment
+
+- Deployed the static Causehound marketing site to `https://causehound.com/` on Cloudflare Workers Static Assets as Worker `causehound-site`, with `causehound.com` and `www.causehound.com` attached as custom domains in the `causehound.com` zone.
+- Added [wrangler.marketing.toml](../wrangler.marketing.toml), the deployment Worker [deploy/cloudflare/causehound-marketing-worker.ts](../deploy/cloudflare/causehound-marketing-worker.ts), [marketing/_headers](../marketing/_headers), [marketing/.assetsignore](../marketing/.assetsignore) and [tests/unit/marketing-worker.test.ts](../tests/unit/marketing-worker.test.ts).
+- Canonicalization: HTTP and `www` requests return `301` to `https://causehound.com`; `.html` URLs serve directly without redirects; `/` maps to `/index.html`.
+- Live verification: every marketing page, stylesheet, favicon, `robots.txt` and `sitemap.xml` returned `200`; `/missing-page`, `/README.md`, `/_headers` and `/.assetsignore` returned `404`; redirects and CSP/HSTS/security headers confirmed over HTTPS.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm marketing:check -- --check-external` (7 pages, 120 local links, 7 in-page anchors, 53 external links, 18 unique external targets), `pnpm test` (423 passed, 7 opt-in skips), `pnpm build` and `pnpm test:e2e` (28 passed).
