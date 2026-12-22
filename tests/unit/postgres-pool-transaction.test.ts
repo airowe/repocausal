@@ -8,7 +8,8 @@ const pg = vi.hoisted(() => {
   const pool = {
     query: vi.fn(async () => ({ rows: [], rowCount: 0 })),
     connect: vi.fn(async () => connection),
-    end: vi.fn(async () => undefined)
+    end: vi.fn(async () => undefined),
+    on: vi.fn()
   };
   return { connection, pool, Pool: vi.fn(function () { return pool; }) };
 });

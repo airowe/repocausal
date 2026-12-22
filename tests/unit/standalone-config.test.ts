@@ -9,5 +9,8 @@ describe("standalone runtime configuration", () => {
     expect(excludes).toContain("./tests/**/*");
     expect(excludes).toContain("./benchmarks/**/*");
     expect(excludes).toContain("./.causehound/**/*");
+    const includes = nextConfig.outputFileTracingIncludes?.["/*"] ?? [];
+    expect(includes).toContain("./node_modules/.pnpm/pg@*/node_modules/pg/**/*");
+    expect(includes).toContain("./node_modules/.pnpm/pg-protocol@*/node_modules/pg-protocol/**/*");
   });
 });

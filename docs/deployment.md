@@ -117,6 +117,8 @@ Liveness uses `GET /api/health` and reports process posture without touching dat
 
 PostgreSQL connection and query waits are bounded by `CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS` and `CAUSEHOUND_POSTGRES_QUERY_TIMEOUT_MS`.
 
+Provider availability probes run local CLI checks and are shared by `/api/metrics` and `/admin` for `CAUSEHOUND_PROVIDER_AVAILABILITY_TTL_MS` (default `30000`, `0` disables caching).
+
 ## Audit export
 
 The CLI exports status history and retention deletions.

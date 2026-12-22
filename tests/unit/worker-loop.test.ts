@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runWorkerLoop } from "@/lib/jobs/worker-loop";
 
 describe("parallel worker loop", () => {
@@ -49,5 +49,34 @@ describe("parallel worker loop", () => {
     });
     expect(result.drained).toBe(false);
     expect(result.processed).toBe(0);
+  });
+});
+
+describe("worker loop drain timer", () => {
+  it("clears the drain timer once in-flight jobs settle", async () => {
+    vi.useFakeTimers();
+    try {
+      let stopped = false;
+      const loop = runWorkerLoop({
+        runOnce: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return "ok";
+        },
+        outcome: () => "processed",
+        maxJobs: 10,
+        concurrency: 1,
+        pollMs: 1,
+        drainTimeoutMs: 30_000,
+        isStopped: () => stopped
+      });
+      await vi.advanceTimersByTimeAsync(1);
+      stopped = true;
+      await vi.advanceTimersByTimeAsync(4);
+      const result = await loop;
+      expect(result.drained).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

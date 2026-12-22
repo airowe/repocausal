@@ -6,7 +6,7 @@ import { samlConfigFromEnv } from "@/lib/auth/saml";
 import { DataCipher } from "@/lib/security/data-cipher";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { collectAuditEntries } from "@/lib/audit/export";
-import { createDefaultGateway } from "@/lib/execution/adapters";
+import { providerAvailability } from "@/lib/metrics/provider-metrics";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { Badge } from "@/components/ui/badge";
 import { TenantDataControls } from "@/components/admin/tenant-data-controls";
@@ -28,7 +28,7 @@ export default async function AdminPage() {
   const session = await requireSession("admin", "/admin");
   const store = await getIncidentStore(session.tenant);
   const [providers, auditEntries, incidents] = await Promise.all([
-    createDefaultGateway().providers(),
+    providerAvailability.load(),
     collectAuditEntries(),
     store.list(1_000, { tenant: session.tenant })
   ]);

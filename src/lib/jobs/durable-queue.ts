@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { mapLimit } from "@/lib/concurrency";
 
 export const JobSchema = z.object({
   id: z.string(),
@@ -379,19 +380,6 @@ function parseIndex(value: unknown): JobIndex {
   return parsed.data;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  async function worker(): Promise<void> {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await mapper(items[index]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
 
 export function effectivePriority(job: Pick<JobRecord, "priority" | "createdAt">, now = Date.now()): number {
   const waitHours = Math.max(0, (now - Date.parse(job.createdAt)) / 3_600_000);

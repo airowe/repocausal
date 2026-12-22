@@ -3,6 +3,7 @@ import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import ignore, { type Ignore } from "ignore";
 import { sha256 } from "@/lib/hash";
+import { mapLimit } from "@/lib/concurrency";
 import { DEFAULT_IGNORES, categorizeFile, isLikelyGenerated, priorityFor } from "./filters";
 import { looksLikeSecretPath, redactSecrets } from "./redact";
 import { estimateTokens } from "./token-estimate";
@@ -177,16 +178,3 @@ function scanConcurrency(): number {
   return Number.isInteger(value) ? Math.max(1, Math.min(32, value)) : 8;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  async function worker(): Promise<void> {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await mapper(items[index]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}

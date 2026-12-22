@@ -5,7 +5,10 @@ import { StoredIncidentSchema, type IncidentSignal, type IncidentStatus, type St
 import { DataCipher } from "@/lib/security/data-cipher";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { mapLimit } from "@/lib/concurrency";
 
+
+const LIST_CONCURRENCY = 32;
 
 export interface TenantArchiveSummary {
   id: string;
@@ -186,12 +189,10 @@ export class IncidentInbox implements IncidentStore {
 
   async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
     const incidentsDir = path.join(this.root, "incidents");
-    const names = await fs.readdir(incidentsDir).catch(() => [] as string[]);
-    const incidents: StoredIncident[] = [];
-    for (const name of names.filter((item) => /^[a-f0-9]{16}\.json$/.test(item))) {
-      const incident = await readIncident(path.join(incidentsDir, name), this.cipher);
-      if (incident && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant)) incidents.push(incident);
-    }
+    const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
+    const loaded = await mapLimit(names, LIST_CONCURRENCY, (name) => readIncident(path.join(incidentsDir, name), this.cipher));
+    const incidents = loaded.filter((incident): incident is StoredIncident =>
+      incident !== null && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant));
     return incidents.sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt)).slice(0, limit);
   }
 

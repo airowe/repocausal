@@ -42,19 +42,34 @@ class PostgresRateLimiter implements RateLimiter {
 export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
   const limit = Number(process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE ?? 120);
   if (!Number.isFinite(limit) || limit <= 0) return null;
-  const result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
+  let result: RateLimitResult;
+  try {
+    result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
+  } catch {
+    return rateLimitUnavailable();
+  }
   if (result.allowed) return null;
   return Response.json({ error: "Rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
 }
 
 export async function enforceTenantRateLimit(tenant: string, scope: string): Promise<Response | null> {
-  const policy = await getTenantPolicy(tenant);
-  const fallback = Number(process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE ?? 120);
-  const limit = policy.webhookRateLimitPerMinute ?? fallback;
-  if (!Number.isFinite(limit) || limit <= 0) return null;
-  const result = await checkRateLimit(`${scope}:tenant:${tenant}`, limit, 60_000);
+  let limit: number;
+  let result: RateLimitResult;
+  try {
+    const policy = await getTenantPolicy(tenant);
+    const fallback = Number(process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE ?? 120);
+    limit = policy.webhookRateLimitPerMinute ?? fallback;
+    if (!Number.isFinite(limit) || limit <= 0) return null;
+    result = await checkRateLimit(`${scope}:tenant:${tenant}`, limit, 60_000);
+  } catch {
+    return rateLimitUnavailable();
+  }
   if (result.allowed) return null;
   return Response.json({ error: "Tenant rate limit exceeded." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))) } });
+}
+
+function rateLimitUnavailable(): Response {
+  return Response.json({ error: "Rate limiting is temporarily unavailable.", code: "RATE_LIMIT_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "1" } });
 }
 
 export async function checkRateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {

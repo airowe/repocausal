@@ -4,8 +4,7 @@ import { getQueueControl } from "@/lib/jobs/control";
 import { isAirGapped } from "@/lib/runtime/policy";
 import { formatPrometheus, type MetricSample } from "@/lib/metrics/prometheus";
 import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
-import { providerAvailabilitySamples } from "@/lib/metrics/provider-metrics";
-import { createDefaultGateway } from "@/lib/execution/adapters";
+import { providerAvailability, providerAvailabilitySamples } from "@/lib/metrics/provider-metrics";
 import { tenantPauseSamples } from "@/lib/metrics/control-metrics";
 import { loadTenantPolicies } from "@/lib/tenants/policy";
 
@@ -16,7 +15,7 @@ export async function GET(request: Request) {
   const token = process.env.CAUSEHOUND_METRICS_TOKEN;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
-  const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), createDefaultGateway().providers(), loadTenantPolicies()]);
+  const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), providerAvailability.load(), loadTenantPolicies()]);
   const tenantControls = Object.fromEntries(await Promise.all(Object.keys(policies).map(async (tenant) => [tenant, await getQueueControl(tenant)] as const)));
   const [incidents, jobs] = await Promise.all([store.list(10_000, { includeMerged: true }), queue.list()]);
   const samples: MetricSample[] = [

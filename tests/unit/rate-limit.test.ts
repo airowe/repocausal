@@ -3,6 +3,8 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkRateLimit, clientAddress, enforceRateLimit, enforceTenantRateLimit, FileRateLimiter } from "@/lib/http/rate-limit";
+import { closeAllPostgresPools } from "@/lib/db/postgres";
+import { POST as login } from "@/app/api/auth/login/route";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -51,6 +53,37 @@ describe("HTTP rate-limit enforcement", () => {
       expect(await enforceRateLimit(request(), "webhook-test")).toBeNull();
     } finally {
       for (const [name, value] of Object.entries({ CAUSEHOUND_RATE_LIMIT_DIR: previous.dir, CAUSEHOUND_RATE_LIMIT_PER_MINUTE: previous.limit, CAUSEHOUND_POSTGRES_URL: previous.pg })) {
+        if (value === undefined) delete process.env[name]; else process.env[name] = value;
+      }
+    }
+  });
+
+  it("fails closed with a generic 503 when the shared limiter backend is unavailable", async () => {
+    const previous = { pg: process.env.CAUSEHOUND_POSTGRES_URL, timeout: process.env.CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS, limit: process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE, secret: process.env.CAUSEHOUND_SESSION_SECRET };
+    process.env.CAUSEHOUND_POSTGRES_URL = `postgres://user:super-secret@127.0.0.1:1/unavailable?application_name=rate-limit-test-${process.pid}`;
+    process.env.CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS = "100";
+    process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE = "120";
+    process.env.CAUSEHOUND_SESSION_SECRET = "test-session-secret-at-least-24-chars";
+    try {
+      const limited = await enforceRateLimit(new Request("https://app.example/api/webhooks/incidents"), "webhook-unavailable");
+      expect(limited?.status).toBe(503);
+      expect(limited?.headers.get("retry-after")).toBe("1");
+      expect(await limited?.json()).toEqual({ error: "Rate limiting is temporarily unavailable.", code: "RATE_LIMIT_UNAVAILABLE" });
+
+      const tenantLimited = await enforceTenantRateLimit("acme", "incidents-unavailable");
+      expect(tenantLimited?.status).toBe(503);
+      expect(await tenantLimited?.json()).toEqual({ error: "Rate limiting is temporarily unavailable.", code: "RATE_LIMIT_UNAVAILABLE" });
+
+      const loginLimited = await login(new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: "anything" })
+      }));
+      expect(loginLimited.status).toBe(503);
+      expect(await loginLimited.json()).toEqual({ error: "Authentication is temporarily unavailable." });
+    } finally {
+      await closeAllPostgresPools();
+      for (const [name, value] of Object.entries({ CAUSEHOUND_POSTGRES_URL: previous.pg, CAUSEHOUND_POSTGRES_CONNECT_TIMEOUT_MS: previous.timeout, CAUSEHOUND_RATE_LIMIT_PER_MINUTE: previous.limit, CAUSEHOUND_SESSION_SECRET: previous.secret })) {
         if (value === undefined) delete process.env[name]; else process.env[name] = value;
       }
     }

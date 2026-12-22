@@ -20,4 +20,23 @@ describe("versioned PostgreSQL migrations", () => {
       await db.close();
     }
   }, 30_000);
+
+  it("serializes every namespace behind the same schema lock before creating the shared migration table", async () => {
+    const calls: Array<{ text: string; values?: unknown[] }> = [];
+    const query = async (text: string, values?: unknown[]) => {
+      calls.push({ text, values });
+      return { rows: [], rowCount: 0 };
+    };
+    const client: SqlClient = {
+      query,
+      transaction: async (operation) => operation({ query })
+    };
+    await runMigrations(client, "causehound-incidents", []);
+    await runMigrations(client, "causehound-jobs", []);
+    const locks = calls.filter((call) => call.text.includes("pg_advisory_xact_lock"));
+    expect(locks).toHaveLength(2);
+    expect(locks[0].values).toEqual(locks[1].values);
+    expect(calls[0].text).toContain("pg_advisory_xact_lock");
+    expect(calls[1].text).toContain("CREATE TABLE IF NOT EXISTS causehound_schema_migrations");
+  });
 });

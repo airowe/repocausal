@@ -13,7 +13,12 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) return NextResponse.json({ error: "Origin mismatch." }, { status: 403 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "An access token is required." }, { status: 400 });
-  const limited = await checkRateLimit(`auth-login:${clientAddress(request)}`, 8, 60_000);
+  let limited: Awaited<ReturnType<typeof checkRateLimit>>;
+  try {
+    limited = await checkRateLimit(`auth-login:${clientAddress(request)}`, 8, 60_000);
+  } catch {
+    return NextResponse.json({ error: "Authentication is temporarily unavailable." }, { status: 503, headers: { "Retry-After": "1" } });
+  }
   if (!limited.allowed) return NextResponse.json({ error: "Too many attempts. Try again shortly." }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((limited.resetAt - Date.now()) / 1000))) } });
   const sessionIdentity = authenticateAccessToken(body.data.token);
   if (!sessionIdentity) return NextResponse.json({ error: "Invalid access token." }, { status: 401 });

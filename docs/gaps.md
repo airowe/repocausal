@@ -42,7 +42,7 @@ Audited December 20, 2026 against the roadmap and the current test suite.
 
 - One opt-in live OCI test is skipped without `CAUSEHOUND_DOCKER_CONTRACT=1`.
 - External provider adapters are tested with fake runners or fake HTTP.
-- No load test, soak test or chaos test.
+- Load, soak and chaos harnesses exist (`pnpm load:test`, `pnpm chaos:test`) and have been run against filesystem and local PostgreSQL 13 servers. Results are in [performance](performance.md#load-soak-and-chaos-measurements). No multi-replica or managed-PostgreSQL soak exists because first launch is single replica.
 - Tenant isolation is tested in filesystem, embedded PostgreSQL and live local PostgreSQL stores.
 - Automated axe and structural accessibility checks cover public, authenticated and workspace pages. A manual screen-reader review is still required.
 - No real mobile build or device artifact in the test suite.

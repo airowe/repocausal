@@ -146,6 +146,15 @@ pnpm test:e2e
 pnpm build && pnpm start
 ```
 
+Load, soak and failure-injection checks against a running server:
+
+```sh
+pnpm load:test --url http://127.0.0.1:3000 --scenario mixed --duration 30
+pnpm chaos:test --scenario queue-saturation --backend file
+```
+
+Measured results and operating limits are in [performance](docs/performance.md#load-soak-and-chaos-measurements).
+
 ## Deployment
 
 Deploy the repository with Node and its `data` and `benchmarks` directories. For a replay-only server, use the container recipe. It needs no key or cache.

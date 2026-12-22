@@ -26,6 +26,9 @@ export async function getPostgresPool(url = runtimeEnv("CAUSEHOUND_POSTGRES_URL"
     query_timeout: config.postgres.queryTimeoutMs,
     statement_timeout: config.postgres.queryTimeoutMs
   });
+  pool.on("error", (error) => {
+    console.error(`[postgres] idle client error: ${error.message}`);
+  });
   pools.set(url, pool);
   return pool;
 }

@@ -24,6 +24,8 @@
     "benchmark": "tsx scripts/benchmark.ts",
     "benchmark:offline": "tsx scripts/benchmark.ts --offline",
     "cli": "tsx scripts/cli.ts",
+    "load:test": "tsx scripts/load-test.ts",
+    "chaos:test": "tsx scripts/chaos-test.ts",
     "smoke": "tsx scripts/smoke.ts",
     "build:cli": "esbuild scripts/cli.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js && chmod +x dist/cli.js",
     "perf:probe": "tsx scripts/perf-probe.ts",

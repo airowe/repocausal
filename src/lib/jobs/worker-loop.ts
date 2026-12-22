@@ -33,7 +33,7 @@ export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ pro
     }
     if (active.size > 0) {
       const before = processed;
-      await Promise.race([...active, sleep(Math.min(100, input.pollMs))]);
+      await raceWithTimeout(Promise.race(active), Math.min(100, input.pollMs));
       if (processed === before && active.size === 0 && !input.isStopped()) await sleep(input.pollMs);
     } else if (!input.isStopped()) {
       await sleep(input.pollMs);
@@ -41,9 +41,18 @@ export async function runWorkerLoop<T>(input: WorkerLoopInput<T>): Promise<{ pro
   }
   const drained = active.size === 0
     ? true
-    : await Promise.race([
-        Promise.all(active).then(() => true),
-        sleep(input.drainTimeoutMs ?? 30_000).then(() => false)
-      ]);
+    : (await raceWithTimeout(Promise.all(active).then(() => true), input.drainTimeoutMs ?? 30_000)) ?? false;
   return { processed, emptyPolls, drained };
+}
+
+async function raceWithTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    return await Promise.race([operation, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
