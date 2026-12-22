@@ -1669,3 +1669,13 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 - Owner acquired `causehound.com` on December 22, 2026. DNS was not configured at the time of checking (no A record and no HTTP response), and the marketing site has not been built.
 - Recorded the confirmed primary domain in [docs/marketing-site.md](../docs/marketing-site.md) and the wayfinder marketing-site ticket. Hosting provider, analytics/privacy, pricing/contact policy and public-link timing remain owner decisions.
+
+## Marketing site
+
+- Built the static Causehound marketing site for `causehound.com` in `marketing/`: landing, how it works, evidence and benchmarks, quickstart, security and deployment, docs and links, `404.html`, `robots.txt`, `sitemap.xml`, shared `styles.css` and `favicon.svg`.
+- Used the product's dark technical palette, amber accent and `ScanSearch`-style mark. The site has no JavaScript, analytics, cookies or build step and is excluded from the Next standalone trace and Docker runtime.
+- Added `pnpm marketing:serve` and `pnpm marketing:check`. The checker validates required pages, metadata, one `h1`, `aria-labelledby` targets, local links and in-page anchors. `--check-external` also checks external targets. CI runs `pnpm marketing:check`.
+- Added `tests/unit/marketing-site.test.ts` and `tests/e2e/marketing.spec.ts` covering axe, structural accessibility, skip-link focus, 320/640-pixel overflow and static serving. Made the incremental manifest e2e test retry the click until hydration.
+- Updated `docs/marketing-site.md` and wayfinder ticket 14 with implementation evidence.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (410 passed, 7 opt-in skips), `pnpm test:coverage` (88.95% statements, 76.64% branches, 91.38% functions, 95.27% lines), `pnpm build`, `pnpm test:e2e` (28 passed), `pnpm marketing:check -- --check-external` (7 pages, 120 local links, 7 in-page anchors, 53 external links, 18 unique external targets resolved) and `actionlint`.
+- Code commit: `31c435c`.
