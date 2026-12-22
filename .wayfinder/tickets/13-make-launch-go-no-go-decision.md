@@ -44,4 +44,4 @@ The owner approved the single-replica, self-hosted, token-authentication launch 
 
 ## Execution note (2026-12-21)
 
-The approved tree was rebuilt into the final local Docker image and passed the read-only smoke check. `git push origin main` succeeded through the approval commit. Pushing the image to `ghcr.io/airowe/causehound` was attempted with tags `0.1.0` and `latest` but the registry returned `denied` because no GHCR login is configured; publishing the image remains an owner-authenticated action.
+The approved tree was rebuilt into the final local Docker image and passed the read-only smoke check. `git push origin main` succeeded through the approval commit. Pushing the image to `ghcr.io/airowe/repocausal` was attempted with tags `0.1.0` and `latest` but the registry returned `denied` because no GHCR login is configured; publishing the image remains an owner-authenticated action.

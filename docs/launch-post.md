@@ -6,7 +6,7 @@ Not published. The primary post is in [submission.md](submission.md). Use this o
 
 > We gave Savant a whole repo in one request and asked why an update still returned stale data. It traced mutation → cache → read, cited exact lines and proposed a fix that passed the failing test.
 >
-> https://github.com/airowe/causehound
+> https://github.com/airowe/repocausal
 > @subquadratic #BuiltWithSavant #contest
 
 ## Optional thread

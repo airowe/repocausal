@@ -11,7 +11,7 @@
 | Field | Draft |
 | --- | --- |
 | Project name | Causehound |
-| Public repository | https://github.com/airowe/causehound |
+| Public repository | https://github.com/airowe/repocausal |
 | X post | `[X_POST_URL]` |
 | Team | `[NAMES_OR_SOLO]` |
 | Country of residence | `[COUNTRY]` |
@@ -32,7 +32,7 @@ Causehound is a repository-scale root-cause engine. It packs a filtered, redacte
 >
 > We seeded a bug in Zod. In one 750,300-token request, Savant traced it to line 15. Its patch restored the upstream tree byte for byte.
 >
-> Causehound https://github.com/airowe/causehound
+> Causehound https://github.com/airowe/repocausal
 > @subquadratic #BuiltWithSavant #contest
 
 Attach `artifacts/replay.mp4` (not committed). Confirm eligibility, source rights and attribution.

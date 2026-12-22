@@ -20,7 +20,7 @@ Optional tools:
 Use `--require-scanner` when a release must fail if the scanner tooling is absent:
 
 ```bash
-pnpm security:container -- --require-scanner --image ghcr.io/example/causehound:tag
+pnpm security:container -- --require-scanner --image ghcr.io/example/repocausal:tag
 ```
 
 `--scan` invokes Trivy when available. `--verify-image --image <ref>` invokes Cosign verification when available. If `--require-scanner` is set, missing tools fail the gate. The script never pulls or executes an image by itself. Image signing and registry publication remain release-pipeline operations.

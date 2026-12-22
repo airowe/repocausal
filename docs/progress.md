@@ -120,7 +120,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 
 ## Documentation and container audit, December 14
 
-- Published the repository at https://github.com/airowe/causehound.
+- Published the repository at https://github.com/airowe/repocausal.
 - Fixed `env redgreen` and the `local` provider in their default location. Environments sit inside this Git worktree, where `git apply` silently skipped every path, so no repair could verify. The earlier test used an OS temporary directory and missed it.
 - Fixed a clean install with pnpm 11, which rejects unreviewed build scripts. `pnpm-workspace.yaml` now approves esbuild.
 - Built and ran the Docker image for the first time. The first build failed on the install above, and the first run returned 500 for owner-only replay files. Both are fixed. The workspace, benchmarks, inbox and health routes return 200 as the non-root user.
@@ -1624,7 +1624,7 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Owner approved the single-replica self-hosted token-auth launch profile and scoped the first marketing website.
 - Final image rebuilt from the approved tree and passed read-only runtime checks, including health, readiness, RC-02 workspace and viewer login.
 - `git push origin main` succeeded through `26b2dcb`.
-- GHCR image push to `ghcr.io/airowe/causehound:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.
+- GHCR image push to `ghcr.io/airowe/repocausal:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.
 
 ## Causehound rename
 
@@ -1634,3 +1634,11 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Added a CLI identity regression test covering the `causehound` package, `huse` bin, program name and investigation commands.
 - Code commit: `c5b7e8a`.
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (357 passed, 3 opt-in skips), `pnpm test:coverage` (88.31% statements, 75.36% branches, 91.51% functions, 95.1% lines), `pnpm build`, `pnpm test:e2e` (22 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached replay runs verified).
+
+## Causehound rename follow-up
+
+- Kept the existing public repository and registry references (`https://github.com/airowe/repocausal`, `ghcr.io/airowe/repocausal`) unchanged until the GitHub repository itself is renamed.
+- Rebuilt the production image from the renamed tree (`causehound:local`, `sha256:0786ee117262733ca8cfae99f3bb72568c2ced8d1e189fb85a61ebe0a0cb2630`, 96,695,993 bytes).
+- Verified the image under a read-only root filesystem as UID/GID 1000 with writable `/tmp`, `/app/.next/cache` and `/app/.causehound` tmpfs mounts: `/api/health`, `/api/health/ready`, `/?case=RC-02&tab=graph`, `/login` and `/benchmarks` returned `200`, and the page title is `Causehound — repository-scale root cause analysis`.
+- Verified `actionlint`, `pnpm perf:bundle` (425.7 KB gzip across 28 chunks, budget 430 KB), `pnpm --silent sbom` (CycloneDX component `causehound`) and `pnpm security:container` (Trivy and Cosign are not installed locally).
+- Re-ran `pnpm typecheck`, `pnpm lint`, `pnpm test` (357 passed, 3 opt-in skips), `pnpm build` and `pnpm test:e2e` (22 passed).
