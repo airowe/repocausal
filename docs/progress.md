@@ -1625,3 +1625,12 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Final image rebuilt from the approved tree and passed read-only runtime checks, including health, readiness, RC-02 workspace and viewer login.
 - `git push origin main` succeeded through `26b2dcb`.
 - GHCR image push to `ghcr.io/airowe/causehound:0.1.0` and `:latest` failed with `denied` because no GHCR authentication is configured. The verified local image remains available and the registry push requires an authenticated operator.
+
+## Causehound rename
+
+- Renamed the product from RepoCausal to Causehound across the application, UI, CLI, MCP server, documentation, Helm chart, Docker image, VS Code extension, environment variables (`CAUSEHOUND_*`), PostgreSQL identifiers (`causehound_*`), HTTP headers (`x-causehound-*`), cookies (`causehound_*`) and the `.causehound` state directory.
+- Kept Huse as the investigation agent and made `huse` the primary CLI binary. `run`, `worker` and `approve` are top-level commands, and the `huse|commander` command group remains as a compatibility alias.
+- Recomputed reviewed benchmark tree digests, reviewed alternative digests, replay cache keys and recorded demo/benchmark hashes so offline replay and patch verification still pass.
+- Added a CLI identity regression test covering the `causehound` package, `huse` bin, program name and investigation commands.
+- Code commit: `c5b7e8a`.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (357 passed, 3 opt-in skips), `pnpm test:coverage` (88.31% statements, 75.36% branches, 91.51% functions, 95.1% lines), `pnpm build`, `pnpm test:e2e` (22 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached replay runs verified).
