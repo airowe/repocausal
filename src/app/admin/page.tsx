@@ -35,22 +35,19 @@ export default async function AdminPage() {
   ]);
   const archives = await store.listTenantArchives(session.tenant);
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap().then((map) => teamMapForTenant(map, session.tenant)), getTenantPolicy(session.tenant)]);
-  const [jobs, queueControl] = await Promise.all([(await getJobQueue()).list(), getQueueControl(session.tenant)]);
-  const queueCounts = jobs.filter((job) => job.tenant === session.tenant).reduce<Record<string, number>>((counts, job) => { counts[job.status] = (counts[job.status] ?? 0) + 1; return counts; }, {});
-  const huseActivity: HuseActivityItem[] = jobs
-    .filter((job) => job.tenant === session.tenant)
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    .slice(0, 20)
-    .map((job) => {
-      const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string } : {};
-      return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError, payload: job.payload, result: job.result, availableAt: job.availableAt, leaseUntil: job.leaseUntil, lockedBy: job.lockedBy, priority: job.priority };
-    });
-  const approvals: HuseApproval[] = jobs.flatMap((job) => {
-    const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string; incidentId?: string; tenant?: string } : {};
-    return payload.stage === "awaiting-approval" && payload.incidentId && payload.tenant === session.tenant && job.status !== "dead"
-      ? [{ incidentId: payload.incidentId, tenant: payload.tenant, jobId: job.id, updatedAt: job.updatedAt }]
-      : [];
+  const queue = await getJobQueue();
+  const [queueSummary, recentJobs, approvals, queueControl] = await Promise.all([
+    queue.summary(),
+    queue.snapshot({ tenant: session.tenant, limit: 20 }),
+    queue.listApprovals({ tenant: session.tenant, limit: 500 }),
+    getQueueControl(session.tenant)
+  ]);
+  const queueCounts = queueSummary.countsByTenant[session.tenant] ?? {};
+  const huseActivity: HuseActivityItem[] = recentJobs.jobs.map((job) => {
+    const payload = job.payload && typeof job.payload === "object" ? job.payload as { stage?: string } : {};
+    return { id: job.id, stage: payload.stage ?? job.type, status: job.status, attempts: job.attempts, updatedAt: job.updatedAt, lastError: job.lastError, payload: job.payload, result: job.result, availableAt: job.availableAt, leaseUntil: job.leaseUntil, lockedBy: job.lockedBy, priority: job.priority };
   });
+  const huseApprovals: HuseApproval[] = approvals.map((item) => ({ incidentId: item.incidentId, tenant: item.tenant, jobId: item.jobId, updatedAt: item.updatedAt }));
   const ledger = await new EvidenceLedger().verify().catch((error) => ({ valid: false, entries: 0, errors: [error instanceof Error ? error.message : "Ledger unavailable"] }));
   const postgres = Boolean(storageSettings().postgresUrl);
   const cmk = Boolean(DataCipher.fromEnvironment());
@@ -131,7 +128,7 @@ export default async function AdminPage() {
 
         <HuseControl initial={queueControl} />
 
-        <HuseApprovals initial={approvals} />
+        <HuseApprovals initial={huseApprovals} />
 
         <HuseActivity items={huseActivity} counts={queueCounts} />
 

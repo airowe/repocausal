@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalWaitMetrics, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
+import { approvalWaitMetrics, jobMetricsFromSummary, oldestJobAgeSeconds } from "@/lib/metrics/job-metrics";
 
 describe("job age metrics", () => {
   it("reports the oldest active job per tenant", () => {
@@ -23,4 +23,18 @@ describe("job age metrics", () => {
     ] as never, now);
     expect(result).toEqual({ counts: { acme: 2 }, oldestSeconds: { acme: 7200 } });
   });
+  it("derives the same age and approval metrics from a bounded queue summary", () => {
+    const now = Date.parse("2026-01-01T12:00:00Z");
+    const result = jobMetricsFromSummary({
+      countsByTenant: { acme: { queued: 2 } },
+      oldestActiveByTenant: { acme: "2026-01-01T10:00:00Z" },
+      approvalsByTenant: { acme: { count: 1, oldestAt: "2026-01-01T11:00:00Z" } }
+    }, now);
+    expect(result).toEqual({
+      oldestJobAge: { acme: 7200 },
+      approvalCounts: { acme: 1 },
+      approvalOldestSeconds: { acme: 3600 }
+    });
+  });
+
 });

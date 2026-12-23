@@ -15,5 +15,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const retentionDays = policy.retentionDays ?? Number(authSettings().inboxRetentionDays ?? 0);
   if (Number.isFinite(retentionDays) && retentionDays >= 1) await inbox.prune(retentionDays, session.tenant);
   const incidents = await inbox.list(200, { tenant: session.tenant });
-  return <div className="flex min-h-screen flex-col bg-canvas"><InboxClient incidents={incidents} initialId={initialId} role={session.role} actor={session.sub} /></div>;
+  const total = await inbox.count({ tenant: session.tenant });
+  return <div className="flex min-h-screen flex-col bg-canvas"><InboxClient incidents={incidents} total={total} initialId={initialId} role={session.role} actor={session.sub} /></div>;
 }

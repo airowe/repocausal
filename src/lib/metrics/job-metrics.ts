@@ -1,4 +1,4 @@
-import type { JobRecord } from "@/lib/jobs/durable-queue";
+import type { JobQueueSummary, JobRecord } from "@/lib/jobs/durable-queue";
 
 export function oldestJobAgeSeconds(jobs: Array<Pick<JobRecord, "tenant" | "status" | "createdAt">>, now = Date.now()): Record<string, number> {
   const ages: Record<string, number> = {};
@@ -21,4 +21,16 @@ export function approvalWaitMetrics(jobs: JobRecord[], now = Date.now()): { coun
     oldestSeconds[job.tenant] = Math.max(oldestSeconds[job.tenant] ?? 0, age);
   }
   return { counts, oldestSeconds };
+}
+
+export function jobMetricsFromSummary(summary: JobQueueSummary, now = Date.now()): {
+  oldestJobAge: Record<string, number>;
+  approvalCounts: Record<string, number>;
+  approvalOldestSeconds: Record<string, number>;
+} {
+  const ageSeconds = (value: string) => Math.max(0, Math.floor((now - Date.parse(value)) / 1000));
+  const oldestJobAge = Object.fromEntries(Object.entries(summary.oldestActiveByTenant).map(([tenant, at]) => [tenant, ageSeconds(at)]));
+  const approvalCounts = Object.fromEntries(Object.entries(summary.approvalsByTenant).map(([tenant, item]) => [tenant, item.count]));
+  const approvalOldestSeconds = Object.fromEntries(Object.entries(summary.approvalsByTenant).map(([tenant, item]) => [tenant, ageSeconds(item.oldestAt)]));
+  return { oldestJobAge, approvalCounts, approvalOldestSeconds };
 }

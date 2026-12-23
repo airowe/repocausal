@@ -24,3 +24,8 @@ export function paginateInbox<T>(items: T[], requestedPage: number, pageSize: nu
   const pageItems = items.slice(offset, offset + safeSize);
   return { items: pageItems, page, pageCount, pageSize: safeSize, total: items.length, start: items.length ? offset + 1 : 0, end: offset + pageItems.length };
 }
+
+export function appendInboxPage(existing: StoredIncident[], page: StoredIncident[]): StoredIncident[] {
+  const known = new Set(existing.map((item) => item.id));
+  return [...existing, ...page.filter((item) => !known.has(item.id))];
+}

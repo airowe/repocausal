@@ -7,6 +7,7 @@ import { POST } from "@/app/api/integrations/slack/commands/route";
 import { IncidentInbox } from "@/lib/intake/store";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { parseSlackIntent, slackCanApprove } from "@/lib/integrations/slack";
+import { FileJobQueue } from "@/lib/jobs/durable-queue";
 
 let root = "";
 const previous = { secret: process.env.SLACK_SIGNING_SECRET, inbox: process.env.CAUSEHOUND_INBOX_DIR, tenants: process.env.CAUSEHOUND_SLACK_TEAM_TENANTS, replays: process.env.CAUSEHOUND_WEBHOOK_REPLAY_DIR };
@@ -98,4 +99,56 @@ describe("Slack RCA command", () => {
       if (previousApprovers === undefined) delete process.env.CAUSEHOUND_SLACK_APPROVER_IDS; else process.env.CAUSEHOUND_SLACK_APPROVER_IDS = previousApprovers;
     }
   });
+  it("executes Huse control, job, collaboration and status intents", async () => {
+    const previousEnv = {
+      approvers: process.env.CAUSEHOUND_SLACK_APPROVER_IDS,
+      jobs: process.env.CAUSEHOUND_JOB_DIR,
+      control: process.env.CAUSEHOUND_JOB_CONTROL_FILE
+    };
+    process.env.CAUSEHOUND_SLACK_APPROVER_IDS = "U1";
+    process.env.CAUSEHOUND_JOB_DIR = path.join(root, "jobs");
+    process.env.CAUSEHOUND_JOB_CONTROL_FILE = path.join(root, "jobs", "control.json");
+    try {
+      const inbox = new IncidentInbox(root);
+      const incident = await inbox.ingest(normalizeIncident("generic", { id: "slack-intents", title: "Slack intent incident" }), {}, "acme");
+      const queue = new FileJobQueue(process.env.CAUSEHOUND_JOB_DIR);
+      await queue.enqueue({ type: "incident-commander", tenant: "acme", payload: { tenant: "acme", incidentId: incident.id, stage: "awaiting-approval", data: {} } });
+      const run = async (text: string) => {
+        const body = commandBody(text);
+        const response = await POST(new Request("http://localhost/api/integrations/slack/commands", {
+          method: "POST",
+          headers: sign(body, Math.floor(Date.now() / 1000)),
+          body
+        }));
+        return { status: response.status, payload: await response.json() as { text: string } };
+      };
+
+      expect((await run("help")).payload.text).toContain("Causehound commands");
+      expect((await run(`open ${incident.id}`)).payload.text).toContain(`/inbox?incident=${incident.id}`);
+      expect((await run(`status ${incident.id}`)).payload.text).toContain("queued");
+
+      expect((await run(`severity ${incident.id} high`)).status).toBe(200);
+      expect((await run(`note ${incident.id} Checked the cache path`)).status).toBe(200);
+      expect((await run(`assign ${incident.id} owner@example.com`)).status).toBe(200);
+      expect((await run(`tag ${incident.id} team=platform`)).status).toBe(200);
+      expect((await run(`untag ${incident.id} team`)).status).toBe(200);
+      expect((await inbox.get(incident.id, "acme"))).toMatchObject({ severity: "high", assignee: "owner@example.com" });
+
+      expect((await run("pause")).payload.text).toContain("paused");
+      expect((await run("queue")).payload.text).toContain("paused");
+      expect((await run("resume")).payload.text).toContain("running");
+      expect((await run(`approve ${incident.id}`)).payload.text).toContain("Approved");
+      expect((await run(`cancel ${incident.id}`)).payload.text).toContain("Cancelled");
+      expect((await run(`retry ${incident.id}`)).payload.text).toContain("Huse retry");
+    } finally {
+      for (const [key, value] of Object.entries({
+        CAUSEHOUND_SLACK_APPROVER_IDS: previousEnv.approvers,
+        CAUSEHOUND_JOB_DIR: previousEnv.jobs,
+        CAUSEHOUND_JOB_CONTROL_FILE: previousEnv.control
+      })) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  });
+
 });

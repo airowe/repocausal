@@ -1,0 +1,56 @@
+# Huse CLI reference
+
+`huse` is Causehound’s CLI, built from `scripts/cli.ts`. The package exposes it as the `huse` binary. Build the local bundle with:
+
+```sh
+pnpm build:cli
+node dist/cli.js --help
+```
+
+The `huse` command group is also available as the compatibility alias `commander`: `huse run`, `huse worker` and `huse approve` are top-level equivalents of `commander run`, `commander worker` and `commander approve`.
+
+## Investigation
+
+| Command | Purpose |
+| --- | --- |
+| `huse scan <repository> [--json]` | Scan a repository and print the context receipt. |
+| `huse analyze <repository> --bug <report> [--authorize] [--offline] [--out <file>]` | Run one full-context, retrieval or counterfactual analysis and optionally write the incident JSON. |
+| `huse analyze-dir <dir> [--ask <question>]... [--authorize] [--json] [--brief] [--out <file>]` | Produce a ten-section, evidence-grounded directory report. |
+| `huse verify <repository> --patch <file> [--test-command <command>]` | Apply a patch in a disposable checkout. Tests run only for reviewed benchmark snapshots. |
+| `huse ownership <repository> --analysis <file>` | Resolve blame owners, CODEOWNERS matches, rollback candidates and a notification draft. |
+| `huse review <analysis.json>` | Run the deterministic local repair review. |
+| `huse inspect <analysis.json>` | Print a concise incident summary. |
+| `huse rollback simulate <repository> --commit <sha> --test-command <command>` | Revert a commit in a disposable checkout and verify red-to-green. |
+| `huse codehost comment/check/publish ...` | Prepare or publish comments, check runs and draft pull requests through the configured CodeHost. |
+
+## Huse agent
+
+| Command | Purpose |
+| --- | --- |
+| `huse run <incidentId> --analysis <file> [--tenant <tenant>]` | Start and advance a durable Huse investigation. |
+| `huse worker --analysis <file> [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. |
+| `huse approve <incidentId> [--tenant <tenant>]` | Approve a job waiting at the publication gate. |
+
+The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication.
+
+## Operations
+
+| Command group | Purpose |
+| --- | --- |
+| `huse mcp serve` | Serve the local read-only MCP tools over stdio. |
+| `huse env ...` | Create and inspect isolated red/green test checkouts. The supplied test command runs as the current OS user. |
+| `huse jobs prune --days <count>` | Remove old completed or dead jobs. |
+| `huse security prune` | Remove expired revocations, rate-limit windows, replay keys and SAML state. |
+| `huse audit verify` | Verify the evidence ledger hash chain and checkpoint. |
+| `huse audit attest [--signer <name>] [--out <file>]` | Sign an attestation of the verified ledger head. |
+| `huse audit export [--tenant <tenant>] [--json] [--out <file>]` | Export incident status, retention deletion and ledger records. |
+| `huse audit prune --days <count>` | Remove the oldest contiguous evidence-ledger prefix older than the retention window and write a verifying checkpoint. |
+| `huse memory remember/search ...` | Manage tenant-scoped causal memory. |
+| `huse postgres backup/restore/prune` | Back up, restore or prune optional PostgreSQL state. |
+| `huse mobile ...` | Run native symbolication and quarantine maintenance. |
+
+## Boundaries
+
+- Live analysis sends repository context to SubQ and requires `--authorize` unless replayed from cache. Never place `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
+- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox.
+- `audit prune` removes a leading prefix of the hash chain and records the last pruned sequence and hash in a checkpoint. It refuses to prune an invalid chain so the remaining suffix remains verifiable.

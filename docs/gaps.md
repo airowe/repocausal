@@ -19,7 +19,7 @@ Audited December 20, 2026 and updated December 22, 2026 against the roadmap and 
 - Notifications are explicit and user-triggered. Intake does not page automatically.
 - The inbox uses filesystem storage or PostgreSQL. The Huse durable queue has a worker, retry and lease recovery, but the overall control plane is not highly available.
 - There is no multi-region or highly available control plane.
-- The tenant console exports and deletes attributable stores. Hash-chained audit records and short-lived security state remain under explicit retention.
+- The tenant console exports and deletes attributable stores. Hash-chained audit records and short-lived security state follow operator retention. `huse audit prune --days <count>` removes an old ledger prefix with a verifying checkpoint.
 - The GitHub App picker is admin-only and does not yet create branches from the UI.
 - The investigation graph is repository-scoped. Cross-repository exploration is a separate dependency view.
 - iOS `atos`, Hermes source-map and Flutter split-debug symbol paths are implemented but have not been validated with real device artifacts.
@@ -51,5 +51,5 @@ Audited December 20, 2026 and updated December 22, 2026 against the roadmap and 
 - Large context manifests render the first 100 files and load 200 more per action instead of rendering every row at once.
 - Ingestion uses bounded parallel file reads. Further tuning should follow a measured large-repository profile.
 - Live analysis streams server progress events, but not token-level model output.
-- PostgreSQL has tenant/time, tenant/status and tenant/dedupe indexes. `/api/metrics` still derives per-source counts after listing incidents, so very large incident tables will grow the scrape cost; add a server-side aggregate or source index if that becomes a deployment bottleneck.
+- PostgreSQL has tenant/time, tenant/status and tenant/dedupe indexes. `/api/metrics` uses `store.counts()` for incident totals and `queue.summary()` for bounded job aggregates, so it does not load every incident or job document.
 - The CI workflow runs the committed bundle-budget gate.

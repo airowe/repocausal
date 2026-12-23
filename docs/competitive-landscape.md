@@ -105,24 +105,24 @@ Crashlytics collects mobile and web crash reports with platform SDKs and stack t
 
 ## Feature-gap matrix
 
-Status reflects this repository as of the research date.
+Status reflects the December 14 research snapshot. Current implementation status is tracked in [docs/gaps.md](gaps.md), [docs/architecture.md](architecture.md) and [docs/cli.md](cli.md).
 
 | Capability | Who has it | Causehound today | Gap |
 | --- | --- | --- | --- |
 | Telemetry ingestion | Sentry, Datadog, PagerDuty, Rootly | Authenticated webhook with Sentry, Datadog, PagerDuty, GitHub, Crashlytics, Bugsnag, OTel and generic normalization | No native SDKs, alert grouping, or long-term signal store |
-| On-call and incident lifecycle | PagerDuty, Rootly | Not present | Paging, escalation, Slack/Teams, status pages, postmortems |
+| On-call and incident lifecycle | PagerDuty, Rootly | Inbox lifecycle, acknowledgement, escalation, Slack `/rca` operations and Huse approvals | Paging schedules, status pages and postmortems |
 | Whole-repository reasoning | Seer, Bits, Greptile, Cody | Full filtered repository packed into one Savant request | Cross-repository graph and IDE-scale indexing |
 | Causal explanation | Seer, Bits, Rootly AI, PagerDuty probable origin | Graph, hypotheses, falsification checks, counterfactual ablation | More real-world incidents and independent accuracy evaluation |
 | Evidence provenance | Causehound differentiator | Line-range validation, context and manifest hashes, receipt export | No external attestation of provider artifacts |
-| Automated PR creation | Seer, Copilot, Greptile, Bits Code | Patch proposal and local isolated verification | GitHub/GitLab PR creation and review integration |
+| Automated PR creation | Seer, Copilot, Greptile, Bits Code | Patch proposal, local verification, GitHub App/GitLab publication code and isolated branch-to-draft-PR CLI | Live GitHub App verification and inbox-to-PR UI |
 | Code review | Greptile, Copilot | Patch critic and autonomous local review | No PR comments, review rules, team learning, or repo-wide review graph |
 | Mobile crash handling | Crashlytics, Bugsnag, Revyl, Expo | Crash webhook normalization and provider descriptors | Symbolication, SDK capture, real device execution |
 | Ephemeral environments | Docker, CircleCI, GitHub Actions, Revyl, Expo, BrowserStack | Gateway with local, OCI, Revyl, Expo, CircleCI and GitHub Actions adapters | Only local and OCI have grounded execution contracts; device clouds need real APIs |
-| CI/CD | GitHub Actions, CircleCI | Adapters and offline benchmark | No committed CI workflow or full artifact collection |
-| Ownership and rollback | Causehound capability, incident platforms have routing | Git blame, CODEOWNERS, rollback candidates and notification drafts in the CLI | No UI, no actual notification delivery, no rollback execution |
-| Enterprise governance | GitHub, Sourcegraph, Greptile | Local-first, server-side secret handling | SSO, RBAC, audit retention, multi-tenancy |
-| Self-hosting | Greptile, Sourcegraph, Rootly | Docker deployment and offline replay | No Helm/Kubernetes packaging, HA, or managed control plane |
-| Privacy and redaction | Causehound differentiator | Secret-path exclusion, payload redaction, raw-payload hashes, private cache | No DPA, customer-managed keys, or formal data-retention controls |
+| CI/CD | GitHub Actions, CircleCI | Committed CI and release workflows, adapters and offline benchmark | Full artifact collection from external CI providers |
+| Ownership and rollback | Causehound capability, incident platforms have routing | Git blame, CODEOWNERS, rollback candidates and notification drafts in the CLI and MCP | No actual notification delivery or rollback execution |
+| Enterprise governance | GitHub, Sourcegraph, Greptile | Token auth, RBAC, OIDC/SAML scaffolding, hash-chained audit ledger, tenant policy, optional PostgreSQL and Helm | Live IdP interoperability, multi-replica HA and managed PITR |
+| Self-hosting | Greptile, Sourcegraph, Rootly | Docker, single-replica Helm chart verified in kind, and offline replay | Multi-replica HA and managed control plane |
+| Privacy and redaction | Causehound differentiator | Secret-path exclusion, payload redaction, raw-payload hashes, AES-256-GCM CMK, tenant policy and checkpointed ledger retention | Per-tenant KMS keys and fully automated retention scheduling |
 
 ## Where Causehound is differentiated
 

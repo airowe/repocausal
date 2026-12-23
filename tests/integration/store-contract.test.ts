@@ -168,6 +168,21 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       expect(await store.split("0000000000000000", [stored.events[0].id], "alice", tenant)).toBeNull();
     }, 30_000);
 
+
+    it("supports offset paging and tenant-scoped counts", async () => {
+      const fixture = await setup(null);
+      const { tenant, store } = fixture;
+      for (let index = 0; index < 3; index += 1) {
+        await store.ingest(normalizeIncident("generic", { id: `paging-${index}`, title: `Paging ${index}` }), { id: `paging-${index}` }, tenant);
+      }
+      await store.ingest(normalizeIncident("generic", { id: "paging-other", title: "Other" }), { id: "paging-other" }, `${tenant}-other`);
+      expect(await store.count({ tenant })).toBe(3);
+      expect(await store.count({ tenant: `${tenant}-other` })).toBe(1);
+      expect(await store.list(2, { tenant, offset: 1 })).toHaveLength(2);
+      expect(await store.list(2, { tenant, offset: 99 })).toEqual([]);
+      expect((await store.list(10, { tenant })).every((item) => item.tenant === tenant)).toBe(true);
+    }, 30_000);
+
     it("encrypts stored content, rotates to a new primary key and keeps tenant archives restorable", async () => {
       const oldKey = randomBytes(32);
       const newKey = randomBytes(32);

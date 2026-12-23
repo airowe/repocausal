@@ -238,7 +238,7 @@ Today each adapter has its own tests. The target is one shared contract suite th
 - Unsupported capabilities fail before provisioning.
 - Recorded provider responses drive offline tests.
 
-External providers also need recorded fixtures and an opt-in live smoke test. CI should run the contract suite against the local and OCI adapters. No CI workflow is committed yet. Device-cloud live tests should run only where credentials and explicit authorization exist.
+External providers also need recorded fixtures and an opt-in live smoke test. CI runs the committed CI workflow with the gateway and fake-runner contract tests. The live OCI contract remains opt-in through `CAUSEHOUND_DOCKER_CONTRACT=1`. Device-cloud live tests should run only where credentials and explicit authorization exist.
 
 ## Rollout
 

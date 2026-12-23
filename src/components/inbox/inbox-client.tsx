@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Clipboard, ExternalLink, Inbox, Loader2, LogOut, Search, ShieldCheck, Smartphone, TerminalSquare } from "lucide-react";
 import type { StoredIncident } from "@/lib/intake/types";
 import { symbolicateCrash, type CrashPlatform } from "@/lib/mobile/symbolicate";
-import { paginateInbox, sortIncidents, type InboxSort } from "@/lib/inbox/pagination";
+import { appendInboxPage, paginateInbox, sortIncidents, type InboxSort } from "@/lib/inbox/pagination";
 import { parseSavedViews, removeSavedView, serializeSavedViews, upsertSavedView, viewSort, type SavedView } from "@/lib/inbox/saved-views";
 import { scoreIncidentPriority } from "@/lib/intake/priority";
 import { Badge } from "@/components/ui/badge";
@@ -14,9 +14,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { incidentTimeline, priorityClass, severityVariant } from "@/lib/inbox/inbox-view";
 
-export function InboxClient({ incidents, initialId, role, actor }: { incidents: StoredIncident[]; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string }) {
+export function InboxClient({ incidents, total: initialTotal, initialId, role, actor }: { incidents: StoredIncident[]; total: number; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string }) {
   const router = useRouter();
   const [items, setItems] = useState(incidents);
+  const [total, setTotal] = useState(initialTotal);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -63,6 +66,23 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
   const selectedStack = selected?.stackTrace ?? "";
   const selectedPlatform = (selected?.platform ?? "unknown") as CrashPlatform;
   const symbolication = selectedStack ? symbolicateCrash({ stack: selectedStack, repositoryFiles: [], platform: selectedPlatform }) : null;
+
+  async function loadMore() {
+    if (loadingMore || items.length >= total) return;
+    setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const response = await fetch(`/api/inbox?offset=${items.length}&limit=200`);
+      const payload = await response.json() as { incidents?: StoredIncident[]; total?: number; error?: string };
+      if (!response.ok || !payload.incidents) throw new Error(payload.error ?? `Load failed with ${response.status}`);
+      setItems((current) => appendInboxPage(current, payload.incidents!));
+      if (typeof payload.total === "number") setTotal(payload.total);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function bulkUpdate(status: StoredIncident["status"]) {
     if (!canRespond || selectedIds.length === 0) return;
@@ -241,6 +261,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       const payload = await response.json() as { incident?: StoredIncident; source?: StoredIncident; error?: string };
       if (!response.ok || !payload.incident || !payload.source) throw new Error(payload.error ?? `Split failed with ${response.status}`);
       setItems((current) => [payload.incident!, ...current.map((incident) => incident.id === payload.source!.id ? payload.source! : incident)]);
+      setTotal((value) => value + 1);
       setSelectedId(payload.incident.id);
       setSelectedEventIds([]);
     } catch (error) {
@@ -263,6 +284,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
       const payload = await response.json() as { incident?: StoredIncident; source?: StoredIncident; error?: string };
       if (!response.ok || !payload.incident) throw new Error(payload.error ?? `Merge failed with ${response.status}`);
       setItems((current) => current.filter((incident) => incident.id !== selected.id).map((incident) => incident.id === payload.incident!.id ? payload.incident! : incident));
+      setTotal((value) => Math.max(0, value - 1));
       setSelectedId(payload.incident.id);
       setMergeTargetId("");
     } catch (error) {
@@ -331,7 +353,7 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-1.5 text-[11px] text-faint hover:text-muted"><ArrowLeft className="size-3" /> Investigation</Link>
           <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink"><Inbox className="size-3.5 text-amber" /> Incident inbox</span>
-          <Badge variant="outline">{items.length} signals</Badge>
+          <Badge variant="outline">{items.length < total ? `${items.length} of ${total} signals` : `${total} signals`}</Badge>
         </div>
         <div className="flex items-center gap-3">
           <span className="mono flex items-center gap-1 text-[9px] text-faint"><ShieldCheck className="size-3 text-green" /> {actor} · {role}</span>
@@ -399,13 +421,24 @@ export function InboxClient({ incidents, initialId, role, actor }: { incidents: 
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between border-t border-line px-2 py-1.5 text-[8px] text-faint">
-              <span className="mono">{visible.start}-{visible.end} of {visible.total}</span>
-              <div className="flex items-center gap-1">
-                <button disabled={visible.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Prev</button>
-                <span className="mono">{visible.page}/{visible.pageCount}</span>
-                <button disabled={visible.page >= visible.pageCount} onClick={() => setPage((value) => Math.min(visible.pageCount, value + 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Next</button>
+            <div className="border-t border-line px-2 py-1.5 text-[8px] text-faint">
+              <div className="flex items-center justify-between">
+                <span className="mono">{visible.start}-{visible.end} of {visible.total}{items.length < total ? ` loaded · ${total} total` : ""}</span>
+                <div className="flex items-center gap-1">
+                  <button disabled={visible.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Prev</button>
+                  <span className="mono">{visible.page}/{visible.pageCount}</span>
+                  <button disabled={visible.page >= visible.pageCount} onClick={() => setPage((value) => Math.min(visible.pageCount, value + 1))} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-35">Next</button>
+                </div>
               </div>
+              {items.length < total && (
+                <div className="mt-1.5 space-y-1">
+                  <Button variant="secondary" size="sm" className="w-full" disabled={loadingMore} onClick={loadMore}>
+                    {loadingMore ? <Loader2 className="animate-spin" /> : null} Load more ({total - items.length} remaining)
+                  </Button>
+                  <p className="text-[8px] leading-3 text-faint">Search and filters cover loaded incidents. Load more to include older incidents.</p>
+                </div>
+              )}
+              {loadError && <div role="alert" className="mt-1 text-red">{loadError}</div>}
             </div>
           </aside>
 

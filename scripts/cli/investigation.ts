@@ -18,6 +18,7 @@ import { GitLabCodeHost } from "../../src/lib/codehost/gitlab";
 export function registerInvestigationCommands(program: Command): void {
 program
   .command("scan")
+  .description("Scan a repository and print its deterministic context receipt")
   .argument("<repository>", "repository path")
   .option("--json", "print machine-readable output")
   .action(async (repository: string, options: { json?: boolean }) => {
@@ -37,6 +38,7 @@ program
 
 program
   .command("analyze")
+  .description("Analyze a repository and write or print an incident analysis")
   .argument("<repository>", "repository path")
   .requiredOption("--bug <report>", "bug report, failing test, or incident description")
   .option("--mode <mode>", "full-context, retrieval, or counterfactual", "full-context")
@@ -127,6 +129,7 @@ program
 
 program
   .command("verify")
+  .description("Apply a patch in a disposable checkout and verify reviewed benchmark snapshots")
   .argument("<repository>", "repository path")
   .requiredOption("--patch <file>", "unified diff file")
   .option("--test-command <command>", "test command; runs only for reviewed benchmark snapshots (use env redgreen for other trusted code)")
@@ -146,6 +149,7 @@ const rollback = program.command("rollback").description("Simulate a commit roll
 
 rollback
   .command("simulate")
+  .description("Revert a commit in a disposable checkout and run a trusted test command")
   .argument("<repository>", "repository path")
   .requiredOption("--commit <sha>", "commit to revert")
   .requiredOption("--test-command <command>", "trusted regression command")
@@ -166,6 +170,7 @@ const codehost = program.command("codehost").description("Prepare or publish ver
 
 codehost
   .command("comment")
+  .description("Post a causehound inline comment to a pull or merge request")
   .requiredOption("--repository <name>", "GitHub owner/name or GitLab project ID")
   .requiredOption("--pull <number>", "pull or merge request number")
   .requiredOption("--commit <sha>", "head commit SHA")
@@ -195,6 +200,7 @@ codehost
 
 codehost
   .command("check")
+  .description("Publish a causehound check run or commit status")
   .requiredOption("--repository <name>", "GitHub owner/name or GitLab project ID")
   .requiredOption("--head <sha>", "head commit SHA")
   .requiredOption("--name <name>", "check name")
@@ -223,6 +229,7 @@ codehost
 
 codehost
   .command("publish")
+  .description("Prepare or publish a verified repair as a branch and draft pull request")
   .argument("<analysis>", "incident analysis JSON")
   .requiredOption("--repository-path <path>", "local Git repository")
   .requiredOption("--repository <owner/name>", "target GitHub repository")
@@ -259,6 +266,7 @@ codehost
 
 program
   .command("ownership")
+  .description("Resolve blame owners, CODEOWNERS matches and rollback candidates")
   .argument("<repository>", "repository path")
   .option("--analysis <file>", "use the root cause from an incident analysis JSON")
   .option("--file <path>", "repository-relative file path")
@@ -301,6 +309,7 @@ program
 
 program
   .command("review")
+  .description("Run the deterministic local review on an incident analysis")
   .argument("<analysis>", "incident analysis JSON")
   .option("--json", "print machine-readable output")
   .action(async (analysisPath: string, options: { json?: boolean }) => {
@@ -324,6 +333,7 @@ program
 
 program
   .command("inspect")
+  .description("Print a concise summary of an incident analysis")
   .argument("<analysis>", "incident analysis JSON")
   .action(async (analysisPath: string) => {
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));

@@ -75,4 +75,38 @@ describe("embedded PostgreSQL coordination state", () => {
       await db.close();
     }
   }, 30_000);
+  it("prunes an old evidence-ledger prefix with a checkpoint and continues sequence numbers", async () => {
+    const db = new PGlite();
+    const client: SqlClient = { query: async (text, values) => { const result = await db.query(text, values); return { rows: result.rows as never, rowCount: result.affectedRows ?? null }; } };
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    const day = 86_400_000;
+    const coordination = new PostgresCoordination(client, () => now);
+    try {
+      await coordination.migrate(`coordination-ledger-${process.pid}`);
+      const first = await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "first", payload: { first: true } });
+      const second = await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "second", payload: { second: true } });
+      now += 8 * day;
+      await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "third", payload: { third: true } });
+      now += 2 * day;
+      const fourth = await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "fourth", payload: { fourth: true } });
+
+      const pruned = await coordination.pruneEvidenceBefore(now - 3 * day);
+      expect(pruned).toMatchObject({ pruned: 2, retained: 2, prunedThroughSequence: 2, headHash: second.entryHash });
+      expect(first.sequence).toBe(1);
+      expect((await coordination.readEvidence()).map((entry) => entry.sequence)).toEqual([3, 4]);
+      expect(await coordination.getEvidenceCheckpoint()).toMatchObject({ prunedEntries: 2, prunedThroughSequence: 2, headHash: second.entryHash });
+
+      const fifth = await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "fifth", payload: { fifth: true } });
+      expect(fifth).toMatchObject({ sequence: 5, previousHash: fourth.entryHash });
+
+      now += 20 * day;
+      const all = await coordination.pruneEvidenceBefore(now);
+      expect(all).toMatchObject({ pruned: 3, retained: 0, prunedThroughSequence: 5 });
+      const sixth = await coordination.appendEvidence({ kind: "review", actor: "admin", tenant: "acme", subject: "sixth", payload: { sixth: true } });
+      expect(sixth).toMatchObject({ sequence: 6, previousHash: fifth.entryHash });
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
 });

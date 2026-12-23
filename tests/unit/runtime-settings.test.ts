@@ -90,7 +90,7 @@ describe("runtime settings", () => {
       CAUSEHOUND_GITHUB_WEBHOOK_SECRET: "github",
       CAUSEHOUND_SENTRY_CLIENT_SECRET: "sentry",
       CAUSEHOUND_DATADOG_WEBHOOK_SECRET: "datadog",
-      CAUSEHOUND_OPEN_TELEMETRY_WEBHOOK_SECRET: "otel",
+      CAUSEHOUND_OPENTELEMETRY_WEBHOOK_SECRET: "otel",
       SLACK_SIGNING_SECRET: "slack-signing",
       CAUSEHOUND_SLACK_TEAM_TENANTS: '{"T1":"acme"}',
       CAUSEHOUND_SLACK_APPROVER_IDS: "U1,U2",
@@ -156,7 +156,7 @@ describe("runtime settings", () => {
       replayTtlMs: "1234"
     });
     expect(webhooks.sourceSecret("datadog")).toBe("datadog");
-    expect(webhooks.sourceSecret("open-telemetry")).toBe("otel");
+    expect(webhooks.sourceSecret("opentelemetry")).toBe("otel");
     expect(rateLimitSettings(env)).toEqual({ perMinute: "120", dir: "/state/rate", trustedProxyHops: "2" });
     expect(storageSettings(env)).toMatchObject({
       postgresUrl: "postgres://db/app",

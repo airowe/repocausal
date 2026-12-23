@@ -185,6 +185,7 @@ docker run --rm -p 127.0.0.1:3000:3000 causehound
 - [Evaluation](docs/evaluation.md)
 - [Demo script](docs/demo-script.md)
 - [Integrations](docs/integrations.md)
+- [CLI reference](docs/cli.md)
 - [MCP server](docs/mcp.md)
 - [Directory analysis](docs/analyze-dir.md)
 - [Agent setup and prompt recipes](docs/agents.md)

@@ -61,8 +61,26 @@ describe("durable investigation queue", () => {
     await queue.enqueue({ type: "two", tenant: "acme", payload: {} });
     expect((await queue.snapshot({ tenant: "acme" })).jobs).toHaveLength(2);
     const index = JSON.parse(await fs.readFile(path.join(root, "jobs.index.json"), "utf8"));
-    expect(index.version).toBe(1);
+    expect(index.version).toBe(2);
     expect(Object.keys(index.jobs)).toHaveLength(2);
+  });
+
+
+  it("summarizes queue state by tenant and lists approvals from the index", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-summary-"));
+    tempDirs.push(root);
+    const now = Date.parse("2026-12-23T12:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    await queue.enqueue({ type: "inspect", tenant: "acme", payload: { stage: "awaiting-approval", incidentId: "incident-1" } });
+    await queue.enqueue({ type: "inspect", tenant: "acme", payload: { stage: "received" } });
+    await queue.enqueue({ type: "inspect", tenant: "beta", payload: { stage: "received" } });
+
+    const summary = await queue.summary();
+    expect(summary.countsByTenant).toMatchObject({ acme: { queued: 2 }, beta: { queued: 1 } });
+    expect(summary.oldestActiveByTenant.acme).toBe(new Date(now).toISOString());
+    expect(summary.approvalsByTenant.acme).toMatchObject({ count: 1, oldestAt: new Date(now).toISOString() });
+    expect(await queue.listApprovals({ tenant: "acme" })).toMatchObject([{ tenant: "acme", incidentId: "incident-1" }]);
+    expect(await queue.listApprovals({ tenant: "beta" })).toEqual([]);
   });
 
   it("rebuilds a missing or corrupt index from job files", async () => {

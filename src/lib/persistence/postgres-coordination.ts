@@ -2,6 +2,7 @@ import { getSqlClient, type SqlClient } from "@/lib/db/postgres";
 import { sha256, stableStringify } from "@/lib/hash";
 import { runMigrations } from "@/lib/db/migrations";
 import { runtimeConfig } from "@/lib/runtime/config";
+import { emptyEvidenceCheckpoint, verifyEvidenceChain, type EvidenceLedgerCheckpoint, type EvidencePruneResult } from "@/lib/audit/evidence-chain";
 
 export const POSTGRES_COORDINATION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS causehound_revoked_sessions (
@@ -92,6 +93,7 @@ CREATE INDEX IF NOT EXISTS causehound_artifacts_tenant_time ON causehound_artifa
 `;
 
 const migrated = new Set<string>();
+const fallbackTransactionTails = new WeakMap<SqlClient, Promise<void>>();
 
 export interface RateLimitSnapshot { allowed: boolean; remaining: number; resetAt: number; limit: number }
 export interface PostgresLedgerEntry {
@@ -133,7 +135,8 @@ export class PostgresCoordination {
     if (migrated.has(key)) return;
     await runMigrations(this.db, "causehound-coordination", [
       { version: "001-initial", statements: POSTGRES_COORDINATION_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
-      { version: "002-artifacts", statements: POSTGRES_ARTIFACT_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) }
+      { version: "002-artifacts", statements: POSTGRES_ARTIFACT_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
+      { version: "003-evidence-ledger-checkpoint", statements: ["CREATE TABLE IF NOT EXISTS causehound_evidence_ledger_checkpoints (id integer PRIMARY KEY CHECK (id = 1), pruned_entries integer NOT NULL, pruned_through_sequence integer NOT NULL, head_hash text NOT NULL, pruned_at timestamptz NOT NULL);"] }
     ]);
     migrated.add(key);
   }
@@ -212,27 +215,33 @@ export class PostgresCoordination {
 
   async appendEvidence(input: { kind: string; actor: string; tenant: string; subject: string; payload: unknown }): Promise<PostgresLedgerEntry> {
     for (let attempt = 0; attempt < 8; attempt += 1) {
-      const previous = await this.db.query<{ sequence: number; entry_hash: string }>("SELECT sequence, entry_hash FROM causehound_evidence_ledger ORDER BY sequence DESC LIMIT 1");
-      const payloadHash = sha256(stableStringify(input.payload));
-      const base = {
-        sequence: (previous.rows[0]?.sequence ?? 0) + 1,
-        at: new Date(this.now()).toISOString(),
-        kind: input.kind,
-        actor: input.actor,
-        tenant: input.tenant,
-        subject: input.subject,
-        payloadHash,
-        previousHash: previous.rows[0]?.entry_hash ?? "GENESIS",
-        payload: input.payload
-      };
-      const entry: PostgresLedgerEntry = { ...base, entryHash: sha256(stableStringify(base)) };
       try {
-        await this.db.query(
-          `INSERT INTO causehound_evidence_ledger (sequence,at,kind,actor,tenant,subject,payload_hash,previous_hash,entry_hash,payload)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
-          [entry.sequence, entry.at, entry.kind, entry.actor, entry.tenant, entry.subject, entry.payloadHash, entry.previousHash, entry.entryHash, JSON.stringify(entry.payload)]
-        );
-        return entry;
+        return await this.transaction(async (db) => {
+          await db.query("SELECT pg_advisory_xact_lock($1::bigint)", [BigInt(`0x${sha256("evidence-ledger").slice(0, 15)}`).toString()]);
+          const [previous, checkpoint] = await Promise.all([
+            db.query<{ sequence: number; entry_hash: string }>("SELECT sequence, entry_hash FROM causehound_evidence_ledger ORDER BY sequence DESC LIMIT 1"),
+            db.query<{ pruned_through_sequence: number; head_hash: string }>("SELECT pruned_through_sequence, head_hash FROM causehound_evidence_ledger_checkpoints WHERE id=1")
+          ]);
+          const payloadHash = sha256(stableStringify(input.payload));
+          const base = {
+            sequence: (previous.rows[0]?.sequence ?? checkpoint.rows[0]?.pruned_through_sequence ?? 0) + 1,
+            at: new Date(this.now()).toISOString(),
+            kind: input.kind,
+            actor: input.actor,
+            tenant: input.tenant,
+            subject: input.subject,
+            payloadHash,
+            previousHash: previous.rows[0]?.entry_hash ?? checkpoint.rows[0]?.head_hash ?? "GENESIS",
+            payload: input.payload
+          };
+          const entry: PostgresLedgerEntry = { ...base, entryHash: sha256(stableStringify(base)) };
+          await db.query(
+            `INSERT INTO causehound_evidence_ledger (sequence,at,kind,actor,tenant,subject,payload_hash,previous_hash,entry_hash,payload)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+            [entry.sequence, entry.at, entry.kind, entry.actor, entry.tenant, entry.subject, entry.payloadHash, entry.previousHash, entry.entryHash, JSON.stringify(entry.payload)]
+          );
+          return entry;
+        });
       } catch (error) {
         if (!isUniqueViolation(error)) throw error;
       }
@@ -243,6 +252,76 @@ export class PostgresCoordination {
   async readEvidence(): Promise<PostgresLedgerEntry[]> {
     const result = await this.db.query<{ sequence: number; at: string | Date; kind: string; actor: string; tenant: string; subject: string; payload_hash: string; previous_hash: string; entry_hash: string; payload: unknown }>("SELECT * FROM causehound_evidence_ledger ORDER BY sequence");
     return result.rows.map((row) => ({ sequence: row.sequence, at: new Date(row.at).toISOString(), kind: row.kind, actor: row.actor, tenant: row.tenant, subject: row.subject, payloadHash: row.payload_hash, previousHash: row.previous_hash, entryHash: row.entry_hash, payload: row.payload }));
+  }
+
+  async getEvidenceCheckpoint(): Promise<Omit<EvidenceLedgerCheckpoint, "version"> | null> {
+    const result = await this.db.query<{ prunedEntries: number; prunedThroughSequence: number; headHash: string; prunedAt: string | Date }>(
+      `SELECT pruned_entries AS "prunedEntries", pruned_through_sequence AS "prunedThroughSequence", head_hash AS "headHash", pruned_at AS "prunedAt"
+       FROM causehound_evidence_ledger_checkpoints WHERE id=1`
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      prunedEntries: Number(row.prunedEntries),
+      prunedThroughSequence: Number(row.prunedThroughSequence),
+      headHash: row.headHash,
+      prunedAt: new Date(row.prunedAt).toISOString()
+    };
+  }
+
+  async pruneEvidenceBefore(cutoffMs: number): Promise<EvidencePruneResult> {
+    if (!Number.isFinite(cutoffMs)) throw new Error("Evidence ledger retention cutoff is invalid");
+    return this.transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [BigInt(`0x${sha256("evidence-ledger").slice(0, 15)}`).toString()]);
+      const checkpointRow = await client.query<{ pruned_entries: number; pruned_through_sequence: number; head_hash: string }>(
+        "SELECT pruned_entries, pruned_through_sequence, head_hash FROM causehound_evidence_ledger_checkpoints WHERE id=1"
+      );
+      const stored = checkpointRow.rows[0];
+      const checkpoint: EvidenceLedgerCheckpoint = stored
+        ? { version: 1, prunedEntries: Number(stored.pruned_entries), prunedThroughSequence: Number(stored.pruned_through_sequence), headHash: stored.head_hash, prunedAt: new Date(0).toISOString() }
+        : emptyEvidenceCheckpoint();
+      const entriesResult = await client.query<{ sequence: number; at: string | Date; kind: string; actor: string; tenant: string; subject: string; payload_hash: string; previous_hash: string; entry_hash: string; payload: unknown }>(
+        "SELECT * FROM causehound_evidence_ledger ORDER BY sequence FOR UPDATE"
+      );
+      const entries = entriesResult.rows.map((row) => ({
+        sequence: row.sequence,
+        at: new Date(row.at).toISOString(),
+        kind: row.kind,
+        actor: row.actor,
+        tenant: row.tenant,
+        subject: row.subject,
+        payloadHash: row.payload_hash,
+        previousHash: row.previous_hash,
+        entryHash: row.entry_hash,
+        payload: row.payload
+      }));
+      const chain = verifyEvidenceChain(entries, checkpoint);
+      if (!chain.valid) throw new Error(`Evidence ledger is invalid: ${chain.errors.join("; ")}`);
+      let count = 0;
+      while (count < entries.length && Date.parse(entries[count].at) < cutoffMs) count += 1;
+      if (count === 0) {
+        return {
+          pruned: 0,
+          retained: entries.length,
+          prunedThroughSequence: checkpoint.prunedThroughSequence,
+          headHash: checkpoint.headHash
+        };
+      }
+      const lastPruned = entries[count - 1];
+      await client.query("DELETE FROM causehound_evidence_ledger WHERE sequence <= $1", [lastPruned.sequence]);
+      await client.query(
+        `INSERT INTO causehound_evidence_ledger_checkpoints (id,pruned_entries,pruned_through_sequence,head_hash,pruned_at)
+         VALUES (1,$1,$2,$3,to_timestamp($4))
+         ON CONFLICT (id) DO UPDATE SET pruned_entries=EXCLUDED.pruned_entries, pruned_through_sequence=EXCLUDED.pruned_through_sequence, head_hash=EXCLUDED.head_hash, pruned_at=EXCLUDED.pruned_at`,
+        [checkpoint.prunedEntries + count, lastPruned.sequence, lastPruned.entryHash, Math.floor(this.now() / 1000)]
+      );
+      return {
+        pruned: count,
+        retained: entries.length - count,
+        prunedThroughSequence: lastPruned.sequence,
+        headHash: lastPruned.entryHash
+      };
+    });
   }
 
   async putCausalMemory(input: { id: string; tenant: string; rememberedAt: string; document: unknown }): Promise<void> {
@@ -398,14 +477,23 @@ export class PostgresCoordination {
 
   private async transaction<T>(operation: (client: SqlClient) => Promise<T>): Promise<T> {
     if (this.db.transaction) return this.db.transaction(operation);
-    await this.db.query("BEGIN");
+    const previous = fallbackTransactionTails.get(this.db) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => { release = resolve; });
+    const tail = previous.then(() => current);
+    fallbackTransactionTails.set(this.db, tail);
+    await previous;
     try {
+      await this.db.query("BEGIN");
       const result = await operation(this.db);
       await this.db.query("COMMIT");
       return result;
     } catch (error) {
       await this.db.query("ROLLBACK").catch(() => undefined);
       throw error;
+    } finally {
+      release();
+      if (fallbackTransactionTails.get(this.db) === tail) fallbackTransactionTails.delete(this.db);
     }
   }
 }

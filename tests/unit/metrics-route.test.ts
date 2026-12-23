@@ -14,6 +14,7 @@ vi.mock("@/lib/execution/adapters", () => ({
 import { GET } from "@/app/api/metrics/route";
 import { IncidentInbox } from "@/lib/intake/store";
 import { normalizeIncident } from "@/lib/intake/normalize";
+import { FileJobQueue } from "@/lib/jobs/durable-queue";
 
 const tempDirs: string[] = [];
 const previous: Record<string, string | undefined> = {};
@@ -40,6 +41,7 @@ describe("metrics route", () => {
     const inbox = new IncidentInbox(process.env.CAUSEHOUND_INBOX_DIR);
     await inbox.ingest(normalizeIncident("generic", { id: "m-1", title: "First metric incident" }), { id: "m-1" }, "acme");
     await inbox.ingest(normalizeIncident("sentry", { id: "m-2", title: "Second metric incident" }), { id: "m-2" }, "beta");
+    await new FileJobQueue(process.env.CAUSEHOUND_JOB_DIR).enqueue({ type: "inspect", tenant: "acme", payload: { stage: "received" } });
 
     expect((await GET(new Request("http://localhost/api/metrics"))).status).toBe(401);
     const response = await GET(new Request("http://localhost/api/metrics", { headers: { authorization: "Bearer metrics-token" } }));
@@ -51,5 +53,6 @@ describe("metrics route", () => {
     expect(text).toContain('causehound_incidents_by_source{source="generic",tenant="acme"} 1');
     expect(text).toContain('causehound_incidents_by_source{source="sentry",tenant="beta"} 1');
     expect(text).toContain('causehound_provider_available{isolation="process",provider="local"} 1');
+    expect(text).toContain('causehound_huse_jobs{status="queued",tenant="acme"} 1');
   });
 });

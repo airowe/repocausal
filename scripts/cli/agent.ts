@@ -10,6 +10,7 @@ import { getTenantPolicy } from "../../src/lib/tenants/policy";
 function registerHuseCommands(target: Command): void {
   target
     .command("run")
+    .description("Start and advance a Huse investigation for an incident")
     .argument("<incidentId>", "incident identifier")
     .requiredOption("--analysis <file>", "incident analysis JSON")
     .option("--tenant <tenant>", "tenant", "default")
@@ -32,6 +33,7 @@ function registerHuseCommands(target: Command): void {
 
   target
     .command("worker")
+    .description("Run the durable Huse worker loop")
     .requiredOption("--analysis <file>", "incident analysis JSON for offline handlers")
     .option("--tenant <tenant>", "tenant", "default")
     .option("--max-jobs <count>", "maximum jobs to process", "20")
@@ -66,6 +68,7 @@ function registerHuseCommands(target: Command): void {
 
   target
     .command("approve")
+    .description("Approve a Huse job waiting at the publication gate")
     .argument("<incidentId>", "incident identifier")
     .option("--tenant <tenant>", "tenant", "default")
     .option("--actor <actor>", "approver identity", "operator")

@@ -30,10 +30,25 @@ export interface JobQueueSnapshot {
   jobs: JobRecord[];
 }
 
+export interface JobApprovalSummary {
+  jobId: string;
+  tenant: string;
+  incidentId: string;
+  updatedAt: string;
+}
+
+export interface JobQueueSummary {
+  countsByTenant: Record<string, Record<string, number>>;
+  oldestActiveByTenant: Record<string, string>;
+  approvalsByTenant: Record<string, { count: number; oldestAt: string }>;
+}
+
 export interface DurableJobQueue {
   enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord>;
   list(): Promise<JobRecord[]>;
   snapshot(options?: { tenant?: string; limit?: number }): Promise<JobQueueSnapshot>;
+  summary(): Promise<JobQueueSummary>;
+  listApprovals(options?: { tenant?: string; limit?: number }): Promise<JobApprovalSummary[]>;
   get(id: string): Promise<JobRecord | null>;
   cancel(id: string, reason?: string): Promise<JobRecord | null>;
   heartbeat?(id: string, workerId: string, leaseMs?: number): Promise<JobRecord | null>;
@@ -50,7 +65,7 @@ export interface WorkerOptions {
   now?: () => number;
 }
 
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 2;
 const initializedIndexes = new Set<string>();
 
 interface JobIndexEntry {
@@ -65,6 +80,9 @@ interface JobIndexEntry {
   lockedBy: string | null;
   createdAt: string;
   updatedAt: string;
+  stage: string | null;
+  incidentId: string | null;
+  awaitingApproval: boolean;
 }
 
 interface JobIndex {
@@ -77,6 +95,10 @@ const JobIndexSchema = z.object({
   jobs: z.record(z.string(), JobSchema.pick({
     id: true, type: true, tenant: true, status: true, attempts: true, priority: true,
     availableAt: true, leaseUntil: true, lockedBy: true, createdAt: true, updatedAt: true
+  }).extend({
+    stage: z.string().nullable(),
+    incidentId: z.string().nullable(),
+    awaitingApproval: z.boolean()
   }))
 });
 
@@ -262,6 +284,37 @@ export class FileJobQueue implements DurableJobQueue {
     };
   }
 
+  async summary(): Promise<JobQueueSummary> {
+    const countsByTenant: Record<string, Record<string, number>> = {};
+    const oldestActiveByTenant: Record<string, string> = {};
+    const approvalsByTenant: Record<string, { count: number; oldestAt: string }> = {};
+    for (const job of Object.values((await this.readIndex()).jobs)) {
+      const counts = countsByTenant[job.tenant] ?? {};
+      counts[job.status] = (counts[job.status] ?? 0) + 1;
+      countsByTenant[job.tenant] = counts;
+      if (["queued", "running"].includes(job.status)) {
+        const oldest = oldestActiveByTenant[job.tenant];
+        if (!oldest || job.createdAt < oldest) oldestActiveByTenant[job.tenant] = job.createdAt;
+      }
+      if (job.awaitingApproval && job.status !== "dead") {
+        const approval = approvalsByTenant[job.tenant] ?? { count: 0, oldestAt: job.createdAt };
+        approval.count += 1;
+        if (job.createdAt < approval.oldestAt) approval.oldestAt = job.createdAt;
+        approvalsByTenant[job.tenant] = approval;
+      }
+    }
+    return { countsByTenant, oldestActiveByTenant, approvalsByTenant };
+  }
+
+  async listApprovals(options: { tenant?: string; limit?: number } = {}): Promise<JobApprovalSummary[]> {
+    const limit = Math.max(1, Math.min(500, Math.floor(options.limit ?? 200)));
+    return Object.values((await this.readIndex()).jobs)
+      .filter((job) => (!options.tenant || job.tenant === options.tenant) && job.awaitingApproval && job.status !== "dead" && job.incidentId)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id))
+      .slice(0, limit)
+      .map((job) => ({ jobId: job.id, tenant: job.tenant, incidentId: job.incidentId!, updatedAt: job.updatedAt }));
+  }
+
   async get(id: string): Promise<JobRecord | null> { return this.read(id); }
 
   private async mutate(id: string, change: (job: JobRecord) => JobRecord | null): Promise<JobRecord | null> {
@@ -360,6 +413,9 @@ export class FileJobQueue implements DurableJobQueue {
 }
 
 function toIndexEntry(job: JobRecord): JobIndexEntry {
+  const payload = job.payload && typeof job.payload === "object" && !Array.isArray(job.payload) ? job.payload as Record<string, unknown> : {};
+  const stage = typeof payload.stage === "string" ? payload.stage : null;
+  const incidentId = typeof payload.incidentId === "string" ? payload.incidentId : null;
   return {
     id: job.id,
     type: job.type,
@@ -371,7 +427,10 @@ function toIndexEntry(job: JobRecord): JobIndexEntry {
     leaseUntil: job.leaseUntil,
     lockedBy: job.lockedBy,
     createdAt: job.createdAt,
-    updatedAt: job.updatedAt
+    updatedAt: job.updatedAt,
+    stage,
+    incidentId,
+    awaitingApproval: stage === "awaiting-approval" && Boolean(incidentId)
   };
 }
 

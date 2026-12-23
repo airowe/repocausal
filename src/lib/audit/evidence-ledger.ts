@@ -6,6 +6,15 @@ import { sha256, stableStringify } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { storageSettings } from "@/lib/runtime/settings";
+import {
+  emptyEvidenceCheckpoint,
+  EvidenceLedgerCheckpointSchema,
+  verifyEvidenceChain,
+  type EvidenceLedgerCheckpoint,
+  type EvidencePruneResult
+} from "./evidence-chain";
+
+export { EvidenceLedgerCheckpointSchema, type EvidenceLedgerCheckpoint, type EvidencePruneResult } from "./evidence-chain";
 
 export const EvidenceLedgerEntrySchema = z.object({
   sequence: z.number().int().positive(),
@@ -51,18 +60,18 @@ export class EvidenceLedger {
     await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const release = await this.lock();
     try {
-      const entries = await this.read();
+      const { entries, checkpoint } = await this.readFileState();
       const previous = entries.at(-1);
       const payloadHash = sha256(stableStringify(input.payload));
       const base = {
-        sequence: (previous?.sequence ?? 0) + 1,
+        sequence: (previous?.sequence ?? checkpoint.prunedThroughSequence) + 1,
         at: new Date().toISOString(),
         kind: input.kind,
         actor: input.actor,
         tenant: input.tenant,
         subject: input.subject,
         payloadHash,
-        previousHash: previous?.entryHash ?? "GENESIS",
+        previousHash: previous?.entryHash ?? checkpoint.headHash,
         payload: input.payload
       };
       const entry = EvidenceLedgerEntrySchema.parse({ ...base, entryHash: sha256(stableStringify(base)) });
@@ -76,43 +85,84 @@ export class EvidenceLedger {
   async read(): Promise<EvidenceLedgerEntry[]> {
     const postgres = await this.postgres();
     if (postgres) return (await postgres.readEvidence()).map((entry) => EvidenceLedgerEntrySchema.parse(entry));
-    const content = await fs.readFile(this.file, "utf8").catch((error) => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
-      throw error;
-    });
-    return content.split("\n").filter(Boolean).map((line, index) => {
-      try { return EvidenceLedgerEntrySchema.parse(JSON.parse(line)); }
-      catch { throw new Error(`Evidence ledger line ${index + 1} is invalid`); }
-    });
+    return (await this.readFileState()).entries;
+  }
+
+  async checkpoint(): Promise<EvidenceLedgerCheckpoint> {
+    const postgres = await this.postgres();
+    if (postgres) {
+      const stored = await postgres.getEvidenceCheckpoint();
+      return stored ? EvidenceLedgerCheckpointSchema.parse({ version: 1, ...stored }) : emptyEvidenceCheckpoint();
+    }
+    return this.readFileCheckpoint();
   }
 
   async verify(): Promise<{ valid: boolean; entries: number; errors: string[] }> {
-    const entries = await this.read().catch((error) => { throw error; });
-    const errors: string[] = [];
-    let previous = "GENESIS";
-    entries.forEach((entry, index) => {
-      if (entry.sequence !== index + 1) errors.push(`entry ${index + 1}: sequence ${entry.sequence}`);
-      if (entry.previousHash !== previous) errors.push(`entry ${index + 1}: previous hash mismatch`);
-      if (entry.payloadHash !== sha256(stableStringify(entry.payload))) errors.push(`entry ${index + 1}: payload hash mismatch`);
-      const { entryHash, ...base } = entry;
-      if (entryHash !== sha256(stableStringify(base))) errors.push(`entry ${index + 1}: entry hash mismatch`);
-      previous = entry.entryHash;
-    });
-    return { valid: errors.length === 0, entries: entries.length, errors };
+    const [entries, checkpoint] = await Promise.all([this.read(), this.checkpoint()]);
+    const verification = verifyEvidenceChain(entries, checkpoint);
+    return { valid: verification.valid, entries: entries.length, errors: verification.errors };
+  }
+
+  async prune(retentionDays: number): Promise<EvidencePruneResult> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
+    const cutoff = Date.now() - retentionDays * 86_400_000;
+    const postgres = await this.postgres();
+    if (postgres) return postgres.pruneEvidenceBefore(cutoff);
+
+    await fs.mkdir(path.dirname(this.file), { recursive: true, mode: 0o700 });
+    const release = await this.lock();
+    try {
+      const { entries, checkpoint } = await this.readFileState();
+      const chain = verifyEvidenceChain(entries, checkpoint);
+      if (!chain.valid) throw new Error(`Evidence ledger is invalid: ${chain.errors.join("; ")}`);
+      let count = 0;
+      while (count < entries.length && Date.parse(entries[count].at) < cutoff) count += 1;
+      if (count === 0) {
+        return {
+          pruned: 0,
+          retained: entries.length,
+          prunedThroughSequence: checkpoint.prunedThroughSequence,
+          headHash: checkpoint.headHash
+        };
+      }
+      const lastPruned = entries[count - 1];
+      const remaining = entries.slice(count);
+      const nextCheckpoint = EvidenceLedgerCheckpointSchema.parse({
+        version: 1,
+        prunedEntries: checkpoint.prunedEntries + count,
+        prunedThroughSequence: lastPruned.sequence,
+        headHash: lastPruned.entryHash,
+        prunedAt: new Date().toISOString()
+      });
+      const checkpointTemp = `${this.checkpointFile()}.${process.pid}.${Date.now()}.tmp`;
+      await fs.writeFile(checkpointTemp, `${JSON.stringify(nextCheckpoint, null, 2)}\n`, { mode: 0o600 });
+      await fs.rename(checkpointTemp, this.checkpointFile());
+      const ledgerTemp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
+      await fs.writeFile(ledgerTemp, remaining.length ? `${remaining.map((entry) => JSON.stringify(entry)).join("\n")}\n` : "", { mode: 0o600 });
+      await fs.rename(ledgerTemp, this.file);
+      return {
+        pruned: count,
+        retained: remaining.length,
+        prunedThroughSequence: nextCheckpoint.prunedThroughSequence,
+        headHash: nextCheckpoint.headHash
+      };
+    } finally {
+      await release();
+    }
   }
 
   async exportAttestation(input: { privateKey: string; signer?: string }): Promise<LedgerAttestation> {
     const verification = await this.verify();
     if (!verification.valid) throw new Error(`Evidence ledger is invalid: ${verification.errors.join("; ")}`);
-    const entries = await this.read();
+    const [entries, checkpoint] = await Promise.all([this.read(), this.checkpoint()]);
     const head = entries.at(-1);
-    if (!head) throw new Error("Evidence ledger is empty");
+    if (!head && checkpoint.prunedThroughSequence === 0) throw new Error("Evidence ledger is empty");
     const statement = {
       version: 1 as const,
       ledger: "causehound-evidence" as const,
-      entries: entries.length,
-      headSequence: head.sequence,
-      headHash: head.entryHash,
+      entries: checkpoint.prunedEntries + entries.length,
+      headSequence: head?.sequence ?? checkpoint.prunedThroughSequence,
+      headHash: head?.entryHash ?? checkpoint.headHash,
       signedAt: new Date().toISOString(),
       signer: input.signer ?? "operator",
       algorithm: "Ed25519" as const
@@ -122,9 +172,34 @@ export class EvidenceLedger {
     return LedgerAttestationSchema.parse({ ...statement, statementHash: sha256(statementBytes.toString("utf8")), signature });
   }
 
+  private checkpointFile(): string {
+    return `${this.file}.checkpoint.json`;
+  }
+
+  private async readFileCheckpoint(): Promise<EvidenceLedgerCheckpoint> {
+    try {
+      return EvidenceLedgerCheckpointSchema.parse(JSON.parse(await fs.readFile(/* turbopackIgnore: true */ this.checkpointFile(), "utf8")));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyEvidenceCheckpoint();
+      throw error;
+    }
+  }
+
+  private async readFileState(): Promise<{ entries: EvidenceLedgerEntry[]; checkpoint: EvidenceLedgerCheckpoint }> {
+    const checkpoint = await this.readFileCheckpoint();
+    const content = await fs.readFile(/* turbopackIgnore: true */ this.file, "utf8").catch((error) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+      throw error;
+    });
+    const entries = content.split("\n").filter(Boolean).map((line, index) => {
+      try { return EvidenceLedgerEntrySchema.parse(JSON.parse(line)); }
+      catch { throw new Error(`Evidence ledger line ${index + 1} is invalid`); }
+    }).filter((entry) => entry.sequence > checkpoint.prunedThroughSequence);
+    return { entries, checkpoint };
+  }
+
   private async lock(): Promise<() => Promise<void>> {
-    const lockFile = `${this.file}.lock`;
-    return acquireFileLock(lockFile);
+    return acquireFileLock(`${this.file}.lock`);
   }
 
   private async postgres(): Promise<PostgresCoordination | null> {

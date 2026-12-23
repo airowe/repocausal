@@ -41,6 +41,13 @@ describe("embedded PostgreSQL Huse queue", () => {
       const snapshot = await queue.snapshot({ tenant, limit: 2 });
       expect(snapshot.jobs).toHaveLength(2);
       expect(snapshot.jobs.every((job) => job.tenant === tenant)).toBe(true);
+      const approvalJob = await queue.enqueue({ type: "inspect", tenant, payload: { stage: "awaiting-approval", incidentId: "queue-approval" } });
+      const summary = await queue.summary();
+      expect(summary.countsByTenant[tenant].queued).toBeGreaterThanOrEqual(1);
+      expect(summary.oldestActiveByTenant[tenant]).toBeTruthy();
+      expect(summary.approvalsByTenant[tenant]).toMatchObject({ count: 1 });
+      expect(await queue.listApprovals({ tenant })).toMatchObject([{ jobId: approvalJob.id, tenant, incidentId: "queue-approval" }]);
+      expect(await queue.listApprovals({ tenant: "other" })).toEqual([]);
       expect((await queue.list()).length).toBeGreaterThanOrEqual(3);
       expect((await queue.exportTenant(tenant)).every((job) => job.tenant === tenant)).toBe(true);
       expect(await queue.deleteTenant(tenant)).toBeGreaterThanOrEqual(2);

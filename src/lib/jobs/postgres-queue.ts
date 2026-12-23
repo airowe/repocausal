@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SqlClient } from "@/lib/intake/postgres-store";
-import { heartbeatLease, JobSchema, type DurableJobQueue, type JobQueueSnapshot, type JobRecord, type WorkerOptions } from "./durable-queue";
+import { heartbeatLease, JobSchema, type DurableJobQueue, type JobApprovalSummary, type JobQueueSnapshot, type JobQueueSummary, type JobRecord, type WorkerOptions } from "./durable-queue";
 import { runMigrations } from "@/lib/db/migrations";
 
 export const POSTGRES_JOB_SCHEMA = `
@@ -37,7 +37,8 @@ export class PostgresJobQueue implements DurableJobQueue {
   async migrate(): Promise<void> {
     await runMigrations(this.db, "causehound-jobs", [
       { version: "001-initial", statements: POSTGRES_JOB_SCHEMA.split(";").map((item) => item.trim()).filter(Boolean).map((item) => `${item};`) },
-      { version: "002-stream-index", statements: ["CREATE INDEX IF NOT EXISTS causehound_jobs_tenant_updated ON causehound_jobs (tenant, updated_at DESC);"] }
+      { version: "002-stream-index", statements: ["CREATE INDEX IF NOT EXISTS causehound_jobs_tenant_updated ON causehound_jobs (tenant, updated_at DESC);"] },
+      { version: "003-approval-index", statements: ["CREATE INDEX IF NOT EXISTS causehound_jobs_awaiting_approval ON causehound_jobs (tenant, updated_at DESC) WHERE status <> 'dead' AND payload->>'stage' = 'awaiting-approval';"] }
     ]);
   }
 
@@ -65,6 +66,41 @@ export class PostgresJobQueue implements DurableJobQueue {
       counts: Object.fromEntries(counts.rows.map((row) => [row.status, Number(row.count)])),
       jobs: jobs.rows.map(rowToJob)
     };
+  }
+
+  async summary(): Promise<JobQueueSummary> {
+    const [counts, active, approvals] = await Promise.all([
+      this.db.query<{ tenant: string; status: string; count: number }>("SELECT tenant, status, count(*)::int AS count FROM causehound_jobs GROUP BY tenant, status"),
+      this.db.query<{ tenant: string; oldest: string | Date }>("SELECT tenant, min(created_at) AS oldest FROM causehound_jobs WHERE status IN ('queued','running') GROUP BY tenant"),
+      this.db.query<{ tenant: string; count: number; oldest: string | Date }>("SELECT tenant, count(*)::int AS count, min(created_at) AS oldest FROM causehound_jobs WHERE status <> 'dead' AND payload->>'stage' = 'awaiting-approval' GROUP BY tenant")
+    ]);
+    const countsByTenant: Record<string, Record<string, number>> = {};
+    for (const row of counts.rows) {
+      const tenantCounts = countsByTenant[row.tenant] ?? {};
+      tenantCounts[row.status] = Number(row.count);
+      countsByTenant[row.tenant] = tenantCounts;
+    }
+    return {
+      countsByTenant,
+      oldestActiveByTenant: Object.fromEntries(active.rows.map((row) => [row.tenant, iso(row.oldest)])),
+      approvalsByTenant: Object.fromEntries(approvals.rows.map((row) => [row.tenant, { count: Number(row.count), oldestAt: iso(row.oldest) }]))
+    };
+  }
+
+  async listApprovals(options: { tenant?: string; limit?: number } = {}): Promise<JobApprovalSummary[]> {
+    const limit = Math.max(1, Math.min(500, Math.floor(options.limit ?? 200)));
+    const result = await this.db.query<{ id: string; tenant: string; incident_id: string; updated_at: string | Date }>(
+      `SELECT id, tenant, payload->>'incidentId' AS incident_id, updated_at
+       FROM causehound_jobs
+       WHERE ($1::text IS NULL OR tenant=$1)
+         AND status <> 'dead'
+         AND payload->>'stage' = 'awaiting-approval'
+         AND COALESCE(payload->>'incidentId', '') <> ''
+       ORDER BY updated_at DESC, id
+       LIMIT $2`,
+      [options.tenant ?? null, limit]
+    );
+    return result.rows.map((row) => ({ jobId: row.id, tenant: row.tenant, incidentId: row.incident_id, updatedAt: iso(row.updated_at) }));
   }
 
   async get(id: string): Promise<JobRecord | null> {

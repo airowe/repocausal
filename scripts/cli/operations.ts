@@ -29,6 +29,7 @@ const jobs = program.command("jobs").description("Durable Huse job administratio
 
 jobs
   .command("prune")
+  .description("Remove old succeeded or dead Huse jobs")
   .option("--days <count>", "terminal-job retention in days", process.env.CAUSEHOUND_JOB_RETENTION_DAYS ?? "30")
   .action(async (options: { days: string }) => {
     const removed = await (await getJobQueue()).pruneCompleted(Number(options.days));
@@ -39,6 +40,7 @@ const postgres = program.command("postgres").description("PostgreSQL backup and 
 
 postgres
   .command("backup")
+  .description("Create a checksummed PostgreSQL custom-format backup")
   .requiredOption("--out <file>", "archive output path")
   .option("--url-env <name>", "environment variable containing the connection URL", "CAUSEHOUND_POSTGRES_URL")
   .action(async (options: { out: string; urlEnv: string }) => {
@@ -52,6 +54,7 @@ postgres
 
 postgres
   .command("restore")
+  .description("Verify and restore a PostgreSQL backup into an exact target database")
   .argument("<backup>", "verified pg_dump custom archive")
   .requiredOption("--confirm-database <name>", "exact target database name")
   .option("--url-env <name>", "environment variable containing the connection URL", "CAUSEHOUND_POSTGRES_URL")
@@ -87,6 +90,7 @@ const memory = program.command("memory").description("Remember and search causal
 
 memory
   .command("remember")
+  .description("Remember an incident analysis in causal memory")
   .argument("<analysis>", "incident analysis JSON")
   .option("--tenant <tenant>", "tenant", "default")
   .option("--json", "print machine-readable output")
@@ -98,6 +102,7 @@ memory
 
 memory
   .command("search")
+  .description("Search tenant-scoped causal memory for similar incidents")
   .argument("<query>", "natural-language symptom or file hint")
   .option("--tenant <tenant>", "tenant", "default")
   .option("--limit <count>", "maximum matches", "8")
@@ -146,6 +151,7 @@ const audit = program.command("audit").description("Export incident and retentio
 
 audit
   .command("verify")
+  .description("Verify the evidence ledger hash chain and checkpoint")
   .option("--json", "print machine-readable output")
   .action(async (options: { json?: boolean }) => {
     const result = await new EvidenceLedger().verify();
@@ -157,6 +163,7 @@ audit
 
 audit
   .command("attest")
+  .description("Sign an attestation of the verified evidence ledger head")
   .option("--signer <name>", "signer label", "operator")
   .option("--out <file>", "write the signed attestation")
   .action(async (options: { signer: string; out?: string }) => {
@@ -173,6 +180,7 @@ audit
 
 audit
   .command("export")
+  .description("Export incident status, deletion and evidence-ledger audit records")
   .option("--out <file>", "write the export")
   .option("--json", "emit JSON instead of Markdown")
   .option("--tenant <tenant>", "limit export to one tenant")
@@ -186,6 +194,17 @@ audit
     } else {
       process.stdout.write(content);
     }
+  });
+
+audit
+  .command("prune")
+  .description("remove the oldest contiguous evidence ledger prefix older than a retention window")
+  .requiredOption("--days <count>", "retention window in days")
+  .option("--json", "print machine-readable output")
+  .action(async (options: { days: string; json?: boolean }) => {
+    const result = await new EvidenceLedger().prune(Number(options.days));
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else console.log(`Pruned ${result.pruned} evidence ledger entry(ies), retained ${result.retained}. Checkpoint sequence: ${result.prunedThroughSequence}.`);
   });
 
 const environment = program

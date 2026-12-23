@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paginateInbox, sortIncidents } from "@/lib/inbox/pagination";
+import { appendInboxPage, paginateInbox, sortIncidents } from "@/lib/inbox/pagination";
 import type { StoredIncident } from "@/lib/intake/types";
 
 const incident = (id: string, severity: StoredIncident["severity"], occurrences: number, lastSeenAt: string) => ({ id, severity, occurrences, lastSeenAt }) as StoredIncident;
@@ -19,4 +19,9 @@ describe("inbox pagination", () => {
     expect(paginateInbox(items, 0, 2).page).toBe(1);
     expect(paginateInbox([], 5, 10)).toMatchObject({ page: 1, pageCount: 1, start: 0, end: 0, total: 0 });
   });
+  it("appends a later page without duplicating loaded incidents", () => {
+    expect(appendInboxPage(items, [items[1], incident("d", "high", 1, "2026-01-04T00:00:00Z")]).map((item) => item.id))
+      .toEqual(["a", "b", "c", "d"]);
+  });
+
 });

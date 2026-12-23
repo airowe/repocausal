@@ -112,7 +112,7 @@ Intake is a staging boundary. It never calls Savant or executes repository code 
 
 ### Ownership
 
-`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `huse ownership` only. Nothing is sent and no rollback is executed.
+`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `huse ownership` and the local MCP `ownership` tool. Nothing is sent and no rollback is executed.
 
 ### Test environments and execution gateway
 
@@ -178,15 +178,15 @@ The model-facing JSON Schema is intentionally separate from the domain schema. T
 
 - Token estimates can differ from Savant's actual tokenization.
 - The retrieval baseline is deliberately small and lexical. It is a controlled comparison, not a claim about every production RAG system.
-- The five benchmark fixtures are small. They test cross-file reasoning mechanics, not performance on multi-million-token monorepos.
+- The eight benchmark fixtures are small: five original synthetic cases used for published Savant comparisons and three sanitized local-app-derived cases used for fixture validation. They test cross-file reasoning mechanics, not all production repositories.
 - One run per benchmark cell is directional evidence. There is no confidence interval.
 - Automatic patch verification runs tests only for reviewed benchmark trees.
-- The incident inbox page has no authentication, and incident status cannot be changed from it.
+- The inbox requires a signed session. OIDC/SAML live IdP interoperability and multi-replica operation remain post-launch items.
 - Local filesystem caching is not a multi-tenant store.
 - The real-world OSS scale case is a seeded regression in a Zod snapshot. Its recorded 750,300-token replay is verified, while surrounding retrieval attempts were mixed. It is reported separately in [evaluation.md](evaluation.md).
 
 ## Code-host seam
 
-`src/lib/codehost` defines a small `CodeHost` interface for draft pull requests, inline comments and check runs. The GitHub adapter uses the authenticated `gh` CLI through the shared command runner. Command construction is tested with a fake runner; no external PR or comment is created by the test suite.
+`src/lib/codehost` defines a small `CodeHost` interface for draft pull requests, inline comments and check runs. The GitHub CLI adapter, GitHub App adapter and GitLab adapter share the seam. Command construction and API bodies are tested with fake runners and fake HTTP; no external PR or comment is created by the test suite.
 
 Vendor webhook authentication is separate from the gateway. GitHub `X-Hub-Signature-256` and Sentry `Sentry-Hook-Signature` are HMAC-SHA256 checks over the raw request body. The shared-secret header remains a fallback for generic senders.

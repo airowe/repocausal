@@ -281,7 +281,7 @@ Acceptance:
 
 ### Milestone A: trustworthy baseline
 
-**Status: implemented except full tenant isolation and a live Docker contract run.**
+**Status: implemented for the single-replica self-hosted launch profile. Live OIDC/SAML IdP interoperability, multi-replica HA and managed point-in-time recovery remain post-launch.**
 
 - Inbox authentication and lifecycle.
 - CI workflow.
@@ -303,7 +303,7 @@ Exit: a developer can go from incident to reviewed draft PR without leaving Caus
 
 ### Milestone C: production signals
 
-**Status: partially implemented.** Per-source signatures and rotation, service mapping, incident merge and notification sinks are present. Native SDKs, automatic alert correlation, split operations, UI grouping and live notification delivery remain.
+**Status: partially implemented.** Per-source signatures and rotation, service mapping, incident merge and split, UI grouping and notification sinks are present. Native SDKs, automatic alert correlation and live notification delivery remain.
 
 - Signed telemetry sources.
 - Incident grouping.
@@ -381,4 +381,4 @@ These are planning ranges, not commitments. External provider approval, credenti
 
 ## Next action
 
-Execute Milestone A. The first three changes are the authenticated inbox lifecycle, a committed CI workflow, and one shared adapter contract suite used by local, OCI and CLI providers.
+Milestone A is implemented for the single-replica self-hosted profile. Next product work is the real-bug investigation loop (patch export, analysis import and a first-class `huse` journey), safe cache discovery for MCP agents, and live external provider verification where credentials are authorized.

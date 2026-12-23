@@ -31,6 +31,15 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm marketing:check
       - run: pnpm build
+      - run: pnpm build:cli
+      - name: Smoke test bundled CLI
+        run: |
+          node dist/cli.js --help > /dev/null
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            | node dist/cli.js mcp serve > /tmp/causehound-mcp-smoke.jsonl
+          node -e 'const fs=require("node:fs");const rows=fs.readFileSync("/tmp/causehound-mcp-smoke.jsonl","utf8").trim().split("\n").map(JSON.parse);if(rows.length!==2||rows[1].result.tools.length!==8)process.exit(1);'
       - run: pnpm --silent sbom > causehound-sbom.cdx.json
       - uses: actions/upload-artifact@v4
         with:

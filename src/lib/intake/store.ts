@@ -68,7 +68,8 @@ export interface TenantRestoreResult {
 
 export interface IncidentStore {
   ingest(signal: IncidentSignal, rawPayload: unknown, tenant?: string): Promise<StoredIncident>;
-  list(limit?: number, options?: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]>;
+  list(limit?: number, options?: { includeMerged?: boolean; tenant?: string; offset?: number }): Promise<StoredIncident[]>;
+  count(options?: { includeMerged?: boolean; tenant?: string }): Promise<number>;
   counts(): Promise<IncidentCount[]>;
   get(id: string, tenant?: string): Promise<StoredIncident | null>;
   updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null>;
@@ -148,21 +149,34 @@ export class IncidentInbox implements IncidentStore {
     }
   }
 
-  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
+  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string; offset?: number } = {}): Promise<StoredIncident[]> {
     const incidentsDir = path.join(this.root, "incidents");
     const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
     if (names.length === 0) return [];
     const index = await this.loadIndex(incidentsDir, names);
+    const offset = Math.max(0, Math.floor(options.offset ?? 0));
     const candidates = [...index.values()]
       .filter((entry) => (options.includeMerged || !entry.mergedInto) && (!options.tenant || entry.tenant === options.tenant))
       .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt) || left.id.localeCompare(right.id))
-      .slice(0, limit);
+      .slice(offset, offset + limit);
     const loaded = await mapLimit(candidates, LIST_CONCURRENCY, (entry) => readIncident(path.join(incidentsDir, `${entry.id}.json`), this.cipher));
     return loaded
       .filter((incident): incident is StoredIncident =>
         incident !== null && (options.includeMerged || !incident.mergedInto) && (!options.tenant || incident.tenant === options.tenant))
       .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt) || left.id.localeCompare(right.id))
       .slice(0, limit);
+  }
+
+  async count(options: { includeMerged?: boolean; tenant?: string } = {}): Promise<number> {
+    const incidentsDir = path.join(this.root, "incidents");
+    const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
+    if (names.length === 0) return 0;
+    const index = await this.loadIndex(incidentsDir, names);
+    let total = 0;
+    for (const entry of index.values()) {
+      if ((options.includeMerged || !entry.mergedInto) && (!options.tenant || entry.tenant === options.tenant)) total += 1;
+    }
+    return total;
   }
 
   async counts(): Promise<IncidentCount[]> {

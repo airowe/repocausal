@@ -188,7 +188,7 @@ The webhook route and inbox run anywhere the Node.js server runs, including CI a
 - Put the service behind HTTPS and set the secret through the platform's secret manager.
 - Serverless deployments need durable storage if the inbox must survive instance recycling. The current store is local filesystem based.
 
-No committed GitHub Actions workflow currently exercises the endpoint, but the integration test suite does.
+The committed CI workflow runs `pnpm test:coverage`, which executes the webhook integration suite in [tests/integration/webhook-intake.test.ts](../tests/integration/webhook-intake.test.ts).
 
 ## Per-source signatures and rotation
 
@@ -213,7 +213,7 @@ Exact service names are matched case-insensitively. The longest matching `servic
 
 ## Correlation and notifications
 
-Incidents deduplicate by source, external ID, fingerprint, service and title. Responders can merge a duplicate into a target incident through `POST /api/inbox/merge`; merged sources remain auditable but leave the active list. Splitting is not implemented because the inbox stores occurrence counts rather than an event-level timeline.
+Incidents deduplicate by source, external ID, fingerprint, service and title. Responders can merge a duplicate into a target incident through `POST /api/inbox/merge`; merged sources remain auditable but leave the active list. They can split recorded events through `POST /api/inbox/[id]/split` when event identities are present. Historical occurrence counts without event identities cannot be split.
 
 `src/lib/notifications/sinks.ts` provides Slack, Teams and PagerDuty Events API v2 sinks plus a parallel dispatcher. Sink URLs and routing keys come from server-only environment variables. Tests use fake HTTP and send nothing externally.
 

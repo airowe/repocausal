@@ -141,6 +141,16 @@ pnpm cli security prune --json
 
 It uses PostgreSQL when `CAUSEHOUND_POSTGRES_URL` is set (and also sweeps `CAUSEHOUND_SESSION_REVOCATION_FILE` when that override is configured), and otherwise sweeps the local filesystem stores.
 
+### Evidence-ledger retention
+
+The hash-chained evidence ledger can retain only a recent window without invalidating the remaining chain:
+
+```bash
+huse audit prune --days 90
+```
+
+The command removes the oldest contiguous prefix of entries and writes a checkpoint with the last pruned sequence and hash. Verification starts from that checkpoint, and new entries continue from it. The command refuses to prune a ledger whose chain does not verify.
+
 ## Remaining enterprise work
 
 The Helm chart, air-gapped policy, audit export, OIDC SSO with group-to-role mapping, tenant-claim scoping, AES-256-GCM inbox encryption with an operator-supplied customer key, and a PostgreSQL control plane are implemented. A local PostgreSQL 13 server has exercised the live adapters and backup/restore path. An IdP client registration is still required to exercise SSO end to end.
@@ -191,7 +201,7 @@ The live PostgreSQL tests are opt-in through `CAUSEHOUND_TEST_POSTGRES_URL`. Fak
 
 ## Tenant data controls
 
-Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs and queue control. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator's audit-retention policy removes it. The local analysis cache has no tenant attribution and is reported as unsupported rather than guessed.
+Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs and queue control. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator runs `huse audit prune --days <count>` under its audit-retention policy. The local analysis cache has no tenant attribution and is reported as unsupported rather than guessed.
 
 ## Regional tenant routing
 

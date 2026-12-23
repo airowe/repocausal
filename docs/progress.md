@@ -1708,3 +1708,24 @@ Final accounting at 17:28 Pacific · 30 ledger entries including failures, repea
 - Plan 005: MCP tool execution failures now return `isError: true` results while protocol failures remain JSON-RPC errors. `audit_export`, `search_causal_memory` and `trace_cross_repo_dependency` use `CAUSEHOUND_TENANT_ID`, and caller-supplied tenant overrides are rejected. `verify_patch` resolves Vitest and its benchmark config from the Causehound installation rather than the MCP client's working directory and passes `ELECTRON_RUN_AS_NODE=1` in the restricted child environment.
 - Verification: `pnpm typecheck` passed, `pnpm lint` passed, `pnpm test` passed with 482 passed and 7 skipped tests, `pnpm build` passed, `pnpm test:e2e` passed with 28 tests, and `pnpm build:cli` built `dist/cli.js` (379.7 kb). The bundled CLI smoke test from an external working directory returned 8 tools, `verify_patch` returned `passed` with `testsRun: true`, and a missing-argument call returned `isError: true` without a JSON-RPC error.
 - Plans and status: `plans/README.md` marks Plans 001-005 DONE.
+
+## Remaining audit remediation
+
+- Evidence ledger retention: added `EvidenceLedger.prune(retentionDays)` with prefix checkpoints (`src/lib/audit/evidence-chain.ts`), a PostgreSQL checkpoint migration, checkpoint-aware append/verify/attestation, and `huse audit prune --days <count>`. Pruning refuses an invalid chain, removes only the oldest contiguous prefix, and preserves hash-chain verification and sequence continuity for the retained suffix.
+- Inbox volume: added offset/count support to `IncidentStore`, implemented in both filesystem and PostgreSQL stores, plus authenticated `GET /api/inbox`. The inbox now reports the true tenant total, warns when older incidents are not loaded, and exposes a "Load more" control instead of silently stopping at 200.
+- Queue scalability: added `DurableJobQueue.summary()` and `listApprovals()` in both queue implementations. The admin page and `/api/metrics` now use bounded tenant-scoped aggregates and approval queries instead of loading every tenant's job payloads.
+- Route behavior coverage: added behavior tests for admin, Huse, auth/OIDC/SAML, code-host, inbox, and job-stream routes, including unknown/unauthorized/viewer/admin/tenant-mismatch paths. The coverage gate now includes `src/app/api/**/route.ts` while keeping the existing 88/75/91/95 thresholds.
+- CLI and agent setup: added command descriptions, `docs/cli.md`, and CI steps that build `dist/cli.js` and smoke-test the bundled `mcp serve` handshake. Completed `.env.example` coverage for runtime region and retention settings.
+- Documentation: reconciled stale architecture, integrations, gaps, provider-gateway, competitive-landscape and roadmap statements with the current implementation, and documented ledger retention and CLI commands.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test:coverage` | 507 passed, 8 skipped; 88.67% statements, 76.78% branches, 91.1% functions, 95.33% lines |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 28 passed |
+| `pnpm build:cli` | Passed, `dist/cli.js` 395.3 kb |
+| Bundled CLI help and MCP stdio smoke | Passed, 8 tools returned |

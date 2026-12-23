@@ -119,12 +119,20 @@ export class PostgresIncidentStore implements IncidentStore {
     });
   }
 
-  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string } = {}): Promise<StoredIncident[]> {
+  async list(limit = 200, options: { includeMerged?: boolean; tenant?: string; offset?: number } = {}): Promise<StoredIncident[]> {
     const result = await this.db.query<{ document: StoredIncident }>(
-      "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3",
-      [options.tenant ?? null, Boolean(options.includeMerged), limit]
+      "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3 OFFSET $4",
+      [options.tenant ?? null, Boolean(options.includeMerged), limit, Math.max(0, Math.floor(options.offset ?? 0))]
     );
     return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+  }
+
+  async count(options: { includeMerged?: boolean; tenant?: string } = {}): Promise<number> {
+    const result = await this.db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL)",
+      [options.tenant ?? null, Boolean(options.includeMerged)]
+    );
+    return Number(result.rows[0]?.count ?? 0);
   }
 
   async counts(): Promise<IncidentCount[]> {
