@@ -5,6 +5,7 @@ import path from "node:path";
 import { checkRateLimit, clientAddress, enforceRateLimit, enforceTenantRateLimit, FileRateLimiter } from "@/lib/http/rate-limit";
 import { closeAllPostgresPools } from "@/lib/db/postgres";
 import { POST as login } from "@/app/api/auth/login/route";
+import { DEFAULT_RATE_LIMIT_PER_MINUTE } from "@/lib/runtime/settings";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -47,7 +48,7 @@ describe("client identity", () => {
 });
 
 describe("HTTP rate-limit enforcement", () => {
-  it("returns Retry-After when a request limit is exceeded and disables non-positive limits", async () => {
+  it("returns Retry-After when a request limit is exceeded and rejects non-positive limits", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rate-route-"));
     tempDirs.push(root);
     const previous = { dir: process.env.CAUSEHOUND_RATE_LIMIT_DIR, limit: process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE, pg: process.env.CAUSEHOUND_POSTGRES_URL };
@@ -63,7 +64,33 @@ describe("HTTP rate-limit enforcement", () => {
       expect(await limited?.json()).toEqual({ error: "Rate limit exceeded." });
 
       process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE = "0";
-      expect(await enforceRateLimit(request(), "webhook-test")).toBeNull();
+      expect((await enforceRateLimit(request(), "webhook-test"))?.status).toBe(503);
+      expect((await enforceTenantRateLimit("acme", "tenant-limit-test"))?.status).toBe(503);
+      process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE = "abc";
+      const invalid = await enforceRateLimit(request(), "webhook-test");
+      expect(invalid?.status).toBe(503);
+      expect(await invalid?.json()).toEqual({ error: "Rate limiting is temporarily unavailable.", code: "RATE_LIMIT_UNAVAILABLE" });
+    } finally {
+      for (const [name, value] of Object.entries({ CAUSEHOUND_RATE_LIMIT_DIR: previous.dir, CAUSEHOUND_RATE_LIMIT_PER_MINUTE: previous.limit, CAUSEHOUND_POSTGRES_URL: previous.pg })) {
+        if (value === undefined) delete process.env[name]; else process.env[name] = value;
+      }
+    }
+  });
+
+  it("uses the default limit when the rate-limit setting is blank", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-rate-blank-"));
+    tempDirs.push(root);
+    const previous = { dir: process.env.CAUSEHOUND_RATE_LIMIT_DIR, limit: process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE, pg: process.env.CAUSEHOUND_POSTGRES_URL };
+    process.env.CAUSEHOUND_RATE_LIMIT_DIR = root;
+    process.env.CAUSEHOUND_RATE_LIMIT_PER_MINUTE = "";
+    delete process.env.CAUSEHOUND_POSTGRES_URL;
+    try {
+      const request = () => new Request("https://app.example/api/webhooks/incidents", { headers: { authorization: "Bearer x" } });
+      for (let index = 0; index < DEFAULT_RATE_LIMIT_PER_MINUTE; index += 1) {
+        expect(await enforceRateLimit(request(), "blank-limit")).toBeNull();
+      }
+      const limited = await enforceRateLimit(request(), "blank-limit");
+      expect(limited?.status).toBe(429);
     } finally {
       for (const [name, value] of Object.entries({ CAUSEHOUND_RATE_LIMIT_DIR: previous.dir, CAUSEHOUND_RATE_LIMIT_PER_MINUTE: previous.limit, CAUSEHOUND_POSTGRES_URL: previous.pg })) {
         if (value === undefined) delete process.env[name]; else process.env[name] = value;

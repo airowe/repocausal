@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import type { VerificationResult } from "@/lib/contracts";
 import { reviewedRepairs, reviewedAlternatives } from "@/lib/benchmark/reviewed-snapshots";
 import { isSafeRelativePath, parseDiffPaths } from "./verify-analysis";
@@ -16,9 +17,39 @@ export interface VerifyPatchOptions {
 }
 
 const execute = promisify(execFile);
-const benchmarkCommand = 'pnpm exec vitest run --config "$PWD/vitest.benchmark.config.ts" --root {repo} --reporter=dot';
+export const BENCHMARK_TEST_COMMAND = 'pnpm exec vitest run --config "$PWD/vitest.benchmark.config.ts" --root {repo} --reporter=dot';
 const excluded = new Set([".git", "node_modules", ".next", "dist", "coverage", ".causehound"]);
 const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+export function verifyChildEnvironment(scratch: string): NodeJS.ProcessEnv {
+  return {
+    NODE_ENV: "test",
+    PATH: "/usr/bin:/bin",
+    HOME: scratch,
+    TMPDIR: scratch,
+    TZ: "America/New_York",
+    GIT_CONFIG_NOSYSTEM: "1",
+    ELECTRON_RUN_AS_NODE: "1"
+  };
+}
+
+async function resolveBenchmarkRuntimeRoot(): Promise<string> {
+  let current = path.dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    try {
+      await Promise.all([
+        fs.access(path.join(current, "vitest.benchmark.config.ts")),
+        fs.access(path.join(current, "node_modules", "vitest", "vitest.mjs"))
+      ]);
+      return current;
+    } catch {
+      // Keep walking toward the Causehound installation root.
+    }
+    const parent = path.dirname(current);
+    if (parent === current) throw new Error("Causehound benchmark runtime files were not found");
+    current = parent;
+  }
+}
 
 // Hash every regular file and its path. A recognized test name alone would
 // allow a modified import, config or dependency to execute arbitrary code.
@@ -39,7 +70,7 @@ export async function verifyPatch(options: VerifyPatchOptions): Promise<Verifica
   const scratch = await fs.mkdtemp(path.join(tmpdir(), "causehound-"));
   const checkout = path.join(scratch, "repo");
   const original = path.join(scratch, "original");
-  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin", HOME: scratch, TMPDIR: scratch, TZ: "America/New_York", GIT_CONFIG_NOSYSTEM: "1" };
+  const env = verifyChildEnvironment(scratch);
   const result = (fields: Partial<VerificationResult>): VerificationResult => ({
     status: "patch-invalid", patchApplied: false, testsRun: false, command: null,
     exitCode: null, failingBefore: null, passingAfter: null, stdout: "", stderr: "",
@@ -60,7 +91,7 @@ export async function verifyPatch(options: VerifyPatchOptions): Promise<Verifica
         return stat.isDirectory() || stat.isFile();
       }
     });
-    const originalDigest = options.testCommand === benchmarkCommand ? await snapshot(checkout) : "";
+    const originalDigest = options.testCommand === BENCHMARK_TEST_COMMAND ? await snapshot(checkout) : "";
     const expected = reviewedRepairs.get(originalDigest);
     if (expected) await fs.cp(checkout, original, { recursive: true });
 
@@ -79,12 +110,22 @@ export async function verifyPatch(options: VerifyPatchOptions): Promise<Verifica
       });
     }
 
+    let runtimeRoot: string;
+    try {
+      runtimeRoot = await resolveBenchmarkRuntimeRoot();
+    } catch {
+      return result({
+        status: "not-run", patchApplied: true,
+        stdout: "Patch applied in a disposable checkout.",
+        stderr: "Benchmark test runtime files were not found in this installation."
+      });
+    }
     // Make the project runner available only after both snapshot checks.
-    await fs.symlink(path.resolve("node_modules"), path.join(scratch, "node_modules"), "dir");
+    await fs.symlink(path.join(runtimeRoot, "node_modules"), path.join(scratch, "node_modules"), "dir");
     const test = async (repo: string) => {
       try {
         const output = await execute(process.execPath, [
-          path.resolve("node_modules/vitest/vitest.mjs"), "run", "--config", path.resolve("vitest.benchmark.config.ts"),
+          path.join(runtimeRoot, "node_modules/vitest/vitest.mjs"), "run", "--config", path.join(runtimeRoot, "vitest.benchmark.config.ts"),
           "--root", repo, "--reporter=json", "--outputFile", path.join(repo, "result.json")
         ], { cwd: scratch, env, encoding: "utf8", timeout: options.timeoutMs ?? 120_000, maxBuffer: 256_000 });
         return { code: 0, ...output };

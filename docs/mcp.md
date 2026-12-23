@@ -1,6 +1,6 @@
 # MCP integration
 
-The Causehound MCP server exposes local repository and evidence tools over stdio.
+The Causehound MCP server exposes local repository and evidence tools over stdio. For copy-paste client configurations and prompt recipes, see [Agent setup and prompt recipes](agents.md).
 
 ```bash
 pnpm build:cli
@@ -37,6 +37,7 @@ Use a stdio MCP server entry appropriate for your client. A generic command conf
 - `list_providers`
 - `scan_repository`
 - `review_incident`
+- `verify_patch`
 - `ownership`
 - `audit_export`
 - `search_causal_memory`
@@ -44,6 +45,8 @@ Use a stdio MCP server entry appropriate for your client. A generic command conf
 
 ## Security boundary
 
-Repository and manifest paths must resolve inside `CAUSEHOUND_ROOT`, or the working directory when it is unset. The MCP server does not accept arbitrary shell commands. Provider listing may inspect local CLI availability, but tools do not send repository content externally. Notification writes and external provider execution are outside this MCP surface.
+Repository, manifest, analysis and patch paths must resolve inside `CAUSEHOUND_ROOT`, or the working directory when it is unset. The MCP server does not accept arbitrary shell commands. `verify_patch` applies a diff in a disposable checkout and runs only the fixed benchmark Vitest command for reviewed snapshots when `runTests` is true. Provider listing may inspect local CLI availability, but no tool sends repository content externally, starts a live analysis, publishes code, sends notifications or mutates the inbox or Huse queue.
+
+`audit_export`, `search_causal_memory` and `trace_cross_repo_dependency` are scoped to `CAUSEHOUND_TENANT_ID` (default `default`). `trace_cross_repo_dependency` rejects a caller-supplied `tenant` argument. `verify_patch` resolves the Causehound Vitest runtime from the Causehound installation, independent of the MCP server process working directory.
 
 Use a dedicated low-privilege operating-system account when exposing MCP tools to an autonomous client.

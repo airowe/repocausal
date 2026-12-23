@@ -1,15 +1,20 @@
 {
   "name": "causehound-vscode",
   "displayName": "Causehound",
-  "description": "Launch Causehound MCP tools and open the local investigation surfaces.",
+  "description": "Register the Causehound MCP server with VS Code and open the local investigation surfaces.",
   "version": "0.1.0",
   "publisher": "causehound",
   "license": "MIT",
-  "engines": { "vscode": "^1.85.0" },
-  "categories": ["Other", "Testing"],
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Other",
+    "Testing"
+  ],
   "activationEvents": [
-    "onCommand:causehound.startMcp",
-    "onCommand:causehound.stopMcp",
+    "onMcpCollection:causehound.mcp",
+    "onCommand:causehound.checkSetup",
     "onCommand:causehound.openInvestigation",
     "onCommand:causehound.openInbox",
     "onCommand:causehound.openAdmin",
@@ -17,20 +22,52 @@
   ],
   "main": "./extension.js",
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "causehound.mcp",
+        "label": "Causehound"
+      }
+    ],
     "commands": [
-      { "command": "causehound.startMcp", "title": "Causehound: Start MCP Server" },
-      { "command": "causehound.stopMcp", "title": "Causehound: Stop MCP Server" },
-      { "command": "causehound.openInvestigation", "title": "Causehound: Open Investigation" },
-      { "command": "causehound.openInbox", "title": "Causehound: Open Incident Inbox" },
-      { "command": "causehound.openAdmin", "title": "Causehound: Open Administration" },
-      { "command": "causehound.openDependencies", "title": "Causehound: Open Dependency Graph" }
+      {
+        "command": "causehound.checkSetup",
+        "title": "Causehound: Check MCP Setup"
+      },
+      {
+        "command": "causehound.openInvestigation",
+        "title": "Causehound: Open Investigation"
+      },
+      {
+        "command": "causehound.openInbox",
+        "title": "Causehound: Open Incident Inbox"
+      },
+      {
+        "command": "causehound.openAdmin",
+        "title": "Causehound: Open Administration"
+      },
+      {
+        "command": "causehound.openDependencies",
+        "title": "Causehound: Open Dependency Graph"
+      }
     ],
     "configuration": {
       "title": "Causehound",
       "properties": {
-        "causehound.cliPath": { "type": "string", "default": "dist/cli.js", "description": "Path to the bundled Causehound CLI." },
-        "causehound.serverUrl": { "type": "string", "default": "http://localhost:3000", "description": "Local Causehound web server URL." },
-        "causehound.root": { "type": "string", "default": "", "description": "Authorized repository root. Leave empty to use the workspace folder." }
+        "causehound.cliPath": {
+          "type": "string",
+          "default": "dist/cli.js",
+          "description": "Path to the built Causehound CLI (dist/cli.js). Relative paths resolve from the first workspace folder."
+        },
+        "causehound.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:3000",
+          "description": "Local Causehound web server URL."
+        },
+        "causehound.root": {
+          "type": "string",
+          "default": "",
+          "description": "Authorized repository root. Leave empty to use the workspace folder."
+        }
       }
     }
   }

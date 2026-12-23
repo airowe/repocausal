@@ -23,6 +23,28 @@ export interface SavantResult {
   requestId: string | null;
 }
 
+export interface SavantStructuredRequest<T> {
+  instructions: string;
+  input: string;
+  schemaName: string;
+  jsonSchema: Record<string, unknown>;
+  parse: (value: unknown) => T;
+  model?: string;
+  reasoningEffort?: "low" | "high" | "max";
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+  maxRetries?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export interface SavantStructuredResult<T> {
+  output: T;
+  usage: Usage;
+  latencyMs: number;
+  responseHashInput: string;
+  requestId: string | null;
+}
+
 export class SavantError extends Error {
   constructor(
     message: string,
@@ -34,17 +56,12 @@ export class SavantError extends Error {
   }
 }
 
-export async function analyzeWithSavant(request: SavantRequest): Promise<SavantResult> {
+export async function requestSavantStructured<T>(request: SavantStructuredRequest<T>): Promise<SavantStructuredResult<T>> {
   const settings = savantSettings();
   const apiKey = settings.apiKey;
   if (!apiKey) throw new SavantError("SUBQ_API_KEY is not configured on the server", null, false);
   const baseUrl = settings.baseUrl;
   const model = request.model ?? settings.model;
-  const prompt = buildAnalysisPrompt({
-    context: request.context,
-    bugReport: request.bugReport,
-    mode: request.mode
-  });
   const maxRetries = request.maxRetries ?? 0;
   const timeoutMs = request.timeoutMs ?? 240_000;
   const fetchImpl = request.fetchImpl ?? fetch;
@@ -63,16 +80,16 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
         },
         body: JSON.stringify({
           model,
-          instructions: prompt.instructions,
-          input: prompt.input,
+          instructions: request.instructions,
+          input: request.input,
           reasoning: { effort: request.reasoningEffort ?? "max" },
-          max_output_tokens: 32_000,
+          max_output_tokens: request.maxOutputTokens ?? 32_000,
           text: {
             format: {
               type: "json_schema",
-              name: "causehound_analysis",
+              name: request.schemaName,
               strict: true,
-              schema: MODEL_ANALYSIS_JSON_SCHEMA
+              schema: request.jsonSchema
             }
           }
         }),
@@ -97,9 +114,9 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
       } catch {
         throw new SavantError("Savant returned text that was not valid JSON", response.status, false);
       }
-      const analysis = ModelAnalysisSchema.parse(parsed);
+      const output = request.parse(parsed);
       return {
-        analysis,
+        output,
         usage: extractUsage(payload),
         latencyMs,
         responseHashInput: bodyText,
@@ -128,6 +145,35 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
     }
   }
   throw lastError ?? new SavantError("Savant request failed", null, false);
+}
+
+export async function analyzeWithSavant(request: SavantRequest): Promise<SavantResult> {
+  const settings = savantSettings();
+  if (!settings.apiKey) throw new SavantError("SUBQ_API_KEY is not configured on the server", null, false);
+  const prompt = buildAnalysisPrompt({
+    context: request.context,
+    bugReport: request.bugReport,
+    mode: request.mode
+  });
+  const result = await requestSavantStructured({
+    instructions: prompt.instructions,
+    input: prompt.input,
+    schemaName: "causehound_analysis",
+    jsonSchema: MODEL_ANALYSIS_JSON_SCHEMA,
+    parse: (value) => ModelAnalysisSchema.parse(value),
+    model: request.model,
+    reasoningEffort: request.reasoningEffort,
+    timeoutMs: request.timeoutMs,
+    maxRetries: request.maxRetries,
+    fetchImpl: request.fetchImpl
+  });
+  return {
+    analysis: result.output,
+    usage: result.usage,
+    latencyMs: result.latencyMs,
+    responseHashInput: result.responseHashInput,
+    requestId: result.requestId
+  };
 }
 
 export function extractOutputText(payload: Record<string, unknown>): string {

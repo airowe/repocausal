@@ -33,4 +33,28 @@ describe("audit export", () => {
     expect(entries.some((entry) => entry.type === "retention-deletion")).toBe(true);
     expect(auditToMarkdown(entries)).toContain("# Causehound audit export");
   });
+  it("scopes file-backed audit export by tenant and includes tenant-attributed retention deletions", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-audit-tenant-"));
+    tempDirs.push(root);
+    const inbox = new IncidentInbox(root);
+    const acmeLive = await inbox.ingest(normalizeIncident("generic", { id: "acme-live", title: "Acme live" }), {}, "acme");
+    const acmeOld = await inbox.ingest(normalizeIncident("generic", { id: "acme-old", title: "Acme old" }), {}, "acme");
+    const beta = await inbox.ingest(normalizeIncident("generic", { id: "beta-live", title: "Beta live" }), {}, "beta");
+    await inbox.updateStatus(acmeLive.id, "triaged", "acme-admin");
+    await inbox.updateStatus(beta.id, "triaged", "beta-admin");
+    const oldFile = path.join(root, "incidents", `${acmeOld.id}.json`);
+    const oldRecord = JSON.parse(await fs.readFile(oldFile, "utf8"));
+    oldRecord.lastSeenAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    await fs.writeFile(oldFile, JSON.stringify(oldRecord));
+    expect(await inbox.prune(1, "acme")).toBe(1);
+
+    const acmeEntries = await collectAuditEntries({ inboxRoot: root, tenant: "acme" });
+    expect(acmeEntries.every((entry) => entry.tenant === "acme")).toBe(true);
+    expect(acmeEntries.some((entry) => entry.type === "incident-status" && entry.incidentId === acmeLive.id)).toBe(true);
+    expect(acmeEntries.some((entry) => entry.type === "retention-deletion" && entry.incidentId === acmeOld.id)).toBe(true);
+    const betaEntries = await collectAuditEntries({ inboxRoot: root, tenant: "beta" });
+    expect(betaEntries.some((entry) => entry.incidentId === acmeLive.id)).toBe(false);
+    expect(betaEntries.some((entry) => entry.type === "incident-status" && entry.incidentId === beta.id)).toBe(true);
+  });
+
 });

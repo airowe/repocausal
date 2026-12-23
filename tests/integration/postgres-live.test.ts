@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
+import { PostgresIncidentStore } from "@/lib/intake/postgres-store";
+import { closePostgresPool, getSqlClient } from "@/lib/db/postgres";
 import { normalizeIncident } from "@/lib/intake/normalize";
 
 const connectionString = process.env.CAUSEHOUND_TEST_POSTGRES_URL;
@@ -9,7 +10,8 @@ const tenant = `live-${process.pid}-${Date.now()}`;
 describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
   it("migrates, isolates tenants, updates, exports and archive-deletes", async () => {
     const pool = new Pool({ connectionString });
-    const client: SqlClient = { query: (text, values) => pool.query(text, values as unknown[]) as never };
+    const client = await getSqlClient(connectionString);
+    if (!client) throw new Error("PostgreSQL client unavailable");
     const store = new PostgresIncidentStore(client);
     try {
       await store.migrate();
@@ -29,6 +31,7 @@ describe.skipIf(!connectionString)("live PostgreSQL incident store", () => {
       await pool.query("DELETE FROM causehound_incidents WHERE tenant=$1", [tenant]);
       await pool.query("DELETE FROM causehound_tenant_archives WHERE tenant=$1", [tenant]);
       await pool.query("DELETE FROM causehound_audit_tenant_deletions WHERE tenant=$1", [tenant]);
+      if (connectionString) await closePostgresPool(connectionString);
       await pool.end();
     }
   }, 30_000);

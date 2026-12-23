@@ -3,6 +3,8 @@ import path from "node:path";
 import type { Command } from "commander";
 import { AnalysisModeSchema, IncidentAnalysisSchema, type AnalysisMode } from "../../src/lib/contracts";
 import { analyzeRepository } from "../../src/lib/analysis/analysis-service";
+import { analyzeDirectory } from "../../src/lib/analysis/directory-analysis";
+import { renderDirectoryReportText } from "../../src/lib/export/directory-report-text";
 import { scanRepository } from "../../src/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "../../src/lib/ingestion/pack-context";
 import { verifyPatch } from "../../src/lib/analysis/verify-patch";
@@ -84,6 +86,43 @@ program
     if (result.incident.verification) {
       console.log(`Patch verification: ${result.incident.verification.status}`);
     }
+  });
+
+program
+  .command("analyze-dir")
+  .description("Produce a thorough, evidence-grounded report on a directory or single file")
+  .argument("<dir>", "directory or single file path")
+  .option("--ask <question>", "natural-language question to answer; repeatable", (value: string, previous?: string[]) => [...(previous ?? []), value])
+  .option("--json", "print the full report as JSON")
+  .option("--brief", "print a shortened human-readable report")
+  .option("--out <file>", "write the full directory report JSON")
+  .option("--offline", "replay from cache only")
+  .option("--authorize", "authorize sending the packed directory to SubQ")
+  .action(async (directory: string, options: {
+    ask?: string[];
+    json?: boolean;
+    brief?: boolean;
+    out?: string;
+    offline?: boolean;
+    authorize?: boolean;
+  }) => {
+    const questions = options.ask ?? [];
+    if (questions.some((question) => !question.trim())) throw new Error("--ask requires a non-empty question");
+    const result = await analyzeDirectory({
+      directoryPath: directory,
+      questions,
+      offline: Boolean(options.offline),
+      authorizeRemoteAnalysis: Boolean(options.authorize)
+    });
+    if (options.out) {
+      await fs.mkdir(path.dirname(path.resolve(options.out)), { recursive: true });
+      await fs.writeFile(path.resolve(options.out), `${JSON.stringify(result.report, null, 2)}\n`, "utf8");
+    }
+    if (options.json) {
+      console.log(JSON.stringify(result.report, null, 2));
+      return;
+    }
+    console.log(renderDirectoryReportText(result.report, { brief: Boolean(options.brief) }));
   });
 
 program

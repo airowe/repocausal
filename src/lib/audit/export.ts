@@ -1,7 +1,5 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { storageSettings } from "@/lib/runtime/settings";
-import { IncidentInbox } from "@/lib/intake/store";
+import { IncidentInbox, type IncidentStore } from "@/lib/intake/store";
+import { getIncidentStore } from "@/lib/intake/store-factory";
 import { EvidenceLedger } from "./evidence-ledger";
 
 export interface AuditEntry {
@@ -16,9 +14,18 @@ export interface AuditEntry {
   detail: string;
 }
 
-export async function collectAuditEntries(inboxRoot = storageSettings().inboxDir): Promise<AuditEntry[]> {
-  const inbox = new IncidentInbox(inboxRoot);
-  const incidents = await inbox.list(10_000, { includeMerged: true });
+export interface CollectAuditOptions {
+  tenant?: string;
+  store?: IncidentStore;
+  inboxRoot?: string;
+}
+
+export async function collectAuditEntries(input?: string | CollectAuditOptions): Promise<AuditEntry[]> {
+  const options: CollectAuditOptions = typeof input === "string" ? { inboxRoot: input } : input ?? {};
+  const tenant = options.tenant;
+  const store = options.store ?? (options.inboxRoot ? new IncidentInbox(options.inboxRoot) : await getIncidentStore(tenant));
+  const incidents = (await store.list(10_000, { includeMerged: true, tenant }))
+    .filter((incident) => !tenant || incident.tenant === tenant);
   const entries: AuditEntry[] = [];
   for (const incident of incidents) {
     for (const event of incident.statusHistory) {
@@ -35,25 +42,21 @@ export async function collectAuditEntries(inboxRoot = storageSettings().inboxDir
       });
     }
   }
-  const deletions = await fs.readFile(path.join(inboxRoot, "audit", "deletions.jsonl"), "utf8").catch(() => "");
-  for (const line of deletions.split("\n").filter(Boolean)) {
-    try {
-      const record = JSON.parse(line) as { id?: string; tenant?: string; source?: string; lastSeenAt?: string; deletedAt?: string; reason?: string };
-      if (!record.id || !record.deletedAt) continue;
-      entries.push({
-        type: "retention-deletion",
-        at: record.deletedAt,
-        actor: "retention-policy",
-        tenant: record.tenant ?? null,
-        incidentId: record.id,
-        title: null,
-        source: record.source ?? null,
-        status: null,
-        detail: `Deleted after last seen ${record.lastSeenAt ?? "unknown"} (${record.reason ?? "retention"})`
-      });
-    } catch { /* preserve no malformed audit line as trusted data */ }
+  for (const record of await store.listRetentionDeletions(tenant)) {
+    entries.push({
+      type: "retention-deletion",
+      at: record.deletedAt,
+      actor: "retention-policy",
+      tenant: record.tenant,
+      incidentId: record.incidentId,
+      title: null,
+      source: record.source,
+      status: null,
+      detail: `Deleted after last seen ${record.lastSeenAt ?? "unknown"} (${record.reason})`
+    });
   }
-  const ledger = await new EvidenceLedger().read().catch(() => []);
+  const ledger = (await new EvidenceLedger().read().catch(() => []))
+    .filter((entry) => !tenant || entry.tenant === tenant);
   for (const entry of ledger) {
     entries.push({
       type: "evidence-ledger",

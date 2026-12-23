@@ -55,4 +55,4 @@ Export Markdown or JSON from the workspace. Keep the context receipt and verific
 5. Run the repair in an isolated environment.
 6. Export the investigation and review the branch or PR.
 
-See [deployment](deployment.md) for production configuration and [integrations](integrations.md) for webhook sources.
+See [deployment](deployment.md) for production configuration, [integrations](integrations.md) for webhook sources and [agent setup and prompt recipes](agents.md) for MCP clients.

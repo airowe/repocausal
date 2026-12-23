@@ -18,6 +18,15 @@ export interface IncidentCount {
   count: number;
 }
 
+export interface RetentionDeletionRecord {
+  incidentId: string;
+  tenant: string | null;
+  source: string | null;
+  lastSeenAt: string | null;
+  deletedAt: string;
+  reason: string;
+}
+
 interface IncidentIndexEntry {
   id: string;
   tenant: string;
@@ -65,6 +74,7 @@ export interface IncidentStore {
   updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
   prune(retentionDays: number, tenant?: string): Promise<number>;
+  listRetentionDeletions(tenant?: string): Promise<RetentionDeletionRecord[]>;
   pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number>;
   exportTenant(tenant: string): Promise<StoredIncident[]>;
   deleteTenant(tenant: string, actor: string): Promise<TenantDeletionResult>;
@@ -321,7 +331,7 @@ export class IncidentInbox implements IncidentStore {
     for (const name of await fs.readdir(dir).catch(() => [] as string[])) {
       if (!name.endsWith(".json")) continue;
       try {
-        const bundle = JSON.parse(await fs.readFile(path.join(dir, name), "utf8")) as { tenant?: string; exportedAt?: string };
+        const bundle = await this.readArchive(path.join(dir, name));
         if (tenant && bundle.tenant !== tenant) continue;
         if (Date.parse(bundle.exportedAt ?? "") >= cutoff) continue;
         await fs.rm(path.join(dir, name), { force: true });
@@ -345,7 +355,7 @@ export class IncidentInbox implements IncidentStore {
     const archiveDir = path.join(this.root, "tenant-archives");
     await fs.mkdir(archiveDir, { recursive: true, mode: 0o700 });
     const archivePath = path.join(archiveDir, `${tenant.replace(/[^a-zA-Z0-9._-]/g, "_")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    await fs.writeFile(archivePath, `${JSON.stringify({ tenant, exportedAt: new Date().toISOString(), incidents }, null, 2)}\n`, { mode: 0o600 });
+    await this.writeArchive(archivePath, { tenant, exportedAt: new Date().toISOString(), incidents });
     for (const incident of incidents) {
       await fs.rm(path.join(this.root, "incidents", `${incident.id}.json`), { force: true });
       this.removeFromIndex(incident.id);
@@ -372,7 +382,7 @@ export class IncidentInbox implements IncidentStore {
     const archives: TenantArchiveSummary[] = [];
     for (const name of names.filter((item) => item.startsWith(prefix) && item.endsWith(".json"))) {
       try {
-        const bundle = JSON.parse(await fs.readFile(path.join(dir, name), "utf8")) as { tenant?: string; exportedAt?: string; incidents?: unknown[] };
+        const bundle = await this.readArchive(path.join(dir, name));
         if (bundle.tenant === tenant) archives.push({ id: name, archivedAt: bundle.exportedAt ?? "", documentCount: bundle.incidents?.length ?? 0 });
       } catch { /* skip malformed archive */ }
     }
@@ -382,7 +392,7 @@ export class IncidentInbox implements IncidentStore {
   async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
     if (!/^[A-Za-z0-9._-]+\.json$/.test(id)) return null;
     try {
-      const bundle = JSON.parse(await fs.readFile(path.join(this.root, "tenant-archives", id), "utf8")) as { tenant?: string };
+      const bundle = await this.readArchive(path.join(this.root, "tenant-archives", id));
       return bundle.tenant === tenant ? bundle : null;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
@@ -420,16 +430,71 @@ export class IncidentInbox implements IncidentStore {
     for (const name of await fs.readdir(incidentsDir).catch(() => [] as string[])) {
       if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
       const file = path.join(incidentsDir, name);
-      const incident = await readIncident(file, this.cipher);
-      if (!incident || (tenant && incident.tenant !== tenant) || Date.parse(incident.lastSeenAt) >= cutoff) continue;
-      await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
-      await fs.appendFile(auditFile, `${JSON.stringify({ id: incident.id, source: incident.source, lastSeenAt: incident.lastSeenAt, deletedAt: new Date().toISOString(), reason: `retention:${retentionDays}d` })}
+      const release = await acquireFileLock(`${file}.lock`);
+      try {
+        const incident = await readIncident(file, this.cipher);
+        if (!incident || (tenant && incident.tenant !== tenant) || Date.parse(incident.lastSeenAt) >= cutoff) continue;
+        await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
+        await fs.appendFile(auditFile, `${JSON.stringify({
+          id: incident.id,
+          tenant: incident.tenant,
+          source: incident.source,
+          lastSeenAt: incident.lastSeenAt,
+          deletedAt: new Date().toISOString(),
+          reason: `retention:${retentionDays}d`
+        })}
 `, { mode: 0o600 });
-      await fs.rm(file, { force: true });
-      this.removeFromIndex(incident.id);
-      removed += 1;
+        await fs.rm(file, { force: true });
+        this.removeFromIndex(incident.id);
+        removed += 1;
+      } finally {
+        await release();
+      }
     }
     return removed;
+  }
+
+  async listRetentionDeletions(tenant?: string): Promise<RetentionDeletionRecord[]> {
+    const file = path.join(this.root, "audit", "deletions.jsonl");
+    let content = "";
+    try {
+      content = await fs.readFile(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+    const records: RetentionDeletionRecord[] = [];
+    for (const line of content.split("\n").filter(Boolean)) {
+      try {
+        const parsed = JSON.parse(line) as { id?: unknown; tenant?: unknown; source?: unknown; lastSeenAt?: unknown; deletedAt?: unknown; reason?: unknown };
+        if (typeof parsed.id !== "string" || typeof parsed.deletedAt !== "string") continue;
+        const record: RetentionDeletionRecord = {
+          incidentId: parsed.id,
+          tenant: typeof parsed.tenant === "string" && parsed.tenant ? parsed.tenant : null,
+          source: typeof parsed.source === "string" ? parsed.source : null,
+          lastSeenAt: typeof parsed.lastSeenAt === "string" ? parsed.lastSeenAt : null,
+          deletedAt: parsed.deletedAt,
+          reason: typeof parsed.reason === "string" ? parsed.reason : "retention"
+        };
+        if (!tenant || record.tenant === tenant) records.push(record);
+      } catch {
+        // Ignore malformed audit lines rather than treating them as trusted data.
+      }
+    }
+    return records.sort((left, right) => right.deletedAt.localeCompare(left.deletedAt));
+  }
+
+  private async writeArchive(target: string, bundle: { tenant: string; exportedAt: string; incidents: StoredIncident[] }): Promise<void> {
+    const serialized = JSON.stringify(bundle, null, 2);
+    const content = this.cipher ? this.cipher.encrypt(serialized, path.basename(target)) : serialized;
+    await fs.writeFile(target, `${content}\n`, { mode: 0o600 });
+  }
+
+  private async readArchive(target: string): Promise<{ tenant?: string; exportedAt?: string; incidents?: StoredIncident[] }> {
+    const serialized = (await fs.readFile(target, "utf8")).trim();
+    if (!DataCipher.isEncrypted(serialized)) return JSON.parse(serialized);
+    if (!this.cipher) throw new Error("Encrypted tenant archive requires CAUSEHOUND_CMK");
+    return JSON.parse(this.cipher.decrypt(serialized, path.basename(target)));
   }
 }
 

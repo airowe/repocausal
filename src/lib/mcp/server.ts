@@ -6,6 +6,7 @@ import { IncidentAnalysisSchema } from "@/lib/contracts";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
+import { BENCHMARK_TEST_COMMAND, verifyPatch } from "@/lib/analysis/verify-patch";
 import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
 import { createDefaultGateway } from "@/lib/execution/adapters";
@@ -19,10 +20,11 @@ const TOOLS = [
   { name: "list_providers", description: "List execution providers and availability.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "scan_repository", description: "Scan an authorized repository and return its context receipt.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" } }, required: ["repositoryPath"], additionalProperties: false } },
   { name: "review_incident", description: "Run the deterministic local review on an incident JSON file.", inputSchema: { type: "object", properties: { analysisPath: { type: "string" } }, required: ["analysisPath"], additionalProperties: false } },
+  { name: "verify_patch", description: "Apply a unified diff in a disposable checkout. With runTests, run the fixed benchmark test command only for reviewed benchmark snapshots.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, patchPath: { type: "string" }, runTests: { type: "boolean" } }, required: ["repositoryPath", "patchPath"], additionalProperties: false } },
   { name: "ownership", description: "Blame a file range, resolve CODEOWNERS and draft rollback candidates.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, filePath: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["repositoryPath", "filePath", "startLine", "endLine"], additionalProperties: false } },
-  { name: "audit_export", description: "Export the local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "audit_export", description: "Export the configured tenant's local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } },
-  { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" }, tenant: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } }
+  { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } }
 ] as const;
 
 export async function handleMcpRequest(request: RpcRequest, root = storageSettings().root ?? process.cwd()): Promise<RpcResponse | null> {
@@ -38,8 +40,19 @@ export async function handleMcpRequest(request: RpcRequest, root = storageSettin
     if (request.method === "tools/call") {
       const name = String(request.params?.name ?? "");
       const args = (request.params?.arguments ?? {}) as Record<string, unknown>;
-      const result = await callTool(name, args, root);
-      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2).slice(0, 200_000) }], isError: false } };
+      try {
+        const result = await callTool(name, args, root);
+        return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2).slice(0, 200_000) }], isError: false } };
+      } catch (error) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: error instanceof Error ? error.message : "Tool failed" }],
+            isError: true
+          }
+        };
+      }
     }
     return rpcError(id, -32601, `Unknown method: ${request.method}`);
   } catch (error) {
@@ -60,21 +73,33 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(analysisPath, "utf8")));
     return buildAutonomousReview(analysis);
   }
+  if (name === "verify_patch") {
+    const repository = await authorizedRepository(requiredString(args, "repositoryPath"), root);
+    const patchPath = await resolveContainedPath(root, requiredString(args, "patchPath"), "Patch path");
+    const diff = await fs.readFile(patchPath, "utf8");
+    return verifyPatch({
+      repositoryPath: repository,
+      diff,
+      testCommand: args.runTests === true ? BENCHMARK_TEST_COMMAND : null
+    });
+  }
   if (name === "ownership") {
     const repository = await authorizedRepository(requiredString(args, "repositoryPath"), root);
     return collectOwnership({ repositoryPath: repository, filePath: requiredString(args, "filePath"), startLine: requiredNumber(args, "startLine"), endLine: requiredNumber(args, "endLine") });
   }
   if (name === "audit_export") {
-    const entries = await collectAuditEntries();
+    const entries = await collectAuditEntries({ tenant: configuredTenant() });
     return { entries: entries.length, markdown: auditToMarkdown(entries).slice(0, 200_000) };
   }
   if (name === "search_causal_memory") {
-    return new CausalMemory().search({ tenant: authSettings().tenant, query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
+    return new CausalMemory().search({ tenant: configuredTenant(), query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
   }
   if (name === "trace_cross_repo_dependency") {
+    if (args.tenant !== undefined) {
+      throw new Error("The tenant is fixed by CAUSEHOUND_TENANT_ID and cannot be supplied as an argument.");
+    }
     const manifestPath = await resolveContainedPath(root, requiredString(args, "manifestPath"), "Path");
-    const tenant = typeof args.tenant === "string" ? args.tenant : authSettings().tenant;
-    const graph = buildCrossRepoGraph(JSON.parse(await fs.readFile(manifestPath, "utf8")), tenant);
+    const graph = buildCrossRepoGraph(JSON.parse(await fs.readFile(manifestPath, "utf8")), configuredTenant());
     const from = requiredString(args, "from");
     const to = typeof args.to === "string" ? args.to : null;
     return { path: to ? findDependencyPath(graph, from, to) : null, blastRadius: blastRadius(graph, from), cycles: graph.cycles, nodes: graph.nodes.length, edges: graph.edges.length };
@@ -87,6 +112,10 @@ async function authorizedRepository(value: string, root: string): Promise<string
   const stat = await fs.stat(resolved);
   if (!stat.isDirectory()) throw new Error("Repository path is not a directory");
   return resolved;
+}
+
+function configuredTenant(): string {
+  return authSettings().tenant.trim() || "default";
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {

@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   const format = new URL(request.url).searchParams.get("format") === "json" ? "json" : "markdown";
-  const entries = (await collectAuditEntries()).filter((entry) => entry.tenant === session.tenant);
+  const entries = await collectAuditEntries({ tenant: session.tenant });
   const body = format === "json" ? JSON.stringify(entries, null, 2) : auditToMarkdown(entries);
   return new NextResponse(body, {
     headers: {

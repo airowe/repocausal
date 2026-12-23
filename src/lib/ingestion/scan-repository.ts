@@ -127,6 +127,49 @@ export async function scanRepository(rootInput: string): Promise<RepositoryScan>
   };
 }
 
+export async function scanSingleFile(fileInput: string): Promise<RepositoryScan> {
+  const absolutePath = path.resolve(fileInput);
+  const stat = await fs.lstat(absolutePath).catch(() => null);
+  if (!stat) throw new Error(`Path does not exist: ${absolutePath}`);
+  if (stat.isSymbolicLink()) throw new Error(`Cannot scan a symbolic link: ${absolutePath}`);
+  if (!stat.isFile()) throw new Error(`Path is not a regular file: ${absolutePath}`);
+  if (/[\\\p{Cc}\p{Cf}]/u.test(path.basename(absolutePath))) throw new Error(`Unsupported file name: ${path.basename(absolutePath)}`);
+  const relativePath = displayPath(absolutePath);
+  if (looksLikeSecretPath(relativePath) || looksLikeSecretPath(absolutePath)) throw new Error(`Refusing to scan secret-bearing path: ${relativePath}`);
+  if (stat.size > MAX_FILE_BYTES) throw new Error(`File is too large to scan: ${relativePath}`);
+  const buffer = await readRegularFile(absolutePath);
+  if (!buffer) throw new Error(`Cannot safely read file: ${relativePath}`);
+  if (isBinary(buffer)) throw new Error(`File is binary or not valid UTF-8: ${relativePath}`);
+  const raw = buffer.toString("utf8");
+  if (isLikelyGenerated(relativePath, raw)) throw new Error(`Refusing to scan generated file: ${relativePath}`);
+  const redacted = redactSecrets(raw);
+  const category = categorizeFile(relativePath);
+  const file: ScannedFile = {
+    path: relativePath,
+    absolutePath,
+    content: redacted.content,
+    bytes: stat.size,
+    estimatedTokens: estimateTokens(redacted.content),
+    sha256: sha256(redacted.content),
+    category,
+    redactions: redacted.redactions,
+    priority: priorityFor(category, relativePath)
+  };
+  return {
+    root: path.dirname(absolutePath),
+    name: redactSecrets(path.basename(absolutePath)).content.replace(/[\p{Cc}\p{Cf}]/gu, "_"),
+    files: [file],
+    excluded: [],
+    totalBytes: file.bytes,
+    redactions: file.redactions
+  };
+}
+
+function displayPath(absolutePath: string): string {
+  const relative = toPosix(path.relative(process.cwd(), absolutePath));
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : path.basename(absolutePath);
+}
+
 async function readRegularFile(filename: string): Promise<Buffer | null> {
   const file = await fs.open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {

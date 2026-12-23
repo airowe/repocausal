@@ -4,7 +4,7 @@ Repository-scale root-cause analysis for incidents that span files, services, an
 
 Causehound gives Savant a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
-[15-minute quickstart](docs/quickstart.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
+[Website](https://causehound.com/) · [15-minute quickstart](docs/quickstart.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
 
 > **750,300 input tokens. 245 files. One extra character.**
 >
@@ -47,6 +47,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Source inspector with exact line highlighting and repository evidence heat ranking.
 - Hypothesis tournament that ranks explanations and links every supporting citation.
 - Interactive hypothesis-to-evidence navigation.
+- Directory-scale reporting from the CLI with `huse analyze-dir`, covering code, docs, ADRs, configs, tests and schemas with verified verbatim citations, ten fixed report sections and optional `--ask` questions.
 - Context atlas showing token composition, largest files, and documentation/ADR surfaces.
 - Mobile crash parsing, ProGuard symbolication, debug-artifact requirements, quarantined provider evidence, and Revyl/Expo execution adapters.
 
@@ -76,8 +77,8 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
 - Ownership lookup from the CLI for git blame, CODEOWNERS, rollback candidates, and a notification draft.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
-- Local MCP stdio server exposing repository scan, incident review, ownership, provider listing, audit export, and tenant-scoped causal memory search.
-- Minimal VS Code extension that launches the MCP server and opens the local investigation surfaces.
+- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search and cross-repository dependency tracing. See [Agent setup and prompt recipes](docs/agents.md).
+- Minimal VS Code extension that registers the local MCP server through VS Code's MCP provider API and opens the local investigation surfaces.
 
 ## Measured five-case comparison
 
@@ -115,9 +116,23 @@ Provide `SUBQ_API_KEY` to the server process through your secret manager. Check 
 
 ```sh
 pnpm cli analyze ./my-project --bug "Profile returns the old email after an update" --authorize --verify-patch --out incident.json
+pnpm cli analyze-dir ./my-project --ask "how does caching work?" --authorize --out directory-report.json
 ```
 
+`analyze-dir` produces a thorough report across Inventory, Architecture, Behavior, Data, Operations, Quality, Security, Documentation, Dependencies and Gaps. Every finding carries a certainty label and verifiable file, line, verbatim quote and check step. Add `--json` for the full structured report, `--brief` for a shortened view or `--ask` for natural-language questions. See [Directory analysis](docs/analyze-dir.md).
+
 Use `--offline` in place of `--authorize` for a cache-only run. For local browser analysis, launch with `CAUSEHOUND_ROOT` set to the directory containing authorized repositories and use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space, and only reviewed benchmark tree pairs can run tests.
+
+### Connect a coding agent
+
+The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
+
+```sh
+pnpm build:cli
+node dist/cli.js mcp serve
+```
+
+Client configurations for Claude Code, Codex, Cursor and VS Code/Copilot, plus copy-paste prompt recipes, are in [Agent setup and prompt recipes](docs/agents.md). The MCP surface does not start live analyses or send repository content to SubQ. Run `huse analyze ... --authorize --out ...` yourself before asking an agent to review or verify the result.
 
 ## Project map
 
@@ -171,6 +186,8 @@ docker run --rm -p 127.0.0.1:3000:3000 causehound
 - [Demo script](docs/demo-script.md)
 - [Integrations](docs/integrations.md)
 - [MCP server](docs/mcp.md)
+- [Directory analysis](docs/analyze-dir.md)
+- [Agent setup and prompt recipes](docs/agents.md)
 - [Provider gateway](docs/provider-gateway.md)
 - [Performance](docs/performance.md)
 - [Competitive landscape](docs/competitive-landscape.md)

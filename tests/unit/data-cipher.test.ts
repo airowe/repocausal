@@ -39,6 +39,43 @@ describe("customer-managed key encryption", () => {
     }
   });
 
+  it("treats blank inline keys as unset and falls back to the mounted key file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-key-precedence-"));
+    tempDirs.push(root);
+    const file = path.join(root, "cmk");
+    const key = randomBytes(32);
+    await fs.writeFile(file, `${key.toString("base64")}\n`, { mode: 0o600 });
+    for (const inline of ["", "   "]) {
+      const cipher = DataCipher.fromEnvironment({ CAUSEHOUND_CMK: inline, CAUSEHOUND_CMK_FILE: file });
+      expect(cipher?.keyCount).toBe(1);
+      expect(cipher?.decrypt(new DataCipher(key).encrypt("mounted", "aad"), "aad")).toBe("mounted");
+    }
+  });
+
+  it("prefers a non-empty inline key over the mounted key file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-key-inline-"));
+    tempDirs.push(root);
+    const file = path.join(root, "cmk");
+    const inlineKey = randomBytes(32);
+    const fileKey = randomBytes(32);
+    await fs.writeFile(file, fileKey.toString("base64"), { mode: 0o600 });
+    const cipher = DataCipher.fromEnvironment({ CAUSEHOUND_CMK: ` ${inlineKey.toString("base64")} `, CAUSEHOUND_CMK_FILE: file });
+    expect(cipher?.keyCount).toBe(1);
+    expect(cipher?.decrypt(new DataCipher(inlineKey).encrypt("inline", "aad"), "aad")).toBe("inline");
+    expect(() => cipher?.decrypt(new DataCipher(fileKey).encrypt("mounted", "aad"), "aad")).toThrow();
+  });
+
+  it("returns null without a key and fails closed for missing or empty key files", async () => {
+    expect(DataCipher.fromEnvironment({})).toBeNull();
+    expect(DataCipher.fromEnvironment({ CAUSEHOUND_CMK: "", CAUSEHOUND_CMK_FILE: "" })).toBeNull();
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-key-errors-"));
+    tempDirs.push(root);
+    expect(() => DataCipher.fromEnvironment({ CAUSEHOUND_CMK_FILE: path.join(root, "missing") })).toThrow();
+    const empty = path.join(root, "empty");
+    await fs.writeFile(empty, "\n", { mode: 0o600 });
+    expect(() => DataCipher.fromEnvironment({ CAUSEHOUND_CMK: "", CAUSEHOUND_CMK_FILE: empty })).toThrow("Customer-managed keys must be exactly 32 bytes");
+  });
+
   it("encrypts inbox metadata at rest and reads legacy plaintext", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-cmk-"));
     tempDirs.push(root);

@@ -2,23 +2,28 @@ import { afterEach, describe, expect, it } from "vitest";
 import path from "node:path";
 import {
   DEFAULT_PROVIDER_AVAILABILITY_TTL_MS,
+  DEFAULT_RATE_LIMIT_PER_MINUTE,
   DEFAULT_SAVANT_BASE_URL,
   DEFAULT_SAVANT_MODEL,
   DEFAULT_TENANT,
+  DEFAULT_WEBHOOK_REPLAY_TTL_MS,
   authSettings,
   isProduction,
   metricsSettings,
   notificationSettings,
   providerSettings,
   rateLimitSettings,
+  resolvedRateLimitPerMinute,
+  resolvedReplayTtlMs,
   savantSettings,
   securitySettings,
   storageSettings,
   webhookSettings
 } from "@/lib/runtime/settings";
 import { validateRuntimeSettings } from "@/lib/runtime/validate";
+import { handleMcpRequest } from "@/lib/mcp/server";
 
-const managed = ["CAUSEHOUND_TENANT_ID", "CAUSEHOUND_INBOX_TOKEN", "CAUSEHOUND_POSTGRES_URL"] as const;
+const managed = ["CAUSEHOUND_TENANT_ID", "CAUSEHOUND_INBOX_TOKEN", "CAUSEHOUND_POSTGRES_URL", "CAUSEHOUND_ROOT"] as const;
 const previous: Record<string, string | undefined> = {};
 for (const name of managed) previous[name] = process.env[name];
 afterEach(() => {
@@ -208,6 +213,75 @@ describe("runtime settings", () => {
     expect(authSettings().tenant).toBe("dynamic-tenant");
     process.env.CAUSEHOUND_TENANT_ID = "next-tenant";
     expect(authSettings().tenant).toBe("next-tenant");
+  });
+
+  it("normalizes blank settings and resolves replay and rate-limit defaults", () => {
+    expect(authSettings({ CAUSEHOUND_TENANT_ID: "" }).tenant).toBe(DEFAULT_TENANT);
+    expect(authSettings({ CAUSEHOUND_TENANT_ID: "   " }).tenant).toBe(DEFAULT_TENANT);
+    expect(authSettings({ CAUSEHOUND_TENANT_ID: " acme " }).tenant).toBe("acme");
+    expect(storageSettings({ CAUSEHOUND_ROOT: "" }).root).toBeUndefined();
+    expect(storageSettings({ CAUSEHOUND_ROOT: " /repos " }).root).toBe("/repos");
+    expect(storageSettings({ CAUSEHOUND_ROOT: "/repos", CAUSEHOUND_DEBUG_ROOT: "" }).debugRoot).toBe("/repos");
+    expect(storageSettings({ CAUSEHOUND_POSTGRES_URL: "   ", CAUSEHOUND_INBOX_DIR: "", CAUSEHOUND_JOB_DIR: " " })).toMatchObject({
+      postgresUrl: null,
+      inboxDir: path.join(process.cwd(), ".causehound", "inbox"),
+      jobDir: path.join(process.cwd(), ".causehound", "jobs")
+    });
+    expect(resolvedReplayTtlMs({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "" })).toBe(DEFAULT_WEBHOOK_REPLAY_TTL_MS);
+    expect(resolvedReplayTtlMs({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "   " })).toBe(DEFAULT_WEBHOOK_REPLAY_TTL_MS);
+    expect(resolvedReplayTtlMs({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "1234" })).toBe(1234);
+    expect(resolvedRateLimitPerMinute({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "" })).toBe(DEFAULT_RATE_LIMIT_PER_MINUTE);
+    expect(resolvedRateLimitPerMinute({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "   " })).toBe(DEFAULT_RATE_LIMIT_PER_MINUTE);
+    expect(resolvedRateLimitPerMinute({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "120" })).toBe(120);
+  });
+
+  it("rejects invalid replay TTL and rate-limit settings", () => {
+    expect(() => resolvedReplayTtlMs({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "abc" })).toThrow("CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS must be a positive integer");
+    expect(() => resolvedReplayTtlMs({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "0" })).toThrow("CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS must be a positive integer");
+    expect(() => resolvedRateLimitPerMinute({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "abc" })).toThrow("CAUSEHOUND_RATE_LIMIT_PER_MINUTE must be a positive integer");
+    expect(() => resolvedRateLimitPerMinute({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "0" })).toThrow("CAUSEHOUND_RATE_LIMIT_PER_MINUTE must be a positive integer");
+  });
+
+  it("falls back to the process working directory when CAUSEHOUND_ROOT is blank", async () => {
+    process.env.CAUSEHOUND_ROOT = "";
+    const response = await handleMcpRequest({
+      jsonrpc: "2.0",
+      id: 21,
+      method: "tools/call",
+      params: { name: "review_incident", arguments: { analysisPath: "data/demo/RC-02.json" } }
+    });
+    expect(response?.error).toBeUndefined();
+    const content = (response?.result as { content: Array<{ text: string }> }).content[0].text;
+    expect(content).toContain('"decision": "accept"');
+  });
+
+  it("requires a session secret when token or SSO login is configured", () => {
+    const secret = "x".repeat(24);
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "token" })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: "short" })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_VIEWER_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: "short" })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
+    expect(() => validateRuntimeSettings({
+      CAUSEHOUND_OIDC_ISSUER: "https://id.example",
+      CAUSEHOUND_OIDC_CLIENT_ID: "client",
+      CAUSEHOUND_OIDC_CLIENT_SECRET: "secret",
+      CAUSEHOUND_OIDC_REDIRECT_URI: "https://app.example/callback"
+    })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
+    expect(() => validateRuntimeSettings({
+      CAUSEHOUND_SAML_ENTITY_ID: "https://app.example/saml",
+      CAUSEHOUND_SAML_ACS_URL: "https://app.example/acs",
+      CAUSEHOUND_SESSION_SECRET: "short"
+    })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: secret })).not.toThrow();
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_VIEWER_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: secret })).not.toThrow();
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "   " })).not.toThrow();
+  });
+
+  it("validates replay TTL and rate-limit values through the startup validator", () => {
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "abc" })).toThrow("CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS must be a positive integer");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "0" })).toThrow("CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS must be a positive integer");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "abc" })).toThrow("CAUSEHOUND_RATE_LIMIT_PER_MINUTE must be a positive integer");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "0" })).toThrow("CAUSEHOUND_RATE_LIMIT_PER_MINUTE must be a positive integer");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_WEBHOOK_REPLAY_TTL_MS: "", CAUSEHOUND_RATE_LIMIT_PER_MINUTE: "" })).not.toThrow();
   });
 
   it("validates JSON, security and identity settings through one startup validator", () => {

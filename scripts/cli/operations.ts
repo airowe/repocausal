@@ -175,8 +175,9 @@ audit
   .command("export")
   .option("--out <file>", "write the export")
   .option("--json", "emit JSON instead of Markdown")
-  .action(async (options: { out?: string; json?: boolean }) => {
-    const entries = await collectAuditEntries();
+  .option("--tenant <tenant>", "limit export to one tenant")
+  .action(async (options: { out?: string; json?: boolean; tenant?: string }) => {
+    const entries = await collectAuditEntries(options.tenant ? { tenant: options.tenant } : undefined);
     const content = options.json ? JSON.stringify(entries, null, 2) + "\n" : auditToMarkdown(entries);
     if (options.out) {
       await fs.mkdir(path.dirname(path.resolve(options.out)), { recursive: true });

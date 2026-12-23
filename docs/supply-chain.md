@@ -20,7 +20,7 @@ The Helm deployment should reference the verified digest rather than a mutable t
 
 ## Signed evidence checkpoint
 
-`causehound audit attest --signer <name>` signs the verified evidence-ledger head with an Ed25519 key from `CAUSEHOUND_LEDGER_SIGNING_KEY`. The attestation records the entry count, head sequence, head hash and statement digest. `verifyLedgerAttestation` rejects an invalid signature or any changed statement field.
+`huse audit attest --signer <name>` signs the verified evidence-ledger head with an Ed25519 key from `CAUSEHOUND_LEDGER_SIGNING_KEY`. The attestation records the entry count, head sequence, head hash and statement digest. `verifyLedgerAttestation` rejects an invalid signature or any changed statement field.
 
 ## Release workflow
 

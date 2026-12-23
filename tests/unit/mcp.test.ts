@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { handleMcpRequest } from "@/lib/mcp/server";
+import { verifyChildEnvironment } from "@/lib/analysis/verify-patch";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { CausalMemory } from "@/lib/memory/causal-memory";
 import { IncidentAnalysisSchema } from "@/lib/contracts";
@@ -10,15 +11,21 @@ import { IncidentAnalysisSchema } from "@/lib/contracts";
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
 
+function contentText(response: Awaited<ReturnType<typeof handleMcpRequest>>): string {
+  return (response?.result as { content: Array<{ text: string }> }).content[0].text;
+}
+
 describe("Causehound MCP server", () => {
   it("initializes and lists tools", async () => {
     const init = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" });
     expect(init?.result).toMatchObject({ protocolVersion: "2024-11-05", serverInfo: { name: "causehound" } });
     const list = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     expect((list?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)).toContain("scan_repository");
+    const trace = (list?.result as { tools: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }> }).tools.find((tool) => tool.name === "trace_cross_repo_dependency");
+    expect(trace?.inputSchema.properties).not.toHaveProperty("tenant");
   });
 
-  it("runs local tools and rejects paths outside the authorized root", async () => {
+  it("runs local tools and reports path containment failures as tool errors", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-"));
     tempDirs.push(root);
     await fs.mkdir(path.join(root, "repo", "src"), { recursive: true });
@@ -28,12 +35,14 @@ describe("Causehound MCP server", () => {
       { id: "b", service: "b", tenant: "default", dependsOn: [] }
     ] }));
     const trace = await handleMcpRequest({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "trace_cross_repo_dependency", arguments: { manifestPath: "deps.json", from: "a", to: "b" } } }, root);
-    expect((trace?.result as { content: Array<{ text: string }> }).content[0].text).toContain('\"path\"');
+    expect(contentText(trace)).toContain('"path"');
     const scan = await handleMcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "scan_repository", arguments: { repositoryPath: "repo" } } }, root);
     expect(scan?.result).toMatchObject({ isError: false });
-    expect((scan?.result as { content: Array<{ text: string }> }).content[0].text).toContain("repositoryHash");
+    expect(contentText(scan)).toContain("repositoryHash");
     const outside = await handleMcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "scan_repository", arguments: { repositoryPath: "../../etc" } } }, root);
-    expect(outside?.error?.message).toContain("outside CAUSEHOUND_ROOT");
+    expect(outside?.error).toBeUndefined();
+    expect(outside?.result).toMatchObject({ isError: true });
+    expect(contentText(outside)).toContain("outside CAUSEHOUND_ROOT");
   });
 
   it("returns JSON-RPC errors for unknown methods", async () => {
@@ -52,55 +61,195 @@ describe("Causehound MCP server", () => {
     tempDirs.push(root);
     await fs.copyFile(path.join(process.cwd(), "data/demo/RC-02.json"), path.join(root, "incident.json"));
     const providers = await handleMcpRequest({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "list_providers", arguments: {} } }, root);
-    const providerText = (providers?.result as { content: Array<{ text: string }> }).content[0].text;
-    expect(providerText).toContain('"id": "local"');
+    expect(contentText(providers)).toContain('"id": "local"');
     const review = await handleMcpRequest({ jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "review_incident", arguments: { analysisPath: "incident.json" } } }, root);
-    expect((review?.result as { content: Array<{ text: string }> }).content[0].text).toContain('"decision": "accept"');
+    expect(contentText(review)).toContain('"decision": "accept"');
     const outside = await handleMcpRequest({ jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "review_incident", arguments: { analysisPath: "../outside.json" } } }, root);
-    expect(outside?.error?.message).toContain("outside CAUSEHOUND_ROOT");
+    expect(outside?.error).toBeUndefined();
+    expect(outside?.result).toMatchObject({ isError: true });
+    expect(contentText(outside)).toContain("outside CAUSEHOUND_ROOT");
   }, 30_000);
 
-  it("rejects missing or non-integer tool arguments", async () => {
+  it("verifies a patch inside the authorized root", async () => {
+    const root = process.cwd();
+    const result = await handleMcpRequest({
+      jsonrpc: "2.0",
+      id: 18,
+      method: "tools/call",
+      params: {
+        name: "verify_patch",
+        arguments: {
+          repositoryPath: "benchmarks/RC-02-cache-invalidation/repo",
+          patchPath: "benchmarks/RC-02-cache-invalidation/fix.patch",
+          runTests: true
+        }
+      }
+    }, root);
+    const payload = JSON.parse(contentText(result));
+    expect(payload).toMatchObject({
+      status: "passed",
+      patchApplied: true,
+      testsRun: true,
+      failingBefore: true,
+      passingAfter: true
+    });
+
+    const outside = await handleMcpRequest({
+      jsonrpc: "2.0",
+      id: 19,
+      method: "tools/call",
+      params: {
+        name: "verify_patch",
+        arguments: {
+          repositoryPath: "benchmarks/RC-02-cache-invalidation/repo",
+          patchPath: "../outside.patch"
+        }
+      }
+    }, root);
+    expect(outside?.error).toBeUndefined();
+    expect(outside?.result).toMatchObject({ isError: true });
+    expect(contentText(outside)).toContain("Patch path is outside CAUSEHOUND_ROOT");
+  }, 30_000);
+
+  it("verifies a reviewed patch when the MCP process cwd is an external workspace", async () => {
+    const repoRoot = process.cwd();
+    const external = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-external-"));
+    tempDirs.push(external);
+    process.chdir(external);
+    try {
+      const result = await handleMcpRequest({
+        jsonrpc: "2.0",
+        id: 20,
+        method: "tools/call",
+        params: {
+          name: "verify_patch",
+          arguments: {
+            repositoryPath: "benchmarks/RC-02-cache-invalidation/repo",
+            patchPath: "benchmarks/RC-02-cache-invalidation/fix.patch",
+            runTests: true
+          }
+        }
+      }, repoRoot);
+      const payload = JSON.parse(contentText(result));
+      expect(payload).toMatchObject({ status: "passed", patchApplied: true, testsRun: true, failingBefore: true, passingAfter: true });
+    } finally {
+      process.chdir(repoRoot);
+    }
+  }, 30_000);
+
+  it("supports applicability-only patch verification when runTests is disabled", async () => {
+    const root = process.cwd();
+    const result = await handleMcpRequest({
+      jsonrpc: "2.0",
+      id: 21,
+      method: "tools/call",
+      params: {
+        name: "verify_patch",
+        arguments: {
+          repositoryPath: "benchmarks/RC-02-cache-invalidation/repo",
+          patchPath: "benchmarks/RC-02-cache-invalidation/fix.patch",
+          runTests: false
+        }
+      }
+    }, root);
+    expect(JSON.parse(contentText(result))).toMatchObject({ status: "not-run", patchApplied: true, testsRun: false });
+  }, 30_000);
+
+  it("rejects missing or non-integer tool arguments as tool errors", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-args-"));
     tempDirs.push(root);
     await fs.writeFile(path.join(root, "file.ts"), "export const x = 1;\n");
     const missing = await handleMcpRequest({ jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "scan_repository", arguments: {} } }, root);
-    expect(missing?.error?.message).toContain("Missing string argument: repositoryPath");
+    expect(missing?.result).toMatchObject({ isError: true });
+    expect(contentText(missing)).toContain("Missing string argument: repositoryPath");
     const notDirectory = await handleMcpRequest({ jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "scan_repository", arguments: { repositoryPath: "file.ts" } } }, root);
-    expect(notDirectory?.error?.message).toContain("not a directory");
+    expect(notDirectory?.result).toMatchObject({ isError: true });
+    expect(contentText(notDirectory)).toContain("not a directory");
     const badLine = await handleMcpRequest({ jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "ownership", arguments: { repositoryPath: ".", filePath: "file.ts", startLine: 1.5, endLine: 2 } } }, root);
-    expect(badLine?.error?.message).toContain("Missing integer argument: startLine");
+    expect(badLine?.result).toMatchObject({ isError: true });
+    expect(contentText(badLine)).toContain("Missing integer argument: startLine");
   });
 
-  it("exports the audit ledger and searches tenant-scoped causal memory", async () => {
+  it("scopes audit export and causal memory to the configured tenant", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-state-"));
     tempDirs.push(root);
-    const previous = { cwd: process.cwd(), memory: process.env.CAUSEHOUND_MEMORY_FILE, tenant: process.env.CAUSEHOUND_TENANT_ID };
+    const previous = { cwd: process.cwd(), memory: process.env.CAUSEHOUND_MEMORY_FILE, ledger: process.env.CAUSEHOUND_EVIDENCE_LEDGER, inbox: process.env.CAUSEHOUND_INBOX_DIR, tenant: process.env.CAUSEHOUND_TENANT_ID };
     process.chdir(root);
     process.env.CAUSEHOUND_MEMORY_FILE = path.join(root, "memory.json");
+    process.env.CAUSEHOUND_EVIDENCE_LEDGER = path.join(root, "ledger.jsonl");
+    process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
     process.env.CAUSEHOUND_TENANT_ID = "acme";
     try {
-      await new EvidenceLedger().append({ kind: "review", actor: "admin", tenant: "acme", subject: "incident", payload: { decision: "accept" } });
+      await new EvidenceLedger().append({ kind: "review", actor: "acme-admin", tenant: "acme", subject: "acme-incident", payload: { decision: "accept" } });
+      await new EvidenceLedger().append({ kind: "review", actor: "beta-admin", tenant: "beta", subject: "beta-incident", payload: { decision: "reject" } });
       const audit = await handleMcpRequest({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "audit_export", arguments: {} } }, root);
-      const auditText = (audit?.result as { content: Array<{ text: string }> }).content[0].text;
-      expect(auditText).toContain('"entries": 1');
-      expect(auditText).toContain("review");
+      expect(audit?.result).toMatchObject({ isError: false });
+      expect(contentText(audit)).toContain('"entries": 1');
+      expect(contentText(audit)).toContain("acme-incident");
+      expect(contentText(audit)).not.toContain("beta-incident");
 
-      const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(previous.cwd, "data/demo/RC-02.json"), "utf8")));
+      const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.join(previous.cwd, "data/demo/RC-02.json"), "utf8")));
       await new CausalMemory().remember(analysis, "acme");
+      await new CausalMemory().remember(analysis, "beta");
       const memory = await handleMcpRequest({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "search_causal_memory", arguments: { query: "stale cache profile", limit: 1 } } }, root);
-      const memoryText = (memory?.result as { content: Array<{ text: string }> }).content[0].text;
-      expect(memoryText).toContain('"tenant": "acme"');
-      expect(memoryText).toContain("RC-02");
+      expect(memory?.result).toMatchObject({ isError: false });
+      expect(contentText(memory)).toContain('"tenant": "acme"');
+      expect(contentText(memory)).not.toContain('"tenant": "beta"');
     } finally {
       process.chdir(previous.cwd);
-      if (previous.memory === undefined) delete process.env.CAUSEHOUND_MEMORY_FILE; else process.env.CAUSEHOUND_MEMORY_FILE = previous.memory;
-      if (previous.tenant === undefined) delete process.env.CAUSEHOUND_TENANT_ID; else process.env.CAUSEHOUND_TENANT_ID = previous.tenant;
+      for (const [key, value] of Object.entries({
+        CAUSEHOUND_MEMORY_FILE: previous.memory,
+        CAUSEHOUND_EVIDENCE_LEDGER: previous.ledger,
+        CAUSEHOUND_INBOX_DIR: previous.inbox,
+        CAUSEHOUND_TENANT_ID: previous.tenant
+      })) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  });
+
+  it("binds cross-repository dependency tracing to the configured tenant", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-deps-"));
+    tempDirs.push(root);
+    await fs.writeFile(path.join(root, "deps.json"), JSON.stringify({ repositories: [
+      { id: "acme-svc", service: "acme", tenant: "acme", dependsOn: ["acme-lib"] },
+      { id: "acme-lib", service: "acme", tenant: "acme", dependsOn: [] },
+      { id: "beta-svc", service: "beta", tenant: "beta", dependsOn: [] }
+    ] }));
+    const previous = process.env.CAUSEHOUND_TENANT_ID;
+    process.env.CAUSEHOUND_TENANT_ID = "acme";
+    try {
+      const allowed = await handleMcpRequest({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "trace_cross_repo_dependency", arguments: { manifestPath: "deps.json", from: "acme-svc", to: "acme-lib" } } }, root);
+      expect(allowed?.result).toMatchObject({ isError: false });
+      expect(contentText(allowed)).toContain("acme-svc");
+      expect(contentText(allowed)).not.toContain("beta-svc");
+
+      const override = await handleMcpRequest({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "trace_cross_repo_dependency", arguments: { manifestPath: "deps.json", from: "acme-svc", tenant: "beta" } } }, root);
+      expect(override?.error).toBeUndefined();
+      expect(override?.result).toMatchObject({ isError: true });
+      expect(contentText(override)).toContain("CAUSEHOUND_TENANT_ID");
+      expect(contentText(override)).not.toContain("beta-svc");
+    } finally {
+      if (previous === undefined) delete process.env.CAUSEHOUND_TENANT_ID; else process.env.CAUSEHOUND_TENANT_ID = previous;
     }
   });
 
   it("returns a tool error for an unknown tool", async () => {
-    const response = await handleMcpRequest({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "missing", arguments: {} } });
-    expect(response?.error).toMatchObject({ code: -32603, message: "Unknown tool: missing" });
+    const response = await handleMcpRequest({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "missing", arguments: {} } });
+    expect(response?.error).toBeUndefined();
+    expect(response?.result).toMatchObject({ isError: true });
+    expect(contentText(response)).toContain("Unknown tool: missing");
+  });
+
+  it("keeps the verifier child environment restricted while enabling Electron Node mode", () => {
+    const env = verifyChildEnvironment("/tmp/causehound-scratch");
+    expect(env).toMatchObject({
+      NODE_ENV: "test",
+      HOME: "/tmp/causehound-scratch",
+      TMPDIR: "/tmp/causehound-scratch",
+      ELECTRON_RUN_AS_NODE: "1"
+    });
+    expect(env).not.toHaveProperty("SUBQ_API_KEY");
+    expect(env).not.toHaveProperty("CAUSEHOUND_SESSION_SECRET");
   });
 });

@@ -66,6 +66,13 @@ describe("embedded PostgreSQL incident store", () => {
       expect((await store.get(source.id, tenant))?.mergedInto).toBe(target.id);
       expect(await store.merge(source.id, target.id, "admin", tenant)).toBeNull();
       expect((await store.exportTenant(tenant)).length).toBe(2);
+      const deleted = await store.deleteTenant(tenant, "admin");
+      expect(deleted.deleted).toBe(2);
+      const archiveId = deleted.archivePath!.split("/").at(-1)!;
+      const rawArchive = await db.query<{ payload: unknown }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1", [archiveId]);
+      expect(JSON.stringify(rawArchive.rows[0].payload)).not.toContain("Encrypted target");
+      const decoded = await store.getTenantArchive(archiveId, tenant) as Array<{ title: string }>;
+      expect(decoded.map((item) => item.title).sort()).toEqual(["Encrypted source", "Encrypted target"]);
     } finally {
       await db.close();
     }

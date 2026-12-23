@@ -431,3 +431,184 @@ export const AnalysisStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), error: z.string() })
 ]);
 export type AnalysisStreamEvent = z.infer<typeof AnalysisStreamEventSchema>;
+
+export const DIRECTORY_REPORT_SCHEMA_VERSION = "causehound.directory-report.v1";
+export const DIRECTORY_PROMPT_VERSION = "causehound.directory-prompt.v1";
+
+export const DirectoryCertaintySchema = z.enum(["confirmed", "likely", "unverified"]);
+export type DirectoryCertainty = z.infer<typeof DirectoryCertaintySchema>;
+
+export const DIRECTORY_SECTION_KEYS = [
+  "inventory",
+  "architecture",
+  "behavior",
+  "data",
+  "operations",
+  "quality",
+  "security",
+  "documentation",
+  "dependencies",
+  "gaps"
+] as const;
+export const DirectorySectionKeySchema = z.enum(DIRECTORY_SECTION_KEYS);
+export type DirectorySectionKey = z.infer<typeof DirectorySectionKeySchema>;
+
+export const ModelDirectoryEvidenceSchema = z.object({
+  filePath: z.string().min(1),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  quote: z.string().min(1)
+});
+export type ModelDirectoryEvidence = z.infer<typeof ModelDirectoryEvidenceSchema>;
+
+export const ModelDirectoryFindingSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  certainty: DirectoryCertaintySchema,
+  notFound: z.boolean(),
+  howToCheck: z.string().min(1),
+  evidence: z.array(ModelDirectoryEvidenceSchema)
+});
+export type ModelDirectoryFinding = z.infer<typeof ModelDirectoryFindingSchema>;
+
+export const ModelDirectorySectionSchema = z.object({
+  summary: z.string().min(1),
+  findings: z.array(ModelDirectoryFindingSchema)
+});
+export type ModelDirectorySection = z.infer<typeof ModelDirectorySectionSchema>;
+
+export const ModelDirectoryQuestionSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  certainty: DirectoryCertaintySchema,
+  evidence: z.array(ModelDirectoryEvidenceSchema)
+});
+export type ModelDirectoryQuestion = z.infer<typeof ModelDirectoryQuestionSchema>;
+
+export const ModelDirectoryReportSchema = z.object({
+  summary: z.string().min(1),
+  questions: z.array(ModelDirectoryQuestionSchema),
+  sections: z.object({
+    inventory: ModelDirectorySectionSchema,
+    architecture: ModelDirectorySectionSchema,
+    behavior: ModelDirectorySectionSchema,
+    data: ModelDirectorySectionSchema,
+    operations: ModelDirectorySectionSchema,
+    quality: ModelDirectorySectionSchema,
+    security: ModelDirectorySectionSchema,
+    documentation: ModelDirectorySectionSchema,
+    dependencies: ModelDirectorySectionSchema,
+    gaps: ModelDirectorySectionSchema
+  })
+});
+export type ModelDirectoryReport = z.infer<typeof ModelDirectoryReportSchema>;
+
+export const DirectoryEvidenceSchema = z.object({
+  filePath: z.string().min(1),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  quote: z.string(),
+  check: z.string().min(1),
+  verified: z.boolean()
+});
+export type DirectoryEvidence = z.infer<typeof DirectoryEvidenceSchema>;
+
+export const DirectoryFindingSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  certainty: DirectoryCertaintySchema,
+  notFound: z.boolean(),
+  howToCheck: z.string().min(1),
+  evidence: z.array(DirectoryEvidenceSchema)
+});
+export type DirectoryFinding = z.infer<typeof DirectoryFindingSchema>;
+
+export const DirectorySectionSchema = z.object({
+  summary: z.string().min(1),
+  findings: z.array(DirectoryFindingSchema)
+});
+export type DirectorySection = z.infer<typeof DirectorySectionSchema>;
+
+export const DirectoryQuestionAnswerSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  certainty: DirectoryCertaintySchema,
+  evidence: z.array(DirectoryEvidenceSchema)
+});
+export type DirectoryQuestionAnswer = z.infer<typeof DirectoryQuestionAnswerSchema>;
+
+export const DirectoryFileSchema = z.object({
+  path: z.string().min(1),
+  bytes: z.number().int().nonnegative(),
+  lines: z.number().int().nonnegative(),
+  estimatedTokens: z.number().int().nonnegative(),
+  category: ContextFileSchema.shape.category,
+  sha256: z.string()
+});
+export type DirectoryFile = z.infer<typeof DirectoryFileSchema>;
+
+export const DirectoryRejectedEvidenceSchema = z.object({
+  filePath: z.string(),
+  startLine: z.number().int(),
+  endLine: z.number().int(),
+  reason: z.string()
+});
+export type DirectoryRejectedEvidence = z.infer<typeof DirectoryRejectedEvidenceSchema>;
+
+export const DirectoryVerificationSchema = z.object({
+  evidenceTotal: z.number().int().nonnegative(),
+  evidenceVerified: z.number().int().nonnegative(),
+  rejectedEvidence: z.array(DirectoryRejectedEvidenceSchema),
+  issues: z.array(z.string())
+});
+export type DirectoryVerification = z.infer<typeof DirectoryVerificationSchema>;
+
+export const DirectoryProvenanceSchema = z.object({
+  mode: ProvenanceModeSchema,
+  model: z.string(),
+  promptVersion: z.string(),
+  schemaVersion: z.string(),
+  generatedAt: z.string(),
+  responseHash: z.string(),
+  cacheKey: z.string().nullable(),
+  latencyMs: z.number().int().nonnegative().nullable(),
+  usage: UsageSchema,
+  label: z.string()
+});
+export type DirectoryProvenance = z.infer<typeof DirectoryProvenanceSchema>;
+
+export const DirectoryReportSchema = z.object({
+  id: z.string(),
+  schemaVersion: z.literal(DIRECTORY_REPORT_SCHEMA_VERSION),
+  generatedAt: z.string(),
+  directory: z.object({
+    name: z.string(),
+    repositoryHash: z.string(),
+    filesIncluded: z.number().int().nonnegative(),
+    filesExcluded: z.number().int().nonnegative(),
+    estimatedTokens: z.number().int().nonnegative(),
+    truncated: z.boolean()
+  }),
+  summary: z.string(),
+  questions: z.array(DirectoryQuestionAnswerSchema),
+  sections: z.object({
+    inventory: DirectorySectionSchema,
+    architecture: DirectorySectionSchema,
+    behavior: DirectorySectionSchema,
+    data: DirectorySectionSchema,
+    operations: DirectorySectionSchema,
+    quality: DirectorySectionSchema,
+    security: DirectorySectionSchema,
+    documentation: DirectorySectionSchema,
+    dependencies: DirectorySectionSchema,
+    gaps: DirectorySectionSchema
+  }),
+  files: z.array(DirectoryFileSchema),
+  excluded: z.array(ExcludedFileSchema),
+  verification: DirectoryVerificationSchema,
+  contextReceipt: ContextReceiptSchema,
+  provenance: DirectoryProvenanceSchema
+});
+export type DirectoryReport = z.infer<typeof DirectoryReportSchema>;

@@ -19,9 +19,10 @@ export class DataCipher {
   }
 
   static fromEnvironment(env: Record<string, string | undefined> = runtimeEnvironment()): DataCipher | null {
-    const value = env.CAUSEHOUND_CMK
-      ?? (env.CAUSEHOUND_CMK_FILE ? readFileSync(env.CAUSEHOUND_CMK_FILE, "utf8") : null);
-    if (!value) return null;
+    const inline = env.CAUSEHOUND_CMK?.trim();
+    const keyFile = env.CAUSEHOUND_CMK_FILE?.trim();
+    if (!inline && !keyFile) return null;
+    const value = inline || (keyFile ? readFileSync(keyFile, "utf8").trim() : "");
     return new DataCipher(value.split(",").map(parseKey).filter((item) => item.length > 0));
   }
 

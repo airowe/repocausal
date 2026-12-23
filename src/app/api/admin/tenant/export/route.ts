@@ -14,7 +14,7 @@ export async function GET() {
   if (!hasRole(session, "admin")) return NextResponse.json({ error: "Admin role required." }, { status: 403 });
   const store = await getIncidentStore(session.tenant);
   const bundle = await exportTenantData(session.tenant, { store });
-  const audit = (await collectAuditEntries()).filter((entry) => entry.tenant === session.tenant);
+  const audit = await collectAuditEntries({ tenant: session.tenant });
   const body = JSON.stringify({ ...bundle, audit }, null, 2);
   return new NextResponse(body, { headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="${session.tenant}-export.json"` } });
 }

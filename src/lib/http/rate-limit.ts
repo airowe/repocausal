@@ -5,7 +5,7 @@ import { getTenantPolicy } from "@/lib/tenants/policy";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { runtimeEnvironment } from "@/lib/runtime/config";
-import { rateLimitSettings, storageSettings } from "@/lib/runtime/settings";
+import { DEFAULT_RATE_LIMIT_PER_MINUTE, resolvedRateLimitPerMinute, storageSettings } from "@/lib/runtime/settings";
 
 export interface RateLimitResult { allowed: boolean; remaining: number; resetAt: number; limit: number }
 export interface RateLimiter { check(key: string, limit?: number, windowMs?: number): Promise<RateLimitResult> }
@@ -13,7 +13,7 @@ export interface RateLimiter { check(key: string, limit?: number, windowMs?: num
 export class FileRateLimiter {
   constructor(private readonly root = storageSettings().rateLimitDir, private readonly now: () => number = Date.now) {}
 
-  async check(key: string, limit = 120, windowMs = 60_000): Promise<RateLimitResult> {
+  async check(key: string, limit = DEFAULT_RATE_LIMIT_PER_MINUTE, windowMs = 60_000): Promise<RateLimitResult> {
     if (!key.trim()) throw new Error("Rate-limit key is required");
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     const file = path.join(this.root, `${sha256(key)}.json`);
@@ -53,16 +53,15 @@ export class FileRateLimiter {
 
 class PostgresRateLimiter implements RateLimiter {
   constructor(private readonly coordination: PostgresCoordination) {}
-  check(key: string, limit = 120, windowMs = 60_000): Promise<RateLimitResult> {
+  check(key: string, limit = DEFAULT_RATE_LIMIT_PER_MINUTE, windowMs = 60_000): Promise<RateLimitResult> {
     return this.coordination.checkRateLimit(key, limit, windowMs);
   }
 }
 
 export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
-  const limit = Number(rateLimitSettings().perMinute ?? 120);
-  if (!Number.isFinite(limit) || limit <= 0) return null;
   let result: RateLimitResult;
   try {
+    const limit = resolvedRateLimitPerMinute();
     result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
   } catch {
     return rateLimitUnavailable();
@@ -72,13 +71,10 @@ export async function enforceRateLimit(request: Request, scope: string): Promise
 }
 
 export async function enforceTenantRateLimit(tenant: string, scope: string): Promise<Response | null> {
-  let limit: number;
   let result: RateLimitResult;
   try {
     const policy = await getTenantPolicy(tenant);
-    const fallback = Number(rateLimitSettings().perMinute ?? 120);
-    limit = policy.webhookRateLimitPerMinute ?? fallback;
-    if (!Number.isFinite(limit) || limit <= 0) return null;
+    const limit = policy.webhookRateLimitPerMinute ?? resolvedRateLimitPerMinute();
     result = await checkRateLimit(`${scope}:tenant:${tenant}`, limit, 60_000);
   } catch {
     return rateLimitUnavailable();

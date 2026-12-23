@@ -109,7 +109,7 @@ Do not claim:
 
 ### 6. Docs and project links
 
-- Architecture, quickstart, benchmark methodology, audit report, provider gateway, MCP, DPA template and GitHub repository.
+- Architecture, quickstart, benchmark methodology, audit report, provider gateway, MCP, agent setup and prompts, DPA template and GitHub repository.
 
 ## Calls to action
 

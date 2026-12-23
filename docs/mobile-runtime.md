@@ -24,7 +24,7 @@ Symbolication requirements are explicit rather than guessed:
 | React Native / Hermes | Exact Metro/Hermes source map |
 | Flutter | `--split-debug-info` symbols |
 
-Android ProGuard class and method mappings are applied today. Hermes source maps are decoded locally and resolved before repository path matching. Native iOS symbolication uses `atos` through a validated argv runner when a binary, architecture and load address are supplied. The CLI exposes it as `causehound mobile apple-symbolicate`. Flutter stack symbolication runs through `flutter symbolize` when the matching split-debug symbols file is supplied.
+Android ProGuard class and method mappings are applied today. Hermes source maps are decoded locally and resolved before repository path matching. Native iOS symbolication uses `atos` through a validated argv runner when a binary, architecture and load address are supplied. The CLI exposes it as `huse mobile apple-symbolicate`. Flutter stack symbolication runs through `flutter symbolize` when the matching split-debug symbols file is supplied.
 
 ## Artifact quarantine
 
@@ -62,4 +62,4 @@ Crash ingestion now retrieves matching stored text artifacts by tenant, platform
 
 ## Quarantine retention
 
-Quarantined artifacts can be pruned by age through `causehound mobile quarantine-prune --days <count>`. The default comes from `CAUSEHOUND_QUARANTINE_RETENTION_DAYS` or 30 days. Pruning removes the artifact directory and metadata atomically enough for local operation; it never touches the inbox or tenant archives.
+Quarantined artifacts can be pruned by age through `huse mobile quarantine-prune --days <count>`. The default comes from `CAUSEHOUND_QUARANTINE_RETENTION_DAYS` or 30 days. Pruning removes the artifact directory and metadata atomically enough for local operation; it never touches the inbox or tenant archives.

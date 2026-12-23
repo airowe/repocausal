@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { IncidentAnalysis, ModelAnalysis, Usage } from "@/lib/contracts";
+import type { DirectoryReport, IncidentAnalysis, ModelAnalysis, ModelDirectoryReport, Usage } from "@/lib/contracts";
 import { PostgresCoordination } from "./postgres-coordination";
 import { runtimeConfig } from "@/lib/runtime/config";
 
@@ -13,8 +13,10 @@ export interface CachedAnalysisRecord {
   responseHash: string;
   latencyMs: number;
   usage: Usage;
-  modelAnalysis: ModelAnalysis;
-  incident: IncidentAnalysis | null;
+  modelAnalysis?: ModelAnalysis;
+  incident?: IncidentAnalysis | null;
+  modelDirectoryReport?: ModelDirectoryReport;
+  directoryReport?: DirectoryReport | null;
 }
 
 export interface AnalysisCache {

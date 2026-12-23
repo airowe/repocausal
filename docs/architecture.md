@@ -50,6 +50,7 @@ flowchart LR
 - Content redaction covers private keys, bearer tokens, common API key shapes, AWS access keys, assigned secret values, and URL credentials.
 - Per-file SHA-256 hashes feed a repository hash and a context manifest hash.
 - Token counts are conservative estimates. They are labeled as estimates because Savant's tokenizer is not exposed.
+- `scanSingleFile` applies the same safety checks to one explicit file for `huse analyze-dir`.
 
 ### Context packing
 
@@ -83,17 +84,25 @@ Rejected references include missing paths, absolute paths, traversal, inverted r
 
 The UI never presents an unverified path as verified evidence.
 
+### Directory analysis
+
+`src/lib/analysis/directory-analysis.ts` implements `huse analyze-dir <dir>`. It scans a directory or a single file, packs full repository context and makes one structured request (`causehound_directory_report`) for a report with all ten sections: Inventory, Architecture, Behavior, Data, Operations, Quality, Security, Documentation, Dependencies and Gaps, plus answers to any `--ask` questions.
+
+Every finding cites a file path, line range and verbatim quote. `verifyDirectoryReport` resolves citations only against included files, checks line ranges, and compares quotes verbatim (tightening a wider range to the contiguous lines that match). Missing paths, inverted or out-of-range lines and non-verbatim quotes are rejected and recorded in `verification.rejectedEvidence`. A finding or answer labeled `confirmed` or `likely` with no verified evidence is downgraded to `unverified`, and absence claims carry `notFound: true` with an explicit `Not found in repository:` statement. The report always includes a deterministic inventory of every included file and the excluded paths from the context receipt.
+
+The command shares `requestSavantStructured` with `analyzeWithSavant`, so the server-only key, strict JSON Schema output, budget reservation and error handling are identical. Reports are cached with a `directory-report` discriminator in the key. `--offline` is cache-only; a live cache miss requires `--authorize`. `--brief` shortens only the human-readable rendering, while `--json` and `--out` carry the complete report. See [Directory analysis](analyze-dir.md).
+
 ### Patch verification
 
 `verifyPatch` copies the repository into a disposable OS temporary directory, validates every diff path and applies the patch there. It runs tests only when the trees before and after the patch both match reviewed benchmark digests, and then only a fixed Vitest command. Everything else gets an applicability check. The copy is deleted afterwards.
 
-The user's working tree is never patched. Test commands never come from model output. To run your own trusted command, use `causehound env redgreen`.
+The user's working tree is never patched. Test commands never come from model output. To run your own trusted command, use `huse env redgreen`.
 
 ### Persistence
 
-`FileAnalysisCache` stores validated analyses under `.causehound/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version.
+`FileAnalysisCache` stores validated analyses under `.causehound/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version. Directory reports share the cache with a `directory-report` discriminator and include the asked questions in the key.
 
-Cached incident reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
+Cached incident and directory reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
 
 ### Incident intake
 
@@ -103,7 +112,7 @@ Intake is a staging boundary. It never calls Savant or executes repository code 
 
 ### Ownership
 
-`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `causehound ownership` only. Nothing is sent and no rollback is executed.
+`src/lib/ownership` runs `git blame` on a line range, resolves CODEOWNERS, ranks rollback candidates and drafts a notification. It is available through `huse ownership` only. Nothing is sent and no rollback is executed.
 
 ### Test environments and execution gateway
 
@@ -133,6 +142,7 @@ Judge Mode drives those views through an eight-step, sub-90-second sequence. It 
 
 - model-output schemas,
 - verified incident schemas,
+- model and verified directory report schemas,
 - evidence and causal graph shapes,
 - context receipts,
 - benchmark manifests and metrics,

@@ -30,7 +30,7 @@ export default async function AdminPage() {
   const store = await getIncidentStore(session.tenant);
   const [providers, auditEntries, incidents] = await Promise.all([
     providerAvailability.load(),
-    collectAuditEntries(),
+    collectAuditEntries({ tenant: session.tenant }),
     store.list(1_000, { tenant: session.tenant })
   ]);
   const archives = await store.listTenantArchives(session.tenant);

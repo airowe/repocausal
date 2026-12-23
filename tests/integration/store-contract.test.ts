@@ -9,6 +9,7 @@ import { IncidentInbox, type IncidentStore } from "@/lib/intake/store";
 import { PostgresIncidentStore, type SqlClient } from "@/lib/intake/postgres-store";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { DataCipher } from "@/lib/security/data-cipher";
+import { closePostgresPool, getSqlClient } from "@/lib/db/postgres";
 
 interface StoreFixture {
   tenant: string;
@@ -62,7 +63,8 @@ async function postgresFixture(cipher: DataCipher | null): Promise<StoreFixture>
 async function livePostgresFixture(cipher: DataCipher | null): Promise<StoreFixture> {
   const connectionString = process.env.CAUSEHOUND_TEST_POSTGRES_URL!;
   const pool = new Pool({ connectionString });
-  const client: SqlClient = { query: (text, values) => pool.query(text, values as unknown[]) as never };
+  const client = await getSqlClient(connectionString);
+  if (!client) throw new Error("PostgreSQL client unavailable");
   const store = new PostgresIncidentStore(client, cipher);
   await store.migrate();
   const tenant = `contract-live-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -81,6 +83,7 @@ async function livePostgresFixture(cipher: DataCipher | null): Promise<StoreFixt
       await pool.query("DELETE FROM causehound_audit_deletions WHERE tenant LIKE $1", [like]).catch(() => undefined);
       await pool.query("DELETE FROM causehound_audit_tenant_deletions WHERE tenant LIKE $1", [like]).catch(() => undefined);
       await pool.query("DELETE FROM causehound_audit_tenant_restorations WHERE tenant LIKE $1", [like]).catch(() => undefined);
+      await closePostgresPool(connectionString);
       await pool.end();
     }
   };

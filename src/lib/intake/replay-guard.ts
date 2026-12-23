@@ -2,14 +2,14 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
-import { DEFAULT_WEBHOOK_REPLAY_TTL_MS, storageSettings, webhookSettings } from "@/lib/runtime/settings";
+import { resolvedReplayTtlMs, storageSettings } from "@/lib/runtime/settings";
 
 export interface ReplayGuard { checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> }
 
 export class FileReplayGuard implements ReplayGuard {
   constructor(
     private readonly root = storageSettings().replayDir,
-    private readonly ttlMs = Number(webhookSettings().replayTtlMs ?? DEFAULT_WEBHOOK_REPLAY_TTL_MS),
+    private readonly ttlMs = resolvedReplayTtlMs(),
     private readonly now: () => number = Date.now
   ) {}
 
@@ -65,7 +65,7 @@ class PostgresReplayGuard implements ReplayGuard {
 
 export async function createReplayGuard(): Promise<ReplayGuard> {
   const { postgresUrl } = storageSettings();
-  const ttlMs = Number(webhookSettings().replayTtlMs ?? DEFAULT_WEBHOOK_REPLAY_TTL_MS);
+  const ttlMs = resolvedReplayTtlMs();
   if (!postgresUrl) return new FileReplayGuard();
   const coordination = await PostgresCoordination.fromEnvironment();
   if (!coordination) return new FileReplayGuard();

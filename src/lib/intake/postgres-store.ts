@@ -17,6 +17,7 @@ import {
   validateIncidentTags,
   type IncidentCount,
   type IncidentStore,
+  type RetentionDeletionRecord,
   type TenantArchiveSummary
 } from "./store";
 import { DataCipher } from "@/lib/security/data-cipher";
@@ -261,29 +262,21 @@ export class PostgresIncidentStore implements IncidentStore {
   }
 
   async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
-    await this.db.query("BEGIN");
-    try {
-      const selected = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC FOR UPDATE", [tenant]);
-      if (selected.rows.length === 0) {
-        await this.db.query("COMMIT");
-        return { deleted: 0, archivePath: null };
-      }
+    return this.withTransaction(async (db) => {
+      const selected = await db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC FOR UPDATE", [tenant]);
+      if (selected.rows.length === 0) return { deleted: 0, archivePath: null };
       const archiveId = randomUUID();
-      await this.db.query(
+      await db.query(
         "INSERT INTO causehound_tenant_archives (id,tenant,archived_at,actor,document_count,payload) VALUES ($1,$2,now(),$3,$4,$5::jsonb)",
         [archiveId, tenant, actor, selected.rows.length, JSON.stringify(selected.rows.map((row) => row.document))]
       );
-      await this.db.query("DELETE FROM causehound_incidents WHERE tenant=$1", [tenant]);
-      await this.db.query(
+      await db.query("DELETE FROM causehound_incidents WHERE tenant=$1", [tenant]);
+      await db.query(
         "INSERT INTO causehound_audit_tenant_deletions (tenant,actor,deleted,archive_id,deleted_at) VALUES ($1,$2,$3,$4,now())",
         [tenant, actor, selected.rows.length, archiveId]
       );
-      await this.db.query("COMMIT");
       return { deleted: selected.rows.length, archivePath: `postgres:causehound_tenant_archives/${archiveId}` };
-    } catch (error) {
-      await this.db.query("ROLLBACK");
-      throw error;
-    }
+    });
   }
 
   async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
@@ -293,26 +286,50 @@ export class PostgresIncidentStore implements IncidentStore {
 
   async getTenantArchive(id: string, tenant: string): Promise<unknown | null> {
     const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
-    return result.rows[0]?.payload ?? null;
+    const payload = result.rows[0]?.payload;
+    if (!Array.isArray(payload)) return payload ?? null;
+    return payload.map((value) => this.decode(StoredIncidentSchema.parse(value)));
   }
 
   async restoreTenantArchive(id: string, tenant: string, actor: string): Promise<{ restored: number; skipped: number } | null> {
-    const archive = await this.db.query<{ payload: StoredIncident[] }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
-    if (!archive.rows[0]) return null;
-    let restored = 0;
-    let skipped = 0;
-    for (const value of archive.rows[0].payload) {
-      const stored = StoredIncidentSchema.parse(value);
-      const incident = this.decode(stored);
-      if (incident.tenant !== tenant) { skipped += 1; continue; }
-      const inserted = await this.db.query<{ id: string }>(
-        "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
-        [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(this.encode(incident))]
-      );
-      if (inserted.rows[0]) restored += 1; else skipped += 1;
-    }
-    await this.db.query("INSERT INTO causehound_audit_tenant_restorations (tenant,actor,restored,skipped,archive_id,restored_at) VALUES ($1,$2,$3,$4,$5,now())", [tenant, actor, restored, skipped, id]);
-    return { restored, skipped };
+    return this.withTransaction(async (db) => {
+      const archive = await db.query<{ payload: StoredIncident[] }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
+      if (!archive.rows[0]) return null;
+      let restored = 0;
+      let skipped = 0;
+      for (const value of archive.rows[0].payload) {
+        const stored = StoredIncidentSchema.parse(value);
+        const incident = this.decode(stored);
+        if (incident.tenant !== tenant) { skipped += 1; continue; }
+        const inserted = await db.query<{ id: string }>(
+          "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
+          [incident.id, incident.tenant, incident.dedupeKey, incident.source, incident.status, incident.mergedInto, incident.lastSeenAt, JSON.stringify(this.encode(incident))]
+        );
+        if (inserted.rows[0]) restored += 1; else skipped += 1;
+      }
+      await db.query("INSERT INTO causehound_audit_tenant_restorations (tenant,actor,restored,skipped,archive_id,restored_at) VALUES ($1,$2,$3,$4,$5,now())", [tenant, actor, restored, skipped, id]);
+      return { restored, skipped };
+    });
+  }
+
+  async listRetentionDeletions(tenant?: string): Promise<RetentionDeletionRecord[]> {
+    const result = await this.db.query<{
+      incidentId: string; tenant: string; source: string; lastSeenAt: string | Date; deletedAt: string | Date; reason: string;
+    }>(
+      `SELECT incident_id AS "incidentId", tenant, source, last_seen_at AS "lastSeenAt", deleted_at AS "deletedAt", reason
+       FROM causehound_audit_deletions
+       WHERE ($1::text IS NULL OR tenant=$1)
+       ORDER BY deleted_at DESC`,
+      [tenant ?? null]
+    );
+    return result.rows.map((row) => ({
+      incidentId: row.incidentId,
+      tenant: row.tenant,
+      source: row.source,
+      lastSeenAt: row.lastSeenAt ? new Date(row.lastSeenAt).toISOString() : null,
+      deletedAt: new Date(row.deletedAt).toISOString(),
+      reason: row.reason
+    }));
   }
 
   async pruneTenantArchives(retentionDays: number, tenant?: string): Promise<number> {

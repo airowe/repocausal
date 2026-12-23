@@ -21,6 +21,7 @@ const EntrySchema = z.object({
 const FileSchema = z.object({ version: z.literal(1), entries: z.array(EntrySchema) });
 export type CausalMemoryEntry = z.infer<typeof EntrySchema>;
 export type CausalMemoryMatch = CausalMemoryEntry & { score: number };
+const MAX_ENTRIES_PER_TENANT = 2_000;
 
 export class CausalMemory {
   private readonly file: string;
@@ -53,7 +54,19 @@ export class CausalMemory {
     const release = await this.lock();
     try {
       const data = await this.load();
-      data.entries = [entry, ...data.entries.filter((item) => item.id !== id)].slice(0, 2_000);
+      const merged = new Map(data.entries.map((item) => [item.id, item]));
+      merged.set(entry.id, entry);
+      const byTenant = new Map<string, CausalMemoryEntry[]>();
+      for (const item of merged.values()) {
+        const list = byTenant.get(item.tenant) ?? [];
+        list.push(item);
+        byTenant.set(item.tenant, list);
+      }
+      data.entries = [...byTenant.values()].flatMap((items) =>
+        items
+          .sort((left, right) => right.rememberedAt.localeCompare(left.rememberedAt) || left.id.localeCompare(right.id))
+          .slice(0, MAX_ENTRIES_PER_TENANT)
+      );
       await this.save(data);
     } finally {
       await release();

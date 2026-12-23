@@ -82,4 +82,42 @@ describe("health routes", () => {
     expect(response.status).toBe(503);
     expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("error");
   });
+
+  it("reports a short session secret with token login as a configuration error", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-ready-"));
+    tempDirs.push(root);
+    delete process.env.CAUSEHOUND_POSTGRES_URL;
+    process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
+    process.env.CAUSEHOUND_JOB_DIR = path.join(root, "jobs");
+    process.env.CAUSEHOUND_QUARANTINE_DIR = path.join(root, "quarantine");
+    process.env.CAUSEHOUND_INBOX_TOKEN = "critical-inbox-token";
+    process.env.CAUSEHOUND_SESSION_SECRET = "short-secret";
+    const response = await READY();
+    const body = await response.json();
+    expect(response.status).toBe(503);
+    expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("error");
+    expect(JSON.stringify(body)).not.toContain("critical-inbox-token");
+    expect(JSON.stringify(body)).not.toContain("short-secret");
+  });
+
+  it("reports ready when inline CMK is blank and a mounted key file is valid", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-ready-"));
+    tempDirs.push(root);
+    const key = Buffer.alloc(32, 11).toString("base64");
+    const keyFile = path.join(root, "cmk");
+    await fs.writeFile(keyFile, `${key}\n`, { mode: 0o600 });
+    delete process.env.CAUSEHOUND_POSTGRES_URL;
+    process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
+    process.env.CAUSEHOUND_JOB_DIR = path.join(root, "jobs");
+    process.env.CAUSEHOUND_QUARANTINE_DIR = path.join(root, "quarantine");
+    process.env.CAUSEHOUND_CMK = "";
+    process.env.CAUSEHOUND_CMK_FILE = keyFile;
+    const response = await READY();
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ status: "ready" });
+    expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("ok");
+    expect(JSON.stringify(body)).not.toContain(key);
+    expect((await (await GET()).json()).customerKeyConfigured).toBe(true);
+  });
 });
