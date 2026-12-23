@@ -16,6 +16,8 @@ The `huse` command group is also available as the compatibility alias `commander
 | `huse scan <repository> [--json]` | Scan a repository and print the context receipt. |
 | `huse analyze <repository> --bug <report> [--authorize] [--offline] [--out <file>]` | Run one full-context, retrieval or counterfactual analysis and optionally write the incident JSON. |
 | `huse analyze-dir <dir> [--ask <question>]... [--authorize] [--json] [--brief] [--out <file>]` | Produce a ten-section, evidence-grounded directory report. |
+| `huse investigate <repository> --bug <report> [--authorize] [--offline] [--out <file>] [--patch-out <file>] [--run-tests --test-command <command>] [--cleanup]` | Compose analysis, local review, optional patch export and optional trusted isolated red/green verification. |
+| `huse patch export <analysis.json> --out <file>` | Extract the proposed unified diff from an incident analysis JSON. |
 | `huse verify <repository> --patch <file> [--test-command <command>]` | Apply a patch in a disposable checkout. Tests run only for reviewed benchmark snapshots. |
 | `huse ownership <repository> --analysis <file>` | Resolve blame owners, CODEOWNERS matches, rollback candidates and a notification draft. |
 | `huse review <analysis.json>` | Run the deterministic local repair review. |
@@ -31,7 +33,7 @@ The `huse` command group is also available as the compatibility alias `commander
 | `huse worker --analysis <file> [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. |
 | `huse approve <incidentId> [--tenant <tenant>]` | Approve a job waiting at the publication gate. |
 
-The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication.
+The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication. Administrators can also queue jobs from `/admin` or from an inbox incident with **Start Huse**. The web action enqueues the job; run the worker separately (`huse worker --analysis <file>`) to process it.
 
 ## Operations
 

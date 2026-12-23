@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { runInvestigation } from "@/lib/analysis/investigate";
+import { FileAnalysisCache } from "@/lib/persistence/file-store";
+import { TestEnvironmentManager } from "@/lib/environments/test-environment";
+import type { ModelAnalysis } from "@/lib/contracts";
+
+const tempDirs: string[] = [];
+afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
+
+async function fixture(): Promise<{ repo: string; cache: FileAnalysisCache; environmentRoot: string }> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-investigate-"));
+  tempDirs.push(root);
+  const repo = path.join(root, "repo");
+  await fs.mkdir(path.join(repo, "src"), { recursive: true });
+  await fs.writeFile(path.join(repo, "src", "math.ts"), "export function add(a: number, b: number) {\n  return a - b;\n}\n");
+  await fs.writeFile(path.join(repo, "src", "consumer.ts"), "import { add } from './math';\nexport const total = add(2, 3);\n");
+  return { repo, cache: new FileAnalysisCache(path.join(root, "cache")), environmentRoot: path.join(root, "environments") };
+}
+
+function modelAnalysis(): ModelAnalysis {
+  return {
+    summary: "Subtraction is used where addition is expected.",
+    rootCause: { title: "Wrong arithmetic operator", explanation: "The add function subtracts.", confidence: 0.98, filePath: "src/math.ts", startLine: 1, endLine: 3 },
+    causalChain: {
+      nodes: [
+        { id: "symptom", label: "Wrong total", kind: "symptom", summary: "The consumer receives -1.", filePath: "src/consumer.ts", startLine: 2, confidence: 0.9 },
+        { id: "root", label: "Subtraction", kind: "root-cause", summary: "The add implementation subtracts.", filePath: "src/math.ts", startLine: 2, confidence: 0.98 }
+      ],
+      edges: [{ id: "e", source: "root", target: "symptom", relation: "causes", rationale: "Wrong operation produces wrong total." }]
+    },
+    evidence: [
+      { id: "ev-1", filePath: "src/math.ts", startLine: 1, endLine: 3, kind: "source", claim: "The function returns a - b.", relevance: 1 },
+      { id: "ev-2", filePath: "src/consumer.ts", startLine: 1, endLine: 2, kind: "source", claim: "The consumer expects add.", relevance: 1 }
+    ],
+    hypotheses: [
+      { id: "h1", statement: "The operator is wrong.", confidence: 0.98, status: "supported", supportingEvidenceIds: ["ev-1"], falsificationCheck: "Change to addition.", result: "The value becomes 5." },
+      { id: "h2", statement: "The consumer passes wrong inputs.", confidence: 0.2, status: "rejected", supportingEvidenceIds: ["ev-2"], falsificationCheck: "Inspect the consumer.", result: "Inputs are 2 and 3." }
+    ],
+    patch: { summary: "Use addition.", diff: "--- a/src/math.ts\n+++ b/src/math.ts\n@@ -1,3 +1,3 @@\n export function add(a: number, b: number) {\n-  return a - b;\n+  return a + b;\n }\n", touchedFiles: ["src/math.ts"], risk: "low", rationale: "Direct repair." },
+    regressionTests: [{ name: "adds positive numbers", filePath: "src/math.test.ts", rationale: "Locks the contract." }],
+    unknowns: []
+  };
+}
+
+describe("investigation workflow", () => {
+  it("composes analysis, isolated trusted verification, review and optional cleanup", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      savant: async () => ({
+        analysis: modelAnalysis(),
+        usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+        latencyMs: 12,
+        responseHashInput: JSON.stringify(modelAnalysis()),
+        requestId: "resp_investigate"
+      })
+    });
+    expect(result.incident.verification).toMatchObject({
+      status: "passed",
+      patchApplied: true,
+      testsRun: true,
+      failingBefore: true,
+      passingAfter: true
+    });
+    expect(result.review.decision).toBe("accept");
+    expect(result.environment?.status).toBe("verified");
+    expect(await new TestEnvironmentManager(environmentRoot).get(result.environment!.id)).toBeNull();
+  }, 30_000);
+
+  it("requires both --run-tests and --test-command when executing a trusted command", async () => {
+    const { repo, cache } = await fixture();
+    await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), runTests: true }))
+      .rejects.toThrow("--run-tests requires --test-command");
+    await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), testCommand: "true" }))
+      .rejects.toThrow("--test-command requires --run-tests");
+  });
+});

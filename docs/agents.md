@@ -4,7 +4,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 
 ## What the agent can do
 
-`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with eight tools:
+`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with ten tools:
 
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
@@ -16,15 +16,17 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 | `audit_export` | none | The local hash-chained evidence ledger as Markdown. |
 | `search_causal_memory` | `query`, optional `limit` | Similar past incidents from the tenant-scoped local causal memory. |
 | `trace_cross_repo_dependency` | `manifestPath`, `from`, optional `to` | Dependency path, reverse blast radius, cycles, node count and edge count for the configured tenant. |
+| `list_analyses` | optional `limit` | Cached incident analyses owned by the configured tenant, newest first. |
+| `get_analysis` | `cacheKey` | One complete cached incident analysis owned by the configured tenant. |
 
 ### Boundaries
 
 - Every path argument must resolve inside `CAUSEHOUND_ROOT`. If that variable is unset, the server uses its process working directory. Relative paths resolve against that root, not against the caller's current directory.
 - The `analysisPath` for `review_incident`, the `patchPath` for `verify_patch` and the `manifestPath` for `trace_cross_repo_dependency` must also be inside `CAUSEHOUND_ROOT`.
-- `audit_export`, `search_causal_memory` and `trace_cross_repo_dependency` use `CAUSEHOUND_TENANT_ID`. Caller-supplied tenant overrides are rejected.
+- `audit_export`, `search_causal_memory`, `trace_cross_repo_dependency`, `list_analyses` and `get_analysis` use `CAUSEHOUND_TENANT_ID`. Caller-supplied tenant overrides are rejected. Legacy cache records without a tenant are visible only to the `default` tenant.
 - The MCP server does not call SubQ, start a new live analysis, generate a patch, publish to GitHub or GitLab, send Slack, Teams or PagerDuty notifications, mutate the inbox, or run or approve Huse jobs.
 - The MCP server does not accept arbitrary shell commands. `verify_patch` runs only the fixed benchmark Vitest command, and only when the before and after repository hashes match a reviewed benchmark snapshot.
-- Live analysis remains an explicit operator action in the web app or CLI. Use `huse analyze ... --authorize --out ...` yourself before asking an agent to review or verify the result.
+- Live analysis remains an explicit operator action in the web app or CLI. Use `huse analyze ... --authorize --out ...` or `huse investigate ... --out ...` yourself before asking an agent to review or verify the result. Saved `incident.json` files can also be opened locally in the workspace with **Open JSON**; the browser does not upload the file.
 
 ## 1. Build the local server
 
@@ -52,7 +54,7 @@ printf '%s\n' \
   | node dist/cli.js mcp serve
 ```
 
-The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the eight tools above.
+The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the ten tools above.
 
 ## 2. Choose `CAUSEHOUND_ROOT`
 
@@ -255,6 +257,16 @@ Do not apply the patch to the working tree.
 ```
 
 `verify_patch` only runs tests for reviewed benchmark snapshots. To run your own trusted command for a trusted repository, use `huse env redgreen` from the CLI and remember that the private checkout is not a sandbox. See [docs/quickstart.md](quickstart.md).
+
+
+### Discover a cached investigation
+
+```text
+Call list_analyses with limit 10.
+Show each cacheKey, caseId, title, rootCausePath, verificationStatus and createdAt.
+Then call get_analysis for the cacheKey of the investigation you want to inspect.
+Summarize its root cause, evidence and proposed patch without modifying anything.
+```
 
 ### Search causal memory for a similar incident
 

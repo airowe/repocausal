@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { FileAnalysisCache, getAnalysisCache, PostgresAnalysisCache, readJsonFile, writeJsonFile, type CachedAnalysisRecord } from "@/lib/persistence/file-store";
+import { FileAnalysisCache, analysisBelongsToTenant, getAnalysisCache, PostgresAnalysisCache, readJsonFile, writeJsonFile, type CachedAnalysisRecord } from "@/lib/persistence/file-store";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 
 const tempDirs: string[] = [];
@@ -30,6 +30,14 @@ describe("file analysis cache", () => {
     expect(await cache.list()).toHaveLength(1);
     await expect(cache.get("../escape")).rejects.toThrow("Invalid analysis cache key");
   });
+  it("binds cached analyses to a tenant and treats legacy tenantless records as default-only", () => {
+    const base = record("a".repeat(64), "2026-12-23T00:00:00Z");
+    expect(analysisBelongsToTenant({ ...base, tenant: "acme" }, "acme")).toBe(true);
+    expect(analysisBelongsToTenant({ ...base, tenant: "acme" }, "beta")).toBe(false);
+    expect(analysisBelongsToTenant(base, "default")).toBe(true);
+    expect(analysisBelongsToTenant(base, "acme")).toBe(false);
+  });
+
 });
 
 describe("PostgreSQL analysis cache", () => {

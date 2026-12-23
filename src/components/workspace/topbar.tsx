@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Command, Github, Inbox, Menu, Network, Play, Plus, ScanSearch, ServerCog, X } from "lucide-react";
+import { BarChart3, Command, FolderOpen, Github, Inbox, Menu, Network, Play, Plus, ScanSearch, ServerCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 
-export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () => void; onLive: () => void }) {
+export function Topbar({ onJudge, onLive, onOpenAnalysis, model }: { model: string; onJudge: () => void; onLive: () => void; onOpenAnalysis: () => void }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDivElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -61,6 +61,9 @@ export function Topbar({ onJudge, onLive, model }: { model: string; onJudge: () 
 
       <div className="flex items-center gap-2">
         <Badge variant="outline" className="hidden sm:inline-flex">{model}</Badge>
+        <Button variant="ghost" size="sm" aria-label="Open JSON" onClick={onOpenAnalysis}>
+          <FolderOpen /> <span className="hidden sm:inline">Open JSON</span>
+        </Button>
         <Button variant="ghost" size="sm" aria-label="New analysis" onClick={onLive}>
           <Plus /> <span className="hidden sm:inline">New analysis</span>
         </Button>

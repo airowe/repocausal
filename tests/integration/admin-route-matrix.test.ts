@@ -104,6 +104,14 @@ describe("admin route behavior matrix", () => {
 
     expect((await policyPut(request("/api/admin/tenant-policy", "PUT", { retentionDays: 0 }))).status).toBe(400);
     expect((await huseControlPut(request("/api/admin/huse/control", "PUT", {}))).status).toBe(400);
+    const malformed = () => new Request("http://localhost/api/admin/huse/control", {
+      method: "PUT",
+      headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost" },
+      body: "{"
+    });
+    expect((await huseControlPut(malformed())).status).toBe(400);
+    expect((await policyPut(malformed())).status).toBe(400);
+    expect((await teamMapPut(malformed())).status).toBe(400);
   });
 
   it("approves, cancels and retries only the caller's tenant jobs", async () => {

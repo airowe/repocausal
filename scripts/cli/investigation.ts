@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Command } from "commander";
 import { AnalysisModeSchema, IncidentAnalysisSchema, type AnalysisMode } from "../../src/lib/contracts";
 import { analyzeRepository } from "../../src/lib/analysis/analysis-service";
+import { runInvestigation } from "../../src/lib/analysis/investigate";
 import { analyzeDirectory } from "../../src/lib/analysis/directory-analysis";
 import { renderDirectoryReportText } from "../../src/lib/export/directory-report-text";
 import { scanRepository } from "../../src/lib/ingestion/scan-repository";
@@ -125,6 +126,75 @@ program
       return;
     }
     console.log(renderDirectoryReportText(result.report, { brief: Boolean(options.brief) }));
+  });
+
+program
+  .command("investigate")
+  .description("Run scan, analysis, review, optional patch export and optional trusted red/green verification")
+  .argument("<repository>", "repository path")
+  .requiredOption("--bug <report>", "bug report, failing test, or incident description")
+  .option("--mode <mode>", "full-context, retrieval, or counterfactual", "full-context")
+  .option("--omit <file>", "repository-relative path to omit in counterfactual mode")
+  .option("--offline", "replay from cache only")
+  .option("--authorize", "authorize sending the packed repository to SubQ")
+  .option("--out <file>", "write the incident analysis JSON")
+  .option("--patch-out <file>", "write the proposed unified diff")
+  .option("--run-tests", "run the supplied trusted test command in an isolated checkout")
+  .option("--test-command <command>", "trusted test command for --run-tests")
+  .option("--verify-timeout <ms>", "test command timeout in milliseconds", "120000")
+  .option("--cleanup", "destroy the isolated test environment after verification")
+  .option("--json", "print the complete result as JSON")
+  .action(async (repository: string, options: {
+    bug: string;
+    mode: string;
+    omit?: string;
+    offline?: boolean;
+    authorize?: boolean;
+    out?: string;
+    patchOut?: string;
+    runTests?: boolean;
+    testCommand?: string;
+    verifyTimeout: string;
+    cleanup?: boolean;
+    json?: boolean;
+  }) => {
+    const verifyTimeoutMs = Number(options.verifyTimeout);
+    if (!Number.isFinite(verifyTimeoutMs) || verifyTimeoutMs < 1) throw Error("--verify-timeout must be a positive number");
+    const result = await runInvestigation({
+      repositoryPath: repository,
+      bugReport: options.bug,
+      mode: AnalysisModeSchema.parse(options.mode),
+      omitPaths: options.omit ? [options.omit] : [],
+      offline: Boolean(options.offline),
+      authorizeRemoteAnalysis: Boolean(options.authorize),
+      runTests: Boolean(options.runTests),
+      testCommand: options.testCommand,
+      verifyTimeoutMs,
+      cleanup: Boolean(options.cleanup)
+    });
+    if (options.patchOut) {
+      if (!result.incident.patch.diff.trim()) throw Error("The analysis produced no patch to export");
+      const target = path.resolve(options.patchOut);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, result.incident.patch.diff.endsWith("\n") ? result.incident.patch.diff : `${result.incident.patch.diff}\n`, { mode: 0o600 });
+    }
+    if (options.out) {
+      const target = path.resolve(options.out);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, `${JSON.stringify(result.incident, null, 2)}\n`, "utf8");
+    }
+    if (options.json) {
+      console.log(JSON.stringify({ incident: result.incident, review: result.review, environment: result.environment, cacheHit: result.cacheHit, cacheKey: result.cacheKey }, null, 2));
+    } else {
+      console.log(`${result.incident.caseId ?? result.incident.id}: ${result.incident.title}`);
+      console.log(`Root cause: ${result.incident.rootCause.filePath}:${result.incident.rootCause.startLine}-${result.incident.rootCause.endLine}`);
+      console.log(`Evidence verified: ${result.incident.evidence.length}`);
+      console.log(`Review: ${result.review.decision.toUpperCase()} · risk ${result.review.riskScore}/100 · confidence ${(result.review.confidence * 100).toFixed(0)}%`);
+      if (options.patchOut) console.log(`Patch: ${options.patchOut}`);
+      if (result.incident.verification) console.log(`Verification: ${result.incident.verification.status}`);
+      if (result.environment) console.log(`Environment: ${result.environment.id} (${result.environment.status})${options.cleanup ? " · cleaned up" : ""}`);
+    }
+    if (result.review.decision === "reject" || (result.incident.verification && result.incident.verification.status !== "passed")) process.exitCode = 1;
   });
 
 program
@@ -339,4 +409,20 @@ program
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
     console.log(`${analysis.title}\n${analysis.summary}\n\nRoot cause: ${analysis.rootCause.filePath}:${analysis.rootCause.startLine}\nEvidence: ${analysis.evidence.length} verified references\nMode: ${analysis.provenance.mode} (${analysis.provenance.label})`);
   });
+const patch = program.command("patch").description("Extract and inspect proposed repair diffs");
+
+patch
+  .command("export")
+  .description("Write the proposed unified diff from an incident analysis JSON")
+  .argument("<analysis>", "incident analysis JSON")
+  .requiredOption("--out <file>", "output unified diff path")
+  .action(async (analysisPath: string, options: { out: string }) => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
+    if (!analysis.patch.diff.trim()) throw Error("The analysis has no proposed patch to export");
+    const target = path.resolve(options.out);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, analysis.patch.diff.endsWith("\n") ? analysis.patch.diff : `${analysis.patch.diff}\n`, { mode: 0o600 });
+    console.log(`Wrote patch for ${analysis.patch.touchedFiles.length} file(s) to ${options.out}`);
+  });
+
 }

@@ -13,6 +13,7 @@ import { loadTeamMap, saveTeamMap } from "@/lib/auth/team-map";
 import { getTenantPolicy, saveTenantPolicy } from "@/lib/tenants/policy";
 import { deleteTenantData, exportTenantData } from "@/lib/tenants/data-lifecycle";
 import { IncidentAnalysisSchema } from "@/lib/contracts";
+import { FileAnalysisCache } from "@/lib/persistence/file-store";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -27,6 +28,13 @@ describe("tenant data lifecycle", () => {
     const ledger = new EvidenceLedger(path.join(root, "ledger.jsonl"));
     const queue = new FileJobQueue(path.join(root, "jobs"));
     const controlFile = path.join(root, "jobs", "control.json");
+    const cache = new FileAnalysisCache(path.join(root, "cache"));
+    const cacheRecord = (cacheKey: string, tenant: string) => ({
+      cacheKey, tenant, createdAt: new Date().toISOString(), model: "m", promptVersion: "p", schemaVersion: "s", responseHash: "r", latencyMs: 1,
+      usage: { inputTokens: 1, outputTokens: 1, reasoningTokens: 0, cachedTokens: 0 }, modelAnalysis: null as never, incident: null
+    });
+    await cache.set(cacheRecord("a".repeat(64), "acme"));
+    await cache.set(cacheRecord("b".repeat(64), "other"));
 
     await inbox.ingest(normalizeIncident("generic", { id: "acme", title: "Acme incident" }), {}, "acme");
     await inbox.ingest(normalizeIncident("generic", { id: "other", title: "Other incident" }), {}, "other");
@@ -45,19 +53,21 @@ describe("tenant data lifecycle", () => {
     await saveTenantPolicy("acme", { retentionDays: 30 }, "admin", root);
     await saveTenantPolicy("other", { retentionDays: 60 }, "admin", root);
 
-    const bundle = await exportTenantData("acme", { root, store: inbox, queue, quarantine, memory, ledger, controlFile });
+    const bundle = await exportTenantData("acme", { root, store: inbox, queue, quarantine, memory, ledger, controlFile, cache });
     expect(bundle.stores.incidents).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.artifacts).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.causalMemory).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.evidenceLedger).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.teamMap).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.jobs).toMatchObject({ status: "exported", records: 1 });
+    expect(bundle.stores.analysisCache).toMatchObject({ status: "exported", records: 1 });
 
-    const report = await deleteTenantData("acme", "admin@example.com", { root, store: inbox, queue, quarantine, memory, ledger, controlFile });
+    const report = await deleteTenantData("acme", "admin@example.com", { root, store: inbox, queue, quarantine, memory, ledger, controlFile, cache });
     expect(report.stores.incidents).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.artifacts).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.causalMemory).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.jobs).toMatchObject({ status: "deleted", records: 1 });
+    expect(report.stores.analysisCache).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.evidenceLedger).toMatchObject({ status: "retained", records: 1 });
 
     expect(await inbox.exportTenant("acme")).toHaveLength(0);
@@ -72,6 +82,7 @@ describe("tenant data lifecycle", () => {
     expect((await getTenantPolicy("other", root)).retentionDays).toBe(60);
     expect(await queue.exportTenant("acme")).toHaveLength(0);
     expect(await queue.exportTenant("other")).toHaveLength(1);
+    expect((await cache.list()).map((record) => record.tenant)).toEqual(["other"]);
     expect((await getQueueControl("acme", controlFile)).paused).toBe(false);
     expect((await getQueueControl("other", controlFile)).paused).toBe(true);
   });

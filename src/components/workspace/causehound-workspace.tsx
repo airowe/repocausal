@@ -26,6 +26,7 @@ import { CausalPathPanel } from "@/components/graph/causal-path-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildJudgeSteps, isWorkspaceTab, JudgeMode, type JudgeStep, type WorkspaceTab } from "@/components/judge/judge-mode";
 import { buildIncidentMarkdown } from "@/lib/export/incident-markdown";
+import { parseLocalAnalysis } from "@/lib/analysis/local-analysis";
 
 const SourceViewer = dynamic(() => import("@/components/inspector/source-viewer").then((mod) => mod.SourceViewer), {
   loading: () => <PanelLoading label="source viewer" />
@@ -69,13 +70,35 @@ export function CausehoundWorkspace({ dataset, initialState, initialIntake }: { 
   const [judgeOpen, setJudgeOpen] = useState(false);
   const [judgeReveal, setJudgeReveal] = useState<number | undefined>(undefined);
   const [liveOpen, setLiveOpen] = useState(false);
+  const [variant, setVariant] = useState<IncidentAnalysis | null>(null);
   const liveReturnFocusRef = useRef<HTMLElement | null>(null);
+  const localFileRef = useRef<HTMLInputElement>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const openLive = useCallback(() => {
     liveReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setLiveOpen(true);
   }, []);
+  async function openLocalAnalysis(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setOpenError(null);
+    try {
+      if (file.size > 20_000_000) throw new Error("Analysis JSON exceeds 20 MB.");
+      const analysis = parseLocalAnalysis(await file.text());
+      setInvestigations((items) => [...items, { analysis, sources: {}, manifest: null, retrievalPaths: [] }]);
+      setSelectedIndex(investigations.length);
+      setVariant(null);
+      setActiveTab("graph");
+      setSelectedEvidenceId(analysis.evidence[0]?.id ?? null);
+      setSelectedFilePath(analysis.rootCause.filePath);
+      setSelectedNodeId(null);
+      setJudgeReveal(undefined);
+    } catch (error) {
+      setOpenError(error instanceof Error ? `Could not open analysis: ${error.message}` : "Could not open analysis.");
+    }
+  }
 
-  const [variant, setVariant] = useState<IncidentAnalysis | null>(null);
   const base = investigations[selectedIndex] ?? investigations[0];
   const current = variant && variant.caseId === base?.analysis.caseId && !judgeOpen ? { ...base, analysis: variant } : base;
   const analysis = current?.analysis;
@@ -214,7 +237,14 @@ export function CausehoundWorkspace({ dataset, initialState, initialIntake }: { 
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas lg:h-screen lg:overflow-hidden">
-      <Topbar model={analysis.provenance.mode === "fixture" ? "Offline fixture" : analysis.provenance.model} onJudge={openJudge} onLive={openLive} />
+      <Topbar model={analysis.provenance.mode === "fixture" ? "Offline fixture" : analysis.provenance.model} onJudge={openJudge} onLive={openLive} onOpenAnalysis={() => localFileRef.current?.click()} />
+      <input ref={localFileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Open incident analysis JSON" onChange={openLocalAnalysis} />
+      {openError && (
+        <div role="alert" className="flex items-center justify-between gap-2 border-b border-red/25 bg-red/[0.06] px-3 py-1.5 text-[10px] text-red">
+          <span>{openError}</span>
+          <button type="button" aria-label="Dismiss analysis import error" onClick={() => setOpenError(null)} className="rounded px-1 text-red hover:bg-red/10">×</button>
+        </div>
+      )}
       <IncidentHeader
         investigations={investigations.map((item,i) => i === selectedIndex ? current : item)}
         selectedIndex={selectedIndex}

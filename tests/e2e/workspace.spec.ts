@@ -346,6 +346,22 @@ test("HTTP authorization matrix rejects anonymous and viewer mutations and accep
   expect(wrongTenant.status()).toBe(403);
 });
 
+
+test("opens a local incident analysis JSON in the workspace", async ({ page }) => {
+  await page.goto("/");
+  const fsp = await import("node:fs/promises");
+  const analysis = JSON.parse(await fsp.readFile("data/demo/RC-02.json", "utf8"));
+  analysis.caseId = "LOCAL-99";
+  analysis.title = "Imported local analysis";
+  await page.locator('input[aria-label="Open incident analysis JSON"]').setInputFiles({
+    name: "incident.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(analysis))
+  });
+  await expect(page.getByRole("heading", { name: "Imported local analysis" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "LOCAL-99" })).toBeVisible();
+});
+
 test("incident inbox requires login and supports the incident lifecycle", async ({ page, request }) => {
   test.slow();
   const inboxDir = ".causehound/e2e-inbox";
@@ -392,6 +408,8 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.getByRole("button", { name: "Unlock inbox" }).click();
     await expect(page.getByText("Incident inbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
+    await page.getByRole("button", { name: "Start Huse" }).click();
+    await expect(page.getByText(/Huse job .* queued\./)).toBeVisible();
     await page.getByRole("button", { name: "Acknowledge incident" }).click();
     await expect(page.getByText("Acknowledged", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "investigating", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -416,6 +434,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await page.goto("/admin");
     await expect(page.getByText("Tenant administration")).toBeVisible();
     await expect(page.getByText("First-run checklist")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Start Huse" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse queue control" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse approvals" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Huse activity" })).toBeVisible();

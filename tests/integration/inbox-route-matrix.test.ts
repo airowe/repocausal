@@ -66,6 +66,12 @@ describe("inbox route behavior matrix", () => {
     expect((await updateIncident(request(`/api/inbox/${acmeFirstId}`, "PATCH", { status: "triaged" }), { params: Promise.resolve({ id: acmeFirstId }) })).status).toBe(403);
 
     mocks.getSession.mockResolvedValue(sessions.responder);
+    const malformed = new Request(`http://localhost/api/inbox/${acmeFirstId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost" },
+      body: "{"
+    });
+    expect((await updateIncident(malformed, { params: Promise.resolve({ id: acmeFirstId }) })).status).toBe(400);
     const updated = await updateIncident(request(`/api/inbox/${acmeFirstId}`, "PATCH", { status: "triaged", severity: "critical" }), { params: Promise.resolve({ id: acmeFirstId }) });
     expect(updated.status).toBe(200);
     expect(await updated.json()).toMatchObject({ incident: { id: acmeFirstId, tenant: "acme", status: "triaged", severity: "critical" } });
@@ -105,6 +111,8 @@ describe("inbox route behavior matrix", () => {
     mocks.getSession.mockResolvedValue(sessions.responder);
 
     expect((await split(request(`/api/inbox/${acmeFirstId}/split`, "POST", {}), { params: Promise.resolve({ id: acmeFirstId }) })).status).toBe(400);
+    expect((await split(new Request(`http://localhost/api/inbox/${acmeFirstId}/split`, { method: "POST", headers: { origin: "http://localhost", host: "localhost" }, body: "{" }), { params: Promise.resolve({ id: acmeFirstId }) })).status).toBe(400);
+    expect((await merge(new Request("http://localhost/api/inbox/merge", { method: "POST", headers: { origin: "http://localhost", host: "localhost" }, body: "{" }))).status).toBe(400);
     expect((await split(request(`/api/inbox/${betaId}/split`, "POST", { eventIds: ["x"] }), { params: Promise.resolve({ id: betaId }) })).status).toBe(404);
     const splitResponse = await split(request(`/api/inbox/${acmeFirstId}/split`, "POST", { eventIds: [before!.events[1].id] }), { params: Promise.resolve({ id: acmeFirstId }) });
     expect(splitResponse.status).toBe(200);

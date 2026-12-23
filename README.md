@@ -69,6 +69,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - Shareable replay links for the case, workspace tab, and selected evidence.
 - Markdown and JSON incident exports, including the review, context delta, repair tournament, and context receipt.
 - Offline Judge Mode and a 750,300-token real-world scale replay.
+- Local incident JSON import in the workspace through **Open JSON** (read in the browser, no upload).
 
 ### Integrations and operations
 
@@ -77,7 +78,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
 - Ownership lookup from the CLI for git blame, CODEOWNERS, rollback candidates, and a notification draft.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
-- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search and cross-repository dependency tracing. See [Agent setup and prompt recipes](docs/agents.md).
+- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search, cross-repository dependency tracing and cached-analysis discovery. See [Agent setup and prompt recipes](docs/agents.md).
 - Minimal VS Code extension that registers the local MCP server through VS Code's MCP provider API and opens the local investigation surfaces.
 
 ## Measured five-case comparison
@@ -125,7 +126,7 @@ Use `--offline` in place of `--authorize` for a cache-only run. For local browse
 
 ### Connect a coding agent
 
-The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
+The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, cached-analysis discovery, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
 
 ```sh
 pnpm build:cli

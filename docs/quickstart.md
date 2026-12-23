@@ -49,10 +49,39 @@ Export Markdown or JSON from the workspace. Keep the context receipt and verific
 ## Next step with a real bug
 
 1. Send or import the incident through the authenticated inbox.
-2. Open **Investigate** and confirm the repository path is inside `CAUSEHOUND_ROOT`.
-3. Authorize the remote analysis only after reviewing what will be sent.
-4. Inspect evidence and alternatives before the patch.
-5. Run the repair in an isolated environment.
-6. Export the investigation and review the branch or PR.
+2. Open **Investigate** and confirm the repository path is inside `CAUSEHOUND_ROOT`, or run the CLI directly:
 
-See [deployment](deployment.md) for production configuration, [integrations](integrations.md) for webhook sources and [agent setup and prompt recipes](agents.md) for MCP clients.
+```sh
+pnpm build:cli
+node dist/cli.js analyze ./my-project \
+  --bug "Profile returns the old email after a successful update" \
+  --authorize --out incident.json
+node dist/cli.js review incident.json
+node dist/cli.js patch export incident.json --out fix.patch
+node dist/cli.js env redgreen ./my-project \
+  --patch fix.patch \
+  --test-command 'pnpm test' \
+  --cleanup
+```
+
+Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox.
+
+The same loop can run as one command:
+
+```sh
+node dist/cli.js investigate ./my-project \
+  --bug "Profile returns the old email after a successful update" \
+  --authorize \
+  --out incident.json \
+  --patch-out fix.patch \
+  --run-tests \
+  --test-command 'pnpm test' \
+  --cleanup
+```
+
+`--run-tests` requires `--test-command`, and `--test-command` requires `--run-tests`. The analysis step remains an explicit operator decision. Inspect evidence and alternatives before trusting the patch.
+
+3. Open a saved `incident.json` in the workspace with **Open JSON**. The browser reads the file locally and does not upload it. Cached analyses can also be discovered by agents with the read-only MCP `list_analyses` and `get_analysis` tools.
+4. Export the investigation and review the branch or PR.
+
+See [CLI reference](cli.md), [deployment](deployment.md), [integrations](integrations.md) and [agent setup and prompt recipes](agents.md).

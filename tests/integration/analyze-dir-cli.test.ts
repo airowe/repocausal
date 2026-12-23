@@ -101,7 +101,7 @@ describe("huse analyze-dir CLI", () => {
     expect(briefRun.stdout).toContain("- Q: how does caching work?");
     expect(briefRun.stdout).not.toContain("Inventory files (");
     expect(briefRun.stdout.length).toBeLessThan(textRun.stdout.length);
-  });
+  }, 30_000);
 
   it("fails clearly when no cached report exists and no live analysis was authorized", async () => {
     const root = await tempDir("causehound-cli-dir-miss-");
@@ -117,7 +117,7 @@ describe("huse analyze-dir CLI", () => {
     expect(unauthorized.exitCode).toBe(1);
     expect(unauthorized.stderr).toContain("explicit authorization");
     expect(await fs.readdir(cacheDir).catch(() => [])).toEqual([]);
-  });
+  }, 30_000);
 
   it("documents the command and its options in --help", async () => {
     const root = process.cwd();

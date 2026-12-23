@@ -121,14 +121,15 @@ Provider availability probes run local CLI checks and are shared by `/api/metric
 
 ## Audit export
 
-The CLI exports status history and retention deletions.
+The CLI exports status history, retention deletions and evidence-ledger entries from the active store. Use `--tenant <tenant>` to scope an operator export.
 
 ```bash
 pnpm cli audit export --out audit.md
 pnpm cli audit export --json --out audit.json
+pnpm cli audit export --tenant acme --out acme-audit.md
 ```
 
-The inbox is stored under `CAUSEHOUND_INBOX_DIR`. The audit file is `audit/deletions.jsonl` under the same root.
+In filesystem mode the inbox is stored under `CAUSEHOUND_INBOX_DIR` and retention deletions are written to `audit/deletions.jsonl` under the same root. With PostgreSQL, incident history and `causehound_audit_deletions` are read from the database.
 
 ## Security record retention
 
@@ -201,7 +202,7 @@ The live PostgreSQL tests are opt-in through `CAUSEHOUND_TEST_POSTGRES_URL`. Fak
 
 ## Tenant data controls
 
-Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs and queue control. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator runs `huse audit prune --days <count>` under its audit-retention policy. The local analysis cache has no tenant attribution and is reported as unsupported rather than guessed.
+Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs, queue control and tenant-attributed analysis cache records. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator runs `huse audit prune --days <count>` under its audit-retention policy. Legacy analysis cache records without tenant attribution are left untouched rather than guessed.
 
 ## Regional tenant routing
 

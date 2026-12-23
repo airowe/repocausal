@@ -438,6 +438,16 @@ export class PostgresCoordination {
     return result.rows.map((row) => row.record);
   }
 
+  async exportAnalysisCacheTenant(tenant: string): Promise<unknown[]> {
+    const result = await this.db.query<{ record: unknown }>("SELECT record FROM causehound_analysis_cache WHERE record->>'tenant'=$1 ORDER BY created_at DESC", [tenant]);
+    return result.rows.map((row) => row.record);
+  }
+
+  async deleteAnalysisCacheTenant(tenant: string): Promise<number> {
+    const result = await this.db.query<{ cache_key: string }>("DELETE FROM causehound_analysis_cache WHERE record->>'tenant'=$1 RETURNING cache_key", [tenant]);
+    return result.rows.length;
+  }
+
   async putArtifact(input: PostgresArtifactMetadata & { content: Buffer }): Promise<PostgresArtifactMetadata> {
     await this.db.query(
       `INSERT INTO causehound_artifacts (tenant,id,filename,bytes,kind,media_type,source,quarantined_at,digest,labels,content)

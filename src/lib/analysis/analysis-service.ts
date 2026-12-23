@@ -1,16 +1,17 @@
 import { redactSecrets } from "@/lib/ingestion/redact";
-import { savantSettings } from "@/lib/runtime/settings";
+import { authSettings, savantSettings } from "@/lib/runtime/settings";
 import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
-import { getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
+import { analysisBelongsToTenant, getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
 import { analyzeWithSavant, type SavantResult } from "./savant-client";
 import { verifyModelAnalysis } from "./verify-analysis";
 import { verifyPatch } from "./verify-patch";
 
 export interface AnalyzeRepositoryOptions {
   repositoryPath: string;
+  tenant?: string;
   bugReport: string;
   mode?: AnalysisMode;
   offline?: boolean;
@@ -38,6 +39,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
   const progress = (stage: AnalysisProgress["stage"], message: string) => options.onProgress?.({ stage, message, at: new Date().toISOString() });
   const bugReport = redactSecrets(options.bugReport).content;
   const mode = options.mode ?? "full-context";
+  const tenant = options.tenant?.trim() || authSettings().tenant;
   const model = savantSettings().model;
   progress("scan", "Scanning and filtering the repository");
   const scan = await scanRepository(options.repositoryPath);
@@ -59,13 +61,15 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     packingStrategy: packed.receipt.packingStrategy,
     bugReport,
     mode,
+    ...(tenant === "default" ? {} : { tenant }),
     model,
     promptVersion: PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION
   }));
   const cache = options.cache ?? await getAnalysisCache();
   progress("cache-check", "Checking the analysis cache");
-  const cached = await cache.get(cacheKey);
+  const found = await cache.get(cacheKey);
+  const cached = found && analysisBelongsToTenant(found, tenant) ? found : null;
   if (cached?.incident) {
     const replay = IncidentAnalysisSchema.parse(cached.incident);
     if (replay.provenance.cacheKey !== cacheKey || replay.provenance.responseHash !== cached.responseHash ||
@@ -163,6 +167,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
   await cache.set({
     cacheKey,
     createdAt: new Date().toISOString(),
+    tenant,
     model,
     promptVersion: PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION,

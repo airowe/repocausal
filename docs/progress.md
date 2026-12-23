@@ -1729,3 +1729,23 @@ Verification on the final tree:
 | `pnpm test:e2e` | 28 passed |
 | `pnpm build:cli` | Passed, `dist/cli.js` 395.3 kb |
 | Bundled CLI help and MCP stdio smoke | Passed, 8 tools returned |
+
+## Direction findings implementation
+
+- Real-bug loop: added `huse investigate` (`src/lib/analysis/investigate.ts` and `scripts/cli/investigation.ts`) to compose analysis, local review, optional patch export, and optional explicitly requested isolated red/green verification (`--run-tests` requires `--test-command`). Added `huse patch export <incident.json> --out <file>`. The workspace now has **Open JSON**, which reads a local incident analysis file in the browser without uploading it (`src/lib/analysis/local-analysis.ts`). Documented the full workflow in `docs/quickstart.md` and `docs/cli.md`.
+- MCP cached-analysis discovery: cache records now carry an optional `tenant`, non-default cache keys include the tenant, and cache reads reject cross-tenant records while treating legacy tenantless records as default-tenant only (`src/lib/analysis/analysis-service.ts`, `src/lib/persistence/file-store.ts`). Added read-only `list_analyses` and `get_analysis` MCP tools (`src/lib/mcp/server.ts`). Tenant export and deletion now include tenant-attributed cache records (`src/lib/tenants/data-lifecycle.ts`). Updated `docs/agents.md`, `docs/mcp.md` and the CI tool-count smoke check to ten tools.
+- Actionable first-run setup: moved setup check construction into `src/lib/runtime/setup-checks.ts` and made each recommended check show the exact environment variable, example command and documentation link in `src/components/admin/setup-checklist.tsx`.
+- Huse start path: added authenticated, same-origin, admin-only `POST /api/admin/huse/start` with tenant checks and optional `CAUSEHOUND_ROOT`-contained analysis path (`src/app/api/admin/huse/start/route.ts`), an admin form (`src/components/admin/huse-start.tsx`), and a **Start Huse** action on inbox incidents for admins (`src/components/inbox/inbox-client.tsx`). Documented that the web action queues work while `huse worker` must run separately.
+- Tests added or extended: `tests/unit/local-analysis.test.ts`, `tests/unit/setup-checks.test.ts`, `tests/integration/investigate.test.ts`, `tests/integration/patch-export-cli.test.ts`, `tests/integration/huse-start-route.test.ts`, `tests/unit/mcp.test.ts`, `tests/unit/cache.test.ts`, `tests/integration/tenant-lifecycle.test.ts`, and Playwright coverage for local JSON import and the admin/inbox Huse start controls. The E2E web server now uses a dedicated cleared rate-limit directory so repeated runs are deterministic.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test:coverage` | 519 passed, 8 skipped; 88.86% statements, 77.15% branches, 91.34% functions, 95.34% lines |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm build:cli` | Passed, `dist/cli.js` 405.2 kb |
+| Bundled CLI MCP stdio smoke | Passed, ten tools returned |

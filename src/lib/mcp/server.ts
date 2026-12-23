@@ -6,6 +6,7 @@ import { IncidentAnalysisSchema } from "@/lib/contracts";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
+import { analysisBelongsToTenant, getAnalysisCache } from "@/lib/persistence/file-store";
 import { BENCHMARK_TEST_COMMAND, verifyPatch } from "@/lib/analysis/verify-patch";
 import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
@@ -24,7 +25,9 @@ const TOOLS = [
   { name: "ownership", description: "Blame a file range, resolve CODEOWNERS and draft rollback candidates.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, filePath: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["repositoryPath", "filePath", "startLine", "endLine"], additionalProperties: false } },
   { name: "audit_export", description: "Export the configured tenant's local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } },
-  { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } }
+  { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } },
+  { name: "list_analyses", description: "List cached incident analyses for the configured tenant.", inputSchema: { type: "object", properties: { limit: { type: "number" } }, additionalProperties: false } },
+  { name: "get_analysis", description: "Read one cached incident analysis for the configured tenant.", inputSchema: { type: "object", properties: { cacheKey: { type: "string" } }, required: ["cacheKey"], additionalProperties: false } }
 ] as const;
 
 export async function handleMcpRequest(request: RpcRequest, root = storageSettings().root ?? process.cwd()): Promise<RpcResponse | null> {
@@ -103,6 +106,45 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
     const from = requiredString(args, "from");
     const to = typeof args.to === "string" ? args.to : null;
     return { path: to ? findDependencyPath(graph, from, to) : null, blastRadius: blastRadius(graph, from), cycles: graph.cycles, nodes: graph.nodes.length, edges: graph.edges.length };
+  }
+  if (name === "list_analyses") {
+    const tenant = configuredTenant();
+    const limit = typeof args.limit === "number" && Number.isFinite(args.limit)
+      ? Math.max(1, Math.min(50, Math.floor(args.limit)))
+      : 20;
+    const records = (await (await getAnalysisCache()).list())
+      .filter((record) => record.incident && analysisBelongsToTenant(record, tenant));
+    return {
+      tenant,
+      total: records.length,
+      analyses: records.slice(0, limit).map((record) => ({
+        cacheKey: record.cacheKey,
+        id: record.incident!.id,
+        caseId: record.incident!.caseId,
+        title: record.incident!.title,
+        createdAt: record.createdAt,
+        repositoryName: record.incident!.repositoryName,
+        rootCausePath: record.incident!.rootCause.filePath,
+        rootCauseLines: `${record.incident!.rootCause.startLine}-${record.incident!.rootCause.endLine}`,
+        evidenceCount: record.incident!.evidence.length,
+        verificationStatus: record.incident!.verification?.status ?? null,
+        provenanceMode: record.incident!.provenance.mode,
+        provenanceLabel: record.incident!.provenance.label
+      }))
+    };
+  }
+  if (name === "get_analysis") {
+    const cacheKey = requiredString(args, "cacheKey");
+    const record = await (await getAnalysisCache()).get(cacheKey);
+    if (!record || !record.incident || !analysisBelongsToTenant(record, configuredTenant())) {
+      throw new Error("Cached analysis was not found for the configured tenant.");
+    }
+    return {
+      cacheKey: record.cacheKey,
+      createdAt: record.createdAt,
+      tenant: record.tenant?.trim() || null,
+      incident: record.incident
+    };
   }
   throw new Error(`Unknown tool: ${name}`);
 }

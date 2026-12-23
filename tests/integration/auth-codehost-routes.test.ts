@@ -83,6 +83,12 @@ describe("auth route behavior matrix", () => {
       body: JSON.stringify({})
     }));
     expect(missing.status).toBe(400);
+    const malformed = await login(new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost" },
+      body: "{"
+    }));
+    expect(malformed.status).toBe(400);
     const ok = await login(new Request("http://localhost/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost" },
@@ -94,6 +100,8 @@ describe("auth route behavior matrix", () => {
   });
 
   it("logs out and revokes the copied session token", async () => {
+    mocks.getSession.mockResolvedValueOnce(null);
+    expect((await logout(new Request("http://localhost/api/auth/logout", { method: "POST", body: "{" }))).status).toBe(200);
     mocks.getSession.mockResolvedValue(admin);
     mocks.getSessionToken.mockResolvedValue("session-token-to-revoke");
     const response = await logout(new Request("http://localhost/api/auth/logout", {

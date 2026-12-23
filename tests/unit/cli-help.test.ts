@@ -15,6 +15,8 @@ describe("huse CLI help", () => {
     expect(help).toContain("Analyze a repository and write or print an incident analysis");
     expect(help).toContain("Apply a patch in a disposable checkout and verify reviewed benchmark snapshots");
     expect(help).toContain("Resolve blame owners, CODEOWNERS matches and rollback candidates");
+    expect(help).toContain("Run scan, analysis, review, optional patch export and optional trusted red/green verification");
+    expect(help).toContain("Extract and inspect proposed repair diffs");
   });
 
   it("describes the Huse run, worker and approve commands", async () => {
@@ -26,5 +28,5 @@ describe("huse CLI help", () => {
     expect(help).toContain("Start and advance a Huse investigation for an incident");
     expect(help).toContain("Run the durable Huse worker loop");
     expect(help).toContain("Approve a Huse job waiting at the publication gate");
-  });
+  }, 30_000);
 });

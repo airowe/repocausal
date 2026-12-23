@@ -6,6 +6,7 @@ import { deleteTenantPolicy, getTenantPolicy } from "@/lib/tenants/policy";
 import { deleteQueueControlTenant, getQueueControl } from "@/lib/jobs/control";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import type { IncidentStore } from "@/lib/intake/store";
+import { getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
 import type { DurableJobQueue } from "@/lib/jobs/durable-queue";
 
@@ -37,6 +38,7 @@ export interface TenantDataOptions {
   memory?: CausalMemory;
   ledger?: EvidenceLedger;
   controlFile?: string;
+  cache?: AnalysisCache;
 }
 
 export async function exportTenantData(tenant: string, options: TenantDataOptions = {}): Promise<TenantDataBundle> {
@@ -46,7 +48,8 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
   const quarantine = options.quarantine ?? new ArtifactQuarantine();
   const memory = options.memory ?? new CausalMemory();
   const ledger = options.ledger ?? new EvidenceLedger();
-  const [incidents, artifacts, memories, ledgerEntries, teamMap, policy, jobs, queueControl] = await Promise.all([
+  const cache = options.cache ?? await getAnalysisCache();
+  const [incidents, artifacts, memories, ledgerEntries, teamMap, policy, jobs, queueControl, cachedAnalyses] = await Promise.all([
     store.exportTenant(tenant),
     quarantine.exportTenant(tenant),
     memory.list(tenant),
@@ -54,7 +57,8 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
     loadTeamMap(root).then((map) => teamMapForTenant(map, tenant)),
     getTenantPolicy(tenant, root),
     queue.exportTenant(tenant),
-    getQueueControl(tenant, options.controlFile)
+    getQueueControl(tenant, options.controlFile),
+    cache.exportTenant(tenant)
   ]);
   return {
     schemaVersion: "causehound.tenant-export.v2",
@@ -73,7 +77,7 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
       rateLimits: { status: "retained", records: 0, detail: "Short-lived counters expire with their one-minute window." },
       webhookReplays: { status: "retained", records: 0, detail: "Delivery keys expire after the configured replay TTL." },
       samlRequests: { status: "retained", records: 0, detail: "SAML request and assertion IDs expire after their validation window." },
-      analysisCache: { status: "unsupported", records: 0, detail: "The local analysis cache has no tenant field, so it cannot be attributed safely." }
+      analysisCache: { status: "exported", records: cachedAnalyses.length, data: cachedAnalyses }
     }
   };
 }
@@ -85,6 +89,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   const quarantine = options.quarantine ?? new ArtifactQuarantine();
   const memory = options.memory ?? new CausalMemory();
   const ledger = options.ledger ?? new EvidenceLedger();
+  const cache = options.cache ?? await getAnalysisCache();
   const stores: Record<string, StoreOutcome> = {};
 
   const incident = await attempt(async () => {
@@ -93,14 +98,15 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   });
   stores.incidents = incident.ok ? incident.value : { status: "failed", records: 0, detail: incident.error };
 
-  const [artifactCount, memoryCount, teamMapCount, policyDeleted, jobCount, controlDeleted, ledgerCount] = await Promise.all([
+  const [artifactCount, memoryCount, teamMapCount, policyDeleted, jobCount, controlDeleted, ledgerCount, cacheCount] = await Promise.all([
     attempt(() => quarantine.deleteTenant(tenant)),
     attempt(() => memory.deleteTenant(tenant)),
     attempt(() => deleteTenantTeamMap(tenant, root)),
     attempt(() => deleteTenantPolicy(tenant, root)),
     attempt(() => queue.deleteTenant(tenant)),
     attempt(() => deleteQueueControlTenant(tenant, options.controlFile)),
-    attempt(() => ledger.read().then((entries) => entries.filter((entry) => entry.tenant === tenant).length))
+    attempt(() => ledger.read().then((entries) => entries.filter((entry) => entry.tenant === tenant).length)),
+    attempt(() => cache.deleteTenant(tenant))
   ]);
 
   stores.artifacts = outcome(artifactCount, "deleted");
@@ -116,7 +122,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   stores.rateLimits = { status: "retained", records: 0, detail: "Short-lived counters expire with their one-minute window." };
   stores.webhookReplays = { status: "retained", records: 0, detail: "Delivery keys expire after the configured replay TTL." };
   stores.samlRequests = { status: "retained", records: 0, detail: "SAML request and assertion IDs expire after their validation window." };
-  stores.analysisCache = { status: "unsupported", records: 0, detail: "The local analysis cache has no tenant field, so it cannot be attributed safely." };
+  stores.analysisCache = outcome(cacheCount, "deleted");
 
   const deleted = Object.values(stores).filter((item) => item.status === "deleted").reduce((sum, item) => sum + item.records, 0);
   return {

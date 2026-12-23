@@ -7,6 +7,7 @@ import { verifyChildEnvironment } from "@/lib/analysis/verify-patch";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { CausalMemory } from "@/lib/memory/causal-memory";
 import { IncidentAnalysisSchema } from "@/lib/contracts";
+import { FileAnalysisCache } from "@/lib/persistence/file-store";
 
 const tempDirs: string[] = [];
 afterEach(async () => { await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))); });
@@ -252,4 +253,66 @@ describe("Causehound MCP server", () => {
     expect(env).not.toHaveProperty("SUBQ_API_KEY");
     expect(env).not.toHaveProperty("CAUSEHOUND_SESSION_SECRET");
   });
+  it("lists and reads only the configured tenant's cached analyses", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-cache-"));
+    tempDirs.push(root);
+    const previous = { cache: process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR, tenant: process.env.CAUSEHOUND_TENANT_ID, postgres: process.env.CAUSEHOUND_POSTGRES_URL };
+    process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR = path.join(root, "cache");
+    process.env.CAUSEHOUND_TENANT_ID = "acme";
+    delete process.env.CAUSEHOUND_POSTGRES_URL;
+    try {
+      const base = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));
+      const cache = new FileAnalysisCache(process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR);
+      const usage = { inputTokens: 1, outputTokens: 1, reasoningTokens: 0, cachedTokens: 0 };
+      const record = (cacheKey: string, title: string, tenant?: string, incident: unknown = null) => ({
+        cacheKey,
+        createdAt: new Date().toISOString(),
+        ...(tenant ? { tenant } : {}),
+        model: "subq-savant-1.4",
+        promptVersion: "p",
+        schemaVersion: "s",
+        responseHash: "r",
+        latencyMs: 1,
+        usage,
+        modelAnalysis: null as never,
+        incident: incident as never
+      });
+      await cache.set(record("a".repeat(64), "Acme cached analysis", "acme", { ...base, caseId: "CACHE-ACME", title: "Acme cached analysis" }));
+      await cache.set(record("b".repeat(64), "Beta cached analysis", "beta", { ...base, caseId: "CACHE-BETA", title: "Beta cached analysis" }));
+      await cache.set(record("c".repeat(64), "Legacy cached analysis", undefined, { ...base, caseId: "CACHE-LEGACY", title: "Legacy cached analysis" }));
+      await cache.set(record("d".repeat(64), "Directory report only", "acme", null));
+
+      const acmeList = await handleMcpRequest({ jsonrpc: "2.0", id: 30, method: "tools/call", params: { name: "list_analyses", arguments: { limit: 10 } } }, root);
+      expect(acmeList?.result).toMatchObject({ isError: false });
+      expect(JSON.parse(contentText(acmeList))).toMatchObject({
+        tenant: "acme",
+        total: 1,
+        analyses: [{ cacheKey: "a".repeat(64), title: "Acme cached analysis", caseId: "CACHE-ACME" }]
+      });
+      expect(contentText(acmeList)).not.toContain("Beta cached analysis");
+      expect(contentText(acmeList)).not.toContain("Legacy cached analysis");
+
+      const acme = await handleMcpRequest({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "get_analysis", arguments: { cacheKey: "a".repeat(64) } } }, root);
+      expect(JSON.parse(contentText(acme))).toMatchObject({ tenant: "acme", incident: { title: "Acme cached analysis", caseId: "CACHE-ACME" } });
+
+      const beta = await handleMcpRequest({ jsonrpc: "2.0", id: 32, method: "tools/call", params: { name: "get_analysis", arguments: { cacheKey: "b".repeat(64) } } }, root);
+      expect(beta?.result).toMatchObject({ isError: true });
+      expect(contentText(beta)).toContain("not found for the configured tenant");
+
+      process.env.CAUSEHOUND_TENANT_ID = "default";
+      const legacyList = await handleMcpRequest({ jsonrpc: "2.0", id: 33, method: "tools/call", params: { name: "list_analyses", arguments: {} } }, root);
+      expect(JSON.parse(contentText(legacyList))).toMatchObject({ tenant: "default", total: 1, analyses: [{ cacheKey: "c".repeat(64), title: "Legacy cached analysis" }] });
+      const legacy = await handleMcpRequest({ jsonrpc: "2.0", id: 34, method: "tools/call", params: { name: "get_analysis", arguments: { cacheKey: "c".repeat(64) } } }, root);
+      expect(JSON.parse(contentText(legacy))).toMatchObject({ incident: { title: "Legacy cached analysis" } });
+    } finally {
+      for (const [key, value] of Object.entries({
+        CAUSEHOUND_ANALYSIS_CACHE_DIR: previous.cache,
+        CAUSEHOUND_TENANT_ID: previous.tenant,
+        CAUSEHOUND_POSTGRES_URL: previous.postgres
+      })) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  });
+
 });

@@ -11,7 +11,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "CAUSEHOUND_INBOX_TOKEN=test-inbox-token CAUSEHOUND_VIEWER_TOKEN=test-viewer-token CAUSEHOUND_SESSION_SECRET=test-session-secret-at-least-24-chars CAUSEHOUND_WEBHOOK_SECRET=test-webhook-secret CAUSEHOUND_INBOX_DIR=.causehound/e2e-inbox CAUSEHOUND_SLACK_WEBHOOK_URL=https://hooks.example/slack pnpm dev --port 3210",
+      command: "rm -rf .causehound/e2e-inbox .causehound/e2e-rate-limits && CAUSEHOUND_INBOX_TOKEN=test-inbox-token CAUSEHOUND_VIEWER_TOKEN=test-viewer-token CAUSEHOUND_SESSION_SECRET=test-session-secret-at-least-24-chars CAUSEHOUND_WEBHOOK_SECRET=test-webhook-secret CAUSEHOUND_INBOX_DIR=.causehound/e2e-inbox CAUSEHOUND_RATE_LIMIT_DIR=.causehound/e2e-rate-limits CAUSEHOUND_SLACK_WEBHOOK_URL=https://hooks.example/slack pnpm dev --port 3210",
       url: "http://localhost:3210",
       reuseExistingServer: false,
       timeout: 120_000

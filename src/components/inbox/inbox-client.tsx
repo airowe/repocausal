@@ -20,6 +20,7 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
   const [total, setTotal] = useState(initialTotal);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [huseMessage, setHuseMessage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -81,6 +82,24 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
       setLoadError(error instanceof Error ? error.message : String(error));
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  async function startHuse() {
+    if (!selected || role !== "admin") return;
+    setActionError(null);
+    setHuseMessage(null);
+    try {
+      const response = await fetch("/api/admin/huse/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ incidentId: selected.id })
+      });
+      const payload = await response.json() as { job?: { id: string }; error?: string };
+      if (!response.ok || !payload.job) throw new Error(payload.error ?? `Start failed with ${response.status}`);
+      setHuseMessage(`Huse job ${payload.job.id.slice(0, 12)} queued.`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -468,6 +487,7 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
                         {statusUpdating === status ? <Loader2 className="animate-spin" /> : null}{status}
                       </Button>
                     ))}
+                    {role === "admin" && <Button variant="secondary" size="sm" onClick={startHuse}>Start Huse</Button>}
                     <Button variant="secondary" size="sm" onClick={copyBrief}>{copied ? <Check className="text-green" /> : <Clipboard />} {copied ? "Copied" : "Copy brief"}</Button>
                     <Button variant="secondary" size="sm" disabled={!canRespond || notifyState !== null} onClick={previewNotifications}>{notifyState === "previewing…" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Preview notify</Button>
                     {notifyDecision && notifyDecision.decision !== "suppress" && <Button variant="amber" size="sm" disabled={!canRespond || notifyState === "sending…"} onClick={notifySinks}>{notifyState === "sending…" ? <Loader2 className="animate-spin" /> : null} {notifyDecision.decision === "approval-required" ? "Approve and send" : "Send"}</Button>}
@@ -476,6 +496,7 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
                 </div>
 
                 {actionError && <div role="alert" className="mt-3 rounded border border-red/25 bg-red/[0.06] p-2 text-[10px] text-red">{actionError}</div>}
+                {huseMessage && <div role="status" className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[10px] text-green">{huseMessage}</div>}
                 {notifyDecision && <div aria-live="polite" className="mt-3 rounded border border-line bg-[#0a0d12] p-2 text-[9px] text-muted"><span className="mono uppercase text-amber">{notifyDecision.decision}</span> · sinks {notifyDecision.sinkIds.join(", ") || "none"} · {notifyDecision.reasons.join("; ")}</div>}
                 {!canRespond && <div className="mt-3 rounded border border-amber/25 bg-amber/[0.05] p-2 text-[10px] text-amber">Viewer role: status, grouping and notification changes require a responder or admin session.</div>}
 

@@ -7,6 +7,7 @@ import { runtimeConfig } from "@/lib/runtime/config";
 export interface CachedAnalysisRecord {
   cacheKey: string;
   createdAt: string;
+  tenant?: string;
   model: string;
   promptVersion: string;
   schemaVersion: string;
@@ -23,6 +24,13 @@ export interface AnalysisCache {
   get(key: string): Promise<CachedAnalysisRecord | null>;
   set(record: CachedAnalysisRecord): Promise<void>;
   list(): Promise<CachedAnalysisRecord[]>;
+  exportTenant(tenant: string): Promise<CachedAnalysisRecord[]>;
+  deleteTenant(tenant: string): Promise<number>;
+}
+
+export function analysisBelongsToTenant(record: Pick<CachedAnalysisRecord, "tenant">, tenant: string): boolean {
+  const owner = record.tenant?.trim();
+  return owner ? owner === tenant : tenant === "default";
 }
 
 export class FileAnalysisCache implements AnalysisCache {
@@ -45,6 +53,16 @@ export class FileAnalysisCache implements AnalysisCache {
     const temp = `${target}.${process.pid}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, target);
+  }
+
+  async exportTenant(tenant: string): Promise<CachedAnalysisRecord[]> {
+    return (await this.list()).filter((record) => record.tenant === tenant);
+  }
+
+  async deleteTenant(tenant: string): Promise<number> {
+    const records = await this.exportTenant(tenant);
+    for (const record of records) await fs.rm(this.pathFor(record.cacheKey), { force: true });
+    return records.length;
   }
 
   async list(): Promise<CachedAnalysisRecord[]> {
@@ -84,6 +102,14 @@ export class PostgresAnalysisCache implements AnalysisCache {
 
   async list(): Promise<CachedAnalysisRecord[]> {
     return (await this.coordination.listAnalysisCache() as CachedAnalysisRecord[]).sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
+  async exportTenant(tenant: string): Promise<CachedAnalysisRecord[]> {
+    return await this.coordination.exportAnalysisCacheTenant(tenant) as CachedAnalysisRecord[];
+  }
+
+  async deleteTenant(tenant: string): Promise<number> {
+    return this.coordination.deleteAnalysisCacheTenant(tenant);
   }
 }
 
