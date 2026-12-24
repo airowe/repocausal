@@ -1749,3 +1749,60 @@ Verification on the final tree:
 | `pnpm test:e2e` | 29 passed |
 | `pnpm build:cli` | Passed, `dist/cli.js` 405.2 kb |
 | Bundled CLI MCP stdio smoke | Passed, ten tools returned |
+
+## Local remaining-work pass, December 23, 2026
+
+- Made the Huse start path operationally honest: inbox and admin **Start Huse** now tell the operator to run `huse worker --analysis <file>`, the first-run checklist includes that worker command, and queue control reports `accepting` instead of implying a worker is already running.
+- Gave the PGlite PostgreSQL counts contract a 30-second timeout after it exceeded Vitest’s 5-second default under full parallel coverage. The same test passed in about 1 second alone.
+- Reconciled stale remaining-work documentation in `docs/gaps.md`, `docs/roadmap.md`, `docs/quickstart.md`, `docs/usability-review.md`, `docs/deployment.md`, `docs/audit-2026-12-19.md`, `plans/README.md` and `.wayfinder/map.md`.
+- Documented that a read-only Docker root filesystem needs UID/GID 1000 tmpfs mounts for `/app/.causehound` and `/app/.next/cache`.
+- Reverified local integrations that this machine can run: disposable PostgreSQL 13 live tests and checksummed backup/restore, live OCI contract, production image build/read-only smoke, Helm lint/render/kubeconform, disposable kind install, Hadolint, Trivy HIGH/CRITICAL image scan, offline published benchmark replay and RC-02 red/green.
+- Did not make live Savant calls, publish images or packages, or run GitHub App, IdP, device-cloud or managed-PITR checks. Those still need authorization or credentials.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test:coverage` | 519 passed, 8 skipped; 88.86% statements, 77.15% branches, 91.34% functions, 95.34% lines |
+| Live PostgreSQL 13 `pnpm test` | 526 passed, 1 skipped |
+| Live PostgreSQL incident/control-plane/store-contract | 17 passed |
+| PostgreSQL 13 backup/restore | Custom-format backup restored 19 tables into a second database |
+| `CAUSEHOUND_DOCKER_CONTRACT=1` OCI test | Passed |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm marketing:check` | 7 pages, 120 local links |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; RC-06 through RC-08 skipped for missing live cache |
+| RC-02 `env redgreen --cleanup` | Verified, fail before and pass after |
+| RC-02 `review` | ACCEPT, risk 0/100, confidence 99% |
+| `pnpm build:cli` | Passed, `dist/cli.js` 405.2 kb |
+| Bundled MCP stdio smoke | Passed, ten tools returned |
+| `pnpm perf:bundle` | 427.8 KB gzip, budget 430 KB |
+| Production image `causehound:local` | Built, `sha256:7301881f10691a2e59410380cdeaedadf65bb27746ae1a9b2dee470e6a417418`, 97,068,819 bytes |
+| Read-only image smoke | Health, readiness, RC-02 workspace and login `200` under UID/GID 1000 with writable tmpfs |
+| Helm lint/render/kubeconform | Passed; two-replica render failed closed without the override |
+| kind Helm install | 1/1 ready, 0 restarts, PVC bound, health/ready/workspace/login `200` |
+| Hadolint / Trivy image scan | Passed; 0 HIGH/CRITICAL findings |
+| `https://causehound.com/` | Public marketing page returned the current first-launch claims |
+
+## Reset-burn compute and runtime pass, December 24, 2026
+
+- Audited local agent history retention on this machine. Claude Code had no `cleanupPeriodDays`, so the 30-day default applied; `~/.claude/settings.json` now keeps CLI and desktop sessions for 365 days. Codex prompt history is explicitly `save-all`. Codex rollouts, Cursor transcripts and Antigravity brain files had no automatic expiry shorter than six months.
+- Measured local costs before changing code: uncached demo dataset 87–157 ms per load, provider probes 1.7–2.5 s, inbox `count()` 1 ms versus `list(1000)` 14 ms at 400 incidents, keep-all prune 166 ms, `tsc --noEmit` 6.63 s with 651 leftover `.causehound` TypeScript files, cold ESLint 9.72 s.
+- Runtime wins: memoize the demo dataset in every environment unless `CAUSEHOUND_DISABLE_DATA_CACHE=1`; load `/benchmarks` from `data/benchmark-results/latest.json`; admin incident count uses `count()`; audit export reads title/status history without shipping full incident documents from the file index; inbox prune scans without locking live incidents; MCP `list_providers` reuses the 30 s provider snapshot; gateway `execute()` probes only the selected or capability-matching adapters; Slack and Huse approval look up jobs by incident instead of listing the whole queue.
+- Developer and CI wins: exclude `.causehound` and other generated trees from `tsc`; ESLint cache; Vitest timeouts on CLI help spawns; Playwright browser cache in CI; published offline replay fails unless 15 RC-01 through RC-05 cells score; local Playwright reuses servers outside CI.
+- After measurements on this machine: demo reload 240 ms then 0 ms, `/benchmarks` report load 1 ms, keep-all prune 45 ms, warm ESLint 1.80 s. `tsc --noEmit` after the exclude was 6.44 s.
+- Did not make live Savant calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 520 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm build:cli` | Passed, `dist/cli.js` 408.7 kb |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; RC-06 through RC-08 skipped for missing live cache |

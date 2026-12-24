@@ -381,4 +381,4 @@ These are planning ranges, not commitments. External provider approval, credenti
 
 ## Next action
 
-Milestone A is implemented for the single-replica self-hosted profile. Next product work is the real-bug investigation loop (patch export, analysis import and a first-class `huse` journey), safe cache discovery for MCP agents, and live external provider verification where credentials are authorized.
+Milestone A is implemented for the single-replica self-hosted profile. The real-bug investigation loop (`huse investigate`, patch export, workspace **Open JSON**), tenant-scoped MCP cache discovery, actionable first-run setup and the admin/inbox **Start Huse** path are implemented. Remaining product work is live external provider verification where credentials are authorized, plus the open scope decision for first-party telemetry adapters and inbox-to-PR creation.

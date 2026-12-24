@@ -14,16 +14,12 @@ export class ExecutionGateway {
   ) {}
 
   async providers(): Promise<ProviderDescriptor[]> {
-    return Promise.all(this.adapters.map(async (adapter) => {
-      const availability = await adapter.availability(this.runner).catch((error) => ({ available: false, reason: error instanceof Error ? error.message : "availability check failed" }));
-      return { ...adapter.descriptor, available: availability.available, unavailableReason: availability.available ? null : availability.reason ?? "provider unavailable" };
-    }));
+    return Promise.all(this.adapters.map((adapter) => this.describe(adapter)));
   }
 
   async execute(request: ExecutionRequest): Promise<ExecutionEvidence> {
-    const providers = await this.providers();
-    const adapter = this.select(request, providers);
-    const descriptor = providers.find((provider) => provider.id === adapter.descriptor.id)!;
+    const adapter = await this.resolve(request);
+    const descriptor = await this.describe(adapter);
     if (!descriptor.available) {
       return unavailableEvidence(descriptor, request);
     }
@@ -31,7 +27,12 @@ export class ExecutionGateway {
     return redactEvidence(await adapter.execute(request, this.runner), request);
   }
 
-  private select(request: ExecutionRequest, providers: ProviderDescriptor[]): ProviderAdapter {
+  private async describe(adapter: ProviderAdapter): Promise<ProviderDescriptor> {
+    const availability = await adapter.availability(this.runner).catch((error) => ({ available: false, reason: error instanceof Error ? error.message : "availability check failed" }));
+    return { ...adapter.descriptor, available: availability.available, unavailableReason: availability.available ? null : availability.reason ?? "provider unavailable" };
+  }
+
+  private async resolve(request: ExecutionRequest): Promise<ProviderAdapter> {
     const allowed = request.allowedProviderIds ? new Set(request.allowedProviderIds) : null;
     if (request.providerId) {
       if (allowed && !allowed.has(request.providerId)) throw new Error(`Provider ${request.providerId} is not allowed for this tenant`);
@@ -41,10 +42,12 @@ export class ExecutionGateway {
     }
     const required = request.requiredCapabilities ?? ["run-command"];
     const matches = this.adapters.filter((adapter) => (!allowed || allowed.has(adapter.descriptor.id)) && required.every((capability) => adapter.descriptor.capabilities.includes(capability)));
-    const available = matches.find((adapter) => providers.find((provider) => provider.id === adapter.descriptor.id)?.available);
-    if (!available) throw new Error(`No available provider supports: ${required.join(", ")}`);
-    return available;
+    for (const adapter of matches) {
+      if ((await this.describe(adapter)).available) return adapter;
+    }
+    throw new Error(`No available provider supports: ${required.join(", ")}`);
   }
+
 }
 
 function assertPermitted(provider: ProviderDescriptor, request: ExecutionRequest): void {

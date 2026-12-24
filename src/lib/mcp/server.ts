@@ -10,7 +10,7 @@ import { analysisBelongsToTenant, getAnalysisCache } from "@/lib/persistence/fil
 import { BENCHMARK_TEST_COMMAND, verifyPatch } from "@/lib/analysis/verify-patch";
 import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
-import { createDefaultGateway } from "@/lib/execution/adapters";
+import { providerAvailability } from "@/lib/metrics/provider-metrics";
 import { CausalMemory } from "@/lib/memory/causal-memory";
 import { blastRadius, buildCrossRepoGraph, findDependencyPath } from "@/lib/graph/cross-repo-graph";
 
@@ -64,7 +64,7 @@ export async function handleMcpRequest(request: RpcRequest, root = storageSettin
 }
 
 async function callTool(name: string, args: Record<string, unknown>, root: string): Promise<unknown> {
-  if (name === "list_providers") return (await createDefaultGateway().providers()).map((provider) => ({ id: provider.id, label: provider.label, isolation: provider.isolation, available: provider.available, capabilities: provider.capabilities, reason: provider.unavailableReason }));
+  if (name === "list_providers") return (await providerAvailability.load()).map((provider) => ({ id: provider.id, label: provider.label, isolation: provider.isolation, available: provider.available, capabilities: provider.capabilities, reason: provider.unavailableReason }));
   if (name === "scan_repository") {
     const repository = await authorizedRepository(requiredString(args, "repositoryPath"), root);
     const scan = await scanRepository(repository);

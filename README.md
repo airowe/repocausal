@@ -148,7 +148,7 @@ src/lib/execution       experimental provider gateway and adapters
 src/lib/persistence     private cache and portable replay storage
 src/lib/demo            replay loading and fixture construction
 src/components          investigation workspace, graph, inspector, Judge Mode, live analysis
-benchmarks              five failing repositories with ground truth and known-good repairs
+benchmarks              eight failing repositories with ground truth and known-good repairs
 scripts                 CLI, benchmark, replay, reporting, scale, smoke and recording
 docs                    architecture, evaluation, results, competition, demo, submission
 ```

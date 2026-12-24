@@ -39,9 +39,10 @@ pnpm install --frozen-lockfile
 pnpm build:cli
 ```
 
-The built entrypoint is `dist/cli.js`. The package exposes it as the `huse` binary when installed, and the equivalent local command is:
+The built entrypoint is `dist/cli.js`. The package exposes it as the `huse` binary when installed. Local development can start the same stdio server with `pnpm mcp`, or with the built bundle:
 
 ```sh
+pnpm mcp
 node /absolute/path/to/repocausal/dist/cli.js mcp serve
 ```
 

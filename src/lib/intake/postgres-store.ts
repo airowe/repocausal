@@ -15,6 +15,7 @@ import {
   updateIncidentSeverity,
   updateIncidentTags,
   validateIncidentTags,
+  type AuditIncidentSummary,
   type IncidentCount,
   type IncidentStore,
   type RetentionDeletionRecord,
@@ -145,6 +146,18 @@ export class PostgresIncidentStore implements IncidentStore {
       source: row.source as IncidentCount["source"],
       count: Number(row.count)
     }));
+  }
+
+  async listAuditIncidents(options: { tenant?: string; limit?: number } = {}): Promise<AuditIncidentSummary[]> {
+    const limit = Math.max(1, Math.floor(options.limit ?? 10_000));
+    const result = await this.db.query<{ document: StoredIncident }>(
+      "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) ORDER BY last_seen_at DESC LIMIT $2",
+      [options.tenant ?? null, limit]
+    );
+    return result.rows.map((row) => {
+      const incident = this.decode(StoredIncidentSchema.parse(row.document));
+      return { id: incident.id, tenant: incident.tenant, title: incident.title, source: incident.source, statusHistory: incident.statusHistory };
+    });
   }
 
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {

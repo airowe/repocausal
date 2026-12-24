@@ -15,6 +15,7 @@ data/verification/
 data/cache/
 
 *.tsbuildinfo
+.eslintcache
 artifacts/
 data/benchmark-results/bench-*/
 next-env.d.ts

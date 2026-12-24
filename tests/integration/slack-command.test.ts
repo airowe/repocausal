@@ -136,7 +136,7 @@ describe("Slack RCA command", () => {
 
       expect((await run("pause")).payload.text).toContain("paused");
       expect((await run("queue")).payload.text).toContain("paused");
-      expect((await run("resume")).payload.text).toContain("running");
+      expect((await run("resume")).payload.text).toContain("accepting");
       expect((await run(`approve ${incident.id}`)).payload.text).toContain("Approved");
       expect((await run(`cancel ${incident.id}`)).payload.text).toContain("Cancelled");
       expect((await run(`retry ${incident.id}`)).payload.text).toContain("Huse retry");

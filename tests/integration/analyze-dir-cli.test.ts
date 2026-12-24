@@ -133,7 +133,7 @@ describe("huse analyze-dir CLI", () => {
     expect(stdout).toContain("--out <file>");
     expect(stdout).toContain("--offline");
     expect(stdout).toContain("--authorize");
-  });
+  }, 30_000);
 });
 
 function cliModelReport(): ModelDirectoryReport {

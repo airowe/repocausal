@@ -97,7 +97,7 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
       });
       const payload = await response.json() as { job?: { id: string }; error?: string };
       if (!response.ok || !payload.job) throw new Error(payload.error ?? `Start failed with ${response.status}`);
-      setHuseMessage(`Huse job ${payload.job.id.slice(0, 12)} queued.`);
+      setHuseMessage(`Huse job ${payload.job.id.slice(0, 12)} queued. Run huse worker --analysis <file> so a worker can claim it.`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
     }

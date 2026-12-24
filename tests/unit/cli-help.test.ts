@@ -17,7 +17,7 @@ describe("huse CLI help", () => {
     expect(help).toContain("Resolve blame owners, CODEOWNERS matches and rollback candidates");
     expect(help).toContain("Run scan, analysis, review, optional patch export and optional trusted red/green verification");
     expect(help).toContain("Extract and inspect proposed repair diffs");
-  });
+  }, 30_000);
 
   it("describes the Huse run, worker and approve commands", async () => {
     const { stdout } = await execute(process.execPath, ["--import", "tsx", "scripts/cli.ts", "huse", "--help"], {

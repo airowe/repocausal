@@ -46,6 +46,7 @@ export interface JobQueueSummary {
 export interface DurableJobQueue {
   enqueue(input: { type: string; tenant: string; payload: unknown; maxAttempts?: number; availableAt?: string; priority?: number }): Promise<JobRecord>;
   list(): Promise<JobRecord[]>;
+  listByIncident(options: { tenant: string; incidentId: string; statuses?: JobRecord["status"][] }): Promise<JobRecord[]>;
   snapshot(options?: { tenant?: string; limit?: number }): Promise<JobQueueSnapshot>;
   summary(): Promise<JobQueueSummary>;
   listApprovals(options?: { tenant?: string; limit?: number }): Promise<JobApprovalSummary[]>;
@@ -267,6 +268,15 @@ export class FileJobQueue implements DurableJobQueue {
 
   async list(): Promise<JobRecord[]> {
     const entries = Object.values((await this.readIndex()).jobs);
+    const jobs = (await mapLimit(entries, 16, (entry) => this.read(entry.id))).filter((job): job is JobRecord => Boolean(job));
+    return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+  }
+
+  async listByIncident(options: { tenant: string; incidentId: string; statuses?: JobRecord["status"][] }): Promise<JobRecord[]> {
+    const statuses = options.statuses ? new Set(options.statuses) : null;
+    const entries = Object.values((await this.readIndex()).jobs).filter((job) =>
+      job.tenant === options.tenant && job.incidentId === options.incidentId && (!statuses || statuses.has(job.status))
+    );
     const jobs = (await mapLimit(entries, 16, (entry) => this.read(entry.id))).filter((job): job is JobRecord => Boolean(job));
     return jobs.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
   }

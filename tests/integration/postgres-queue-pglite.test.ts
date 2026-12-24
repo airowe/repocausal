@@ -48,6 +48,8 @@ describe("embedded PostgreSQL Huse queue", () => {
       expect(summary.approvalsByTenant[tenant]).toMatchObject({ count: 1 });
       expect(await queue.listApprovals({ tenant })).toMatchObject([{ jobId: approvalJob.id, tenant, incidentId: "queue-approval" }]);
       expect(await queue.listApprovals({ tenant: "other" })).toEqual([]);
+      expect(await queue.listByIncident({ tenant, incidentId: "queue-approval" })).toMatchObject([{ id: approvalJob.id }]);
+      expect(await queue.listByIncident({ tenant, incidentId: "queue-approval", statuses: ["succeeded"] })).toEqual([]);
       expect((await queue.list()).length).toBeGreaterThanOrEqual(3);
       expect((await queue.exportTenant(tenant)).every((job) => job.tenant === tenant)).toBe(true);
       expect(await queue.deleteTenant(tenant)).toBeGreaterThanOrEqual(2);

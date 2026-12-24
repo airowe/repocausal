@@ -56,6 +56,18 @@ export class PostgresJobQueue implements DurableJobQueue {
     return result.rows.map(rowToJob);
   }
 
+  async listByIncident(options: { tenant: string; incidentId: string; statuses?: JobRecord["status"][] }): Promise<JobRecord[]> {
+    const statuses = options.statuses?.length ? options.statuses : null;
+    const result = await this.db.query<JobRow>(
+      `SELECT * FROM causehound_jobs
+       WHERE tenant=$1 AND payload->>'incidentId'=$2
+         AND ($3::text[] IS NULL OR status = ANY($3::text[]))
+       ORDER BY created_at, id`,
+      [options.tenant, options.incidentId, statuses]
+    );
+    return result.rows.map(rowToJob);
+  }
+
   async snapshot(options: { tenant?: string; limit?: number } = {}): Promise<JobQueueSnapshot> {
     const limit = Math.max(1, Math.min(500, options.limit ?? 100));
     const [counts, jobs] = await Promise.all([

@@ -5,22 +5,31 @@ import {
   BenchmarkReportSchema,
   IncidentAnalysisSchema,
   PatchCritiqueSchema,
+  type BenchmarkReport,
   type PatchCritique
 } from "@/lib/contracts";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
-import { isProduction, metricsSettings } from "@/lib/runtime/settings";
+import { metricsSettings } from "@/lib/runtime/settings";
 import type { DemoDataset, DemoInvestigation } from "./types";
 import type { OwnershipReport } from "@/lib/ownership/ownership";
 
-let productionDataset: Promise<DemoDataset> | null = null;
+let cachedDataset: Promise<DemoDataset> | null = null;
 
 export function loadDemoDataset(): Promise<DemoDataset> {
-  if (isProduction() && !metricsSettings().disableDataCache) {
-    productionDataset ??= loadDemoDatasetUncached();
-    return productionDataset;
+  if (metricsSettings().disableDataCache) return loadDemoDatasetUncached();
+  cachedDataset ??= loadDemoDatasetUncached();
+  return cachedDataset;
+}
+
+export async function loadBenchmarkReport(): Promise<BenchmarkReport | null> {
+  try {
+    return BenchmarkReportSchema.parse(
+      JSON.parse(await fs.readFile(path.join(process.cwd(), "data", "benchmark-results", "latest.json"), "utf8"))
+    );
+  } catch {
+    return null;
   }
-  return loadDemoDatasetUncached();
 }
 
 async function loadDemoDatasetUncached(): Promise<DemoDataset> {
@@ -91,15 +100,7 @@ async function loadDemoDatasetUncached(): Promise<DemoDataset> {
     if (other && other.repositoryHash !== analysis.repositoryHash) throw Error("Scale replay tree mismatch");
     investigations.unshift({ ...snapshot, analysis, sources: {...snapshot.sources,...retrieval?.sources}, alternatives: other ? [other] : [], critic: critics.find((critic) => critic.caseId === analysis.caseId) ?? null });
   }
-  let benchmarkReport: DemoDataset["benchmarkReport"] = null;
-  try {
-    benchmarkReport = BenchmarkReportSchema.parse(
-      JSON.parse(await fs.readFile(path.join(root, "data", "benchmark-results", "latest.json"), "utf8"))
-    );
-  } catch {
-    benchmarkReport = null;
-  }
-  return { investigations, benchmarkReport };
+  return { investigations, benchmarkReport: await loadBenchmarkReport() };
 }
 
 async function findCaseDirectory(root: string, caseId: string): Promise<string | null> {

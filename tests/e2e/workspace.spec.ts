@@ -409,7 +409,7 @@ test("incident inbox requires login and supports the incident lifecycle", async 
     await expect(page.getByText("Incident inbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Checkout crash after update" })).toBeVisible();
     await page.getByRole("button", { name: "Start Huse" }).click();
-    await expect(page.getByText(/Huse job .* queued\./)).toBeVisible();
+    await expect(page.getByText(/Huse job .* queued\. Run huse worker/)).toBeVisible();
     await page.getByRole("button", { name: "Acknowledge incident" }).click();
     await expect(page.getByText("Acknowledged", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "investigating", exact: true })).toHaveAttribute("aria-pressed", "true");

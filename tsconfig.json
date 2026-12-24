@@ -38,6 +38,12 @@
   "exclude": [
     "node_modules",
     "benchmarks/**/repo/**",
-    "data/verification/**"
+    "data/verification/**",
+    ".causehound/**",
+    "dist/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "artifacts/**"
   ]
 }

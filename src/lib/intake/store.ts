@@ -34,6 +34,16 @@ interface IncidentIndexEntry {
   source: IncidentSource;
   mergedInto: string | null;
   lastSeenAt: string;
+  title: string;
+  statusHistory: StoredIncident["statusHistory"];
+}
+
+export interface AuditIncidentSummary {
+  id: string;
+  tenant: string;
+  title: string;
+  source: IncidentSource;
+  statusHistory: StoredIncident["statusHistory"];
 }
 
 // Per-process metadata cache for the file store, rebuilt from files whenever directory membership changes.
@@ -46,7 +56,9 @@ function indexEntry(incident: StoredIncident): IncidentIndexEntry {
     status: incident.status,
     source: incident.source,
     mergedInto: incident.mergedInto,
-    lastSeenAt: incident.lastSeenAt
+    lastSeenAt: incident.lastSeenAt,
+    title: incident.title,
+    statusHistory: incident.statusHistory
   };
 }
 
@@ -71,6 +83,7 @@ export interface IncidentStore {
   list(limit?: number, options?: { includeMerged?: boolean; tenant?: string; offset?: number }): Promise<StoredIncident[]>;
   count(options?: { includeMerged?: boolean; tenant?: string }): Promise<number>;
   counts(): Promise<IncidentCount[]>;
+  listAuditIncidents(options?: { tenant?: string; limit?: number }): Promise<AuditIncidentSummary[]>;
   get(id: string, tenant?: string): Promise<StoredIncident | null>;
   updateStatus(id: string, status: IncidentStatus, actor: string, tenant?: string): Promise<StoredIncident | null>;
   merge(sourceId: string, targetId: string, actor: string, tenant?: string): Promise<StoredIncident | null>;
@@ -192,6 +205,24 @@ export class IncidentInbox implements IncidentStore {
       else totals.set(key, { tenant: entry.tenant, status: entry.status, source: entry.source, count: 1 });
     }
     return [...totals.values()];
+  }
+
+  async listAuditIncidents(options: { tenant?: string; limit?: number } = {}): Promise<AuditIncidentSummary[]> {
+    const incidentsDir = path.join(this.root, "incidents");
+    const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((item) => /^[a-f0-9]{16}\.json$/.test(item));
+    if (names.length === 0) return [];
+    const index = await this.loadIndex(incidentsDir, names);
+    const limit = Math.max(1, Math.floor(options.limit ?? 10_000));
+    return [...index.values()]
+      .filter((entry) => !options.tenant || entry.tenant === options.tenant)
+      .slice(0, limit)
+      .map((entry) => ({
+        id: entry.id,
+        tenant: entry.tenant,
+        title: entry.title,
+        source: entry.source,
+        statusHistory: entry.statusHistory
+      }));
   }
 
   private cacheKey(): string {
@@ -440,13 +471,18 @@ export class IncidentInbox implements IncidentStore {
     const incidentsDir = path.join(this.root, "incidents");
     const auditFile = path.join(this.root, "audit", "deletions.jsonl");
     const cutoff = Date.now() - retentionDays * 86_400_000;
-    let removed = 0;
-    for (const name of await fs.readdir(incidentsDir).catch(() => [] as string[])) {
-      if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
+    const names = (await fs.readdir(incidentsDir).catch(() => [] as string[])).filter((name) => /^[a-f0-9]{16}\.json$/.test(name));
+    const scanned = await mapLimit(names, LIST_CONCURRENCY, async (name) => {
       const file = path.join(incidentsDir, name);
-      const release = await acquireFileLock(`${file}.lock`);
+      const incident = await readIncident(file, this.cipher);
+      return incident && (!tenant || incident.tenant === tenant) && Date.parse(incident.lastSeenAt) < cutoff ? { file, incident } : null;
+    });
+    let removed = 0;
+    for (const candidate of scanned) {
+      if (!candidate) continue;
+      const release = await acquireFileLock(`${candidate.file}.lock`);
       try {
-        const incident = await readIncident(file, this.cipher);
+        const incident = await readIncident(candidate.file, this.cipher);
         if (!incident || (tenant && incident.tenant !== tenant) || Date.parse(incident.lastSeenAt) >= cutoff) continue;
         await fs.mkdir(path.dirname(auditFile), { recursive: true, mode: 0o700 });
         await fs.appendFile(auditFile, `${JSON.stringify({
@@ -458,7 +494,7 @@ export class IncidentInbox implements IncidentStore {
           reason: `retention:${retentionDays}d`
         })}
 `, { mode: 0o600 });
-        await fs.rm(file, { force: true });
+        await fs.rm(candidate.file, { force: true });
         this.removeFromIndex(incident.id);
         removed += 1;
       } finally {

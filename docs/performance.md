@@ -15,7 +15,8 @@ Environment: local macOS, Next.js 16.5.1 production build, Chromium via Playwrig
 Changes:
 
 - Non-initial tabs and dialogs are dynamically imported so their code is requested only when opened.
-- The production replay dataset is memoized in-process. Development and `CAUSEHOUND_DISABLE_DATA_CACHE=1` keep live filesystem reads.
+- The replay dataset is memoized in-process. `CAUSEHOUND_DISABLE_DATA_CACHE=1` keeps live filesystem reads.
+- `/benchmarks` loads `data/benchmark-results/latest.json` directly instead of rebuilding the full investigation dataset.
 - The initial causal graph remains eagerly loaded because it is the first screen.
 
 Reproduce:

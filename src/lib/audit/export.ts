@@ -24,7 +24,7 @@ export async function collectAuditEntries(input?: string | CollectAuditOptions):
   const options: CollectAuditOptions = typeof input === "string" ? { inboxRoot: input } : input ?? {};
   const tenant = options.tenant;
   const store = options.store ?? (options.inboxRoot ? new IncidentInbox(options.inboxRoot) : await getIncidentStore(tenant));
-  const incidents = (await store.list(10_000, { includeMerged: true, tenant }))
+  const incidents = (await store.listAuditIncidents({ tenant, limit: 10_000 }))
     .filter((incident) => !tenant || incident.tenant === tenant);
   const entries: AuditEntry[] = [];
   for (const incident of incidents) {

@@ -29,7 +29,7 @@ export function HuseStart({ tenant }: { tenant: string }) {
       });
       const body = await response.json() as { job?: { id: string }; error?: string };
       if (!response.ok || !body.job) throw new Error(body.error ?? `Start failed with ${response.status}`);
-      setMessage(`Queued Huse job ${body.job.id}.`);
+      setMessage(`Queued Huse job ${body.job.id}. Run huse worker --analysis <file> so a worker can claim it.`);
       setIncidentId("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));

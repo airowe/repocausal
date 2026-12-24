@@ -30,10 +30,10 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const session = await requireSession("admin", "/admin");
   const store = await getIncidentStore(session.tenant);
-  const [providers, auditEntries, incidents] = await Promise.all([
+  const [providers, auditEntries, incidentCount] = await Promise.all([
     providerAvailability.load(),
     collectAuditEntries({ tenant: session.tenant }),
-    store.list(1_000, { tenant: session.tenant })
+    store.count({ tenant: session.tenant })
   ]);
   const archives = await store.listTenantArchives(session.tenant);
   const [teamMap, tenantPolicy] = await Promise.all([loadTeamMap().then((map) => teamMapForTenant(map, session.tenant)), getTenantPolicy(session.tenant)]);
@@ -94,7 +94,7 @@ export default async function AdminPage() {
           <Card icon={<Database />} label="Metadata store" value={postgres ? "PostgreSQL" : "Filesystem"} detail={postgres ? "CAUSEHOUND_POSTGRES_URL configured" : "local durable JSON files"} good={postgres} />
           <Card icon={<LockKeyhole />} label="Customer key" value={cmk ? "Configured" : "Not configured"} detail="AES-256-GCM inbox encryption" good={cmk} />
           <Card icon={<KeyRound />} label="SSO" value={oidc ? "OIDC configured" : "Token login"} detail={oidc ? "group mapping enabled" : "CAUSEHOUND_INBOX_TOKEN"} good={oidc} />
-          <Card icon={<Inbox />} label="Incidents" value={`${incidents.length}`} detail="visible to this tenant" good />
+          <Card icon={<Inbox />} label="Incidents" value={`${incidentCount}`} detail="visible to this tenant" good />
           <Card icon={<Workflow />} label="Providers" value={`${readyProviders}/${providers.length}`} detail="available in this environment" good={readyProviders > 0} />
           <Card icon={<LockKeyhole />} label="Air-gapped" value={isAirGapped() ? "Enforced" : "Off"} detail={isAirGapped() ? "external providers blocked" : "external providers require consent"} good={isAirGapped()} />
           <Card icon={<ShieldCheck />} label="Audit" value={`${auditEntries.length}`} detail={retention >= 1 ? `${retention}-day inbox retention` : "retention not configured"} good={auditEntries.length > 0} />

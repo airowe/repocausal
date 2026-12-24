@@ -82,6 +82,7 @@ node dist/cli.js investigate ./my-project \
 `--run-tests` requires `--test-command`, and `--test-command` requires `--run-tests`. The analysis step remains an explicit operator decision. Inspect evidence and alternatives before trusting the patch.
 
 3. Open a saved `incident.json` in the workspace with **Open JSON**. The browser reads the file locally and does not upload it. Cached analyses can also be discovered by agents with the read-only MCP `list_analyses` and `get_analysis` tools.
-4. Export the investigation and review the branch or PR.
+4. To let Huse continue a queued investigation, run `huse worker --analysis incident.json`. **Start Huse** on `/admin` or the inbox only enqueues the job.
+5. Export the investigation and review the branch or PR.
 
 See [CLI reference](cli.md), [deployment](deployment.md), [integrations](integrations.md) and [agent setup and prompt recipes](agents.md).

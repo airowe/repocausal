@@ -24,8 +24,8 @@ export function HuseControl({ initial }: { initial: QueueControl }) {
   }
   return (
     <section className="panel rounded-lg p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[12px] font-medium text-ink">Huse queue control</h2><Badge variant={control.paused ? "amber" : "green"}>{control.paused ? "paused" : "running"}</Badge></div>
-      <p className="mt-1 text-[10px] text-faint">Pause prevents workers from claiming new jobs. Active jobs continue until their drain timeout.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[12px] font-medium text-ink">Huse queue control</h2><Badge variant={control.paused ? "amber" : "green"}>{control.paused ? "paused" : "accepting"}</Badge></div>
+      <p className="mt-1 text-[10px] text-faint">Accepting means new jobs can be claimed. Pause prevents workers from claiming new jobs. Active jobs continue until their drain timeout. A worker process is still required: run `huse worker --analysis &lt;file&gt;`.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <input aria-label="Pause reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Optional pause reason" className="h-8 min-w-56 flex-1 rounded border border-line bg-[#080b0f] px-2 text-[10px] text-ink focus:border-line-strong focus:outline-none" />
         <Button variant={control.paused ? "secondary" : "amber"} size="sm" disabled={saving} onClick={() => change(!control.paused)}>{saving ? <Loader2 className="animate-spin" /> : control.paused ? <Play /> : <Pause />} {control.paused ? "Resume" : "Pause"}</Button>

@@ -183,6 +183,10 @@ if (!requestedCases && !options.modes) {
   await writeJsonFile(path.join(root, "data", "benchmark-results", "latest.json"), report);
 }
 console.log(`\nWrote ${runs.length} runs to ${path.relative(root, runDirectory)}`);
+if (options.published && !live && !requestedCases && !options.modes && runs.length !== 15) {
+  console.error(`Published offline replay expected 15 cached RC-01 through RC-05 runs, scored ${runs.length}.`);
+  process.exit(1);
+}
 
 function mean(values: number[]): number {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;

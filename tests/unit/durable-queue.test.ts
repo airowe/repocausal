@@ -81,6 +81,8 @@ describe("durable investigation queue", () => {
     expect(summary.approvalsByTenant.acme).toMatchObject({ count: 1, oldestAt: new Date(now).toISOString() });
     expect(await queue.listApprovals({ tenant: "acme" })).toMatchObject([{ tenant: "acme", incidentId: "incident-1" }]);
     expect(await queue.listApprovals({ tenant: "beta" })).toEqual([]);
+    expect(await queue.listByIncident({ tenant: "acme", incidentId: "incident-1" })).toHaveLength(1);
+    expect(await queue.listByIncident({ tenant: "beta", incidentId: "incident-1" })).toEqual([]);
   });
 
   it("rebuilds a missing or corrupt index from job files", async () => {

@@ -13,13 +13,13 @@ export default defineConfig({
     {
       command: "rm -rf .causehound/e2e-inbox .causehound/e2e-rate-limits && CAUSEHOUND_INBOX_TOKEN=test-inbox-token CAUSEHOUND_VIEWER_TOKEN=test-viewer-token CAUSEHOUND_SESSION_SECRET=test-session-secret-at-least-24-chars CAUSEHOUND_WEBHOOK_SECRET=test-webhook-secret CAUSEHOUND_INBOX_DIR=.causehound/e2e-inbox CAUSEHOUND_RATE_LIMIT_DIR=.causehound/e2e-rate-limits CAUSEHOUND_SLACK_WEBHOOK_URL=https://hooks.example/slack pnpm dev --port 3210",
       url: "http://localhost:3210",
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000
     },
     {
       command: "pnpm exec tsx scripts/serve-marketing.ts",
       url: "http://127.0.0.1:4173/",
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       timeout: 30_000
     }
   ],

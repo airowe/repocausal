@@ -16,7 +16,7 @@ Execute in the order below unless dependencies say otherwise. Each executor must
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale).
 
-All five plans were implemented and verified in the working tree on 2026-12-23. No commit was created because the working tree already contained unrelated uncommitted work.
+All five plans were implemented, verified, committed and pushed on 2026-12-23.
 
 ## Why these five
 

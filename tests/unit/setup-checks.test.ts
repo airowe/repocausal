@@ -16,8 +16,10 @@ const missing = {
 describe("first-run setup checks", () => {
   it("gives every recommended check a concrete environment variable, command or doc link", () => {
     const checks = buildSetupChecks(missing);
-    expect(checks).toHaveLength(9);
-    expect(checks.filter((check) => check.status === "recommended")).toHaveLength(8);
+    expect(checks).toHaveLength(10);
+    expect(checks.filter((check) => check.status === "recommended")).toHaveLength(9);
+    const worker = checks.find((check) => check.label === "Huse worker");
+    expect(worker?.action?.command).toBe("huse worker --analysis <incident.json>");
     const webhook = checks.find((check) => check.label === "Intake credentials");
     expect(webhook?.action).toMatchObject({ env: "CAUSEHOUND_TENANT_WEBHOOK_SECRETS" });
     expect(webhook?.action?.command).toContain("CAUSEHOUND_TENANT_WEBHOOK_SECRETS");
@@ -45,6 +47,7 @@ describe("first-run setup checks", () => {
       totalProviders: 3
     });
     expect(checks.filter((check) => check.status === "ready")).toHaveLength(8);
+    expect(checks.find((check) => check.label === "Huse worker")?.status).toBe("recommended");
     expect(checks.find((check) => check.label === "Replica posture")?.status).toBe("recommended");
     expect(checks.find((check) => check.label === "Execution provider")?.detail).toBe("2 of 3 provider(s) report available.");
   });

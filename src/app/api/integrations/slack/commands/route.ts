@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     if (intent.kind === "retry") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to retry Huse jobs from Slack." }, { status: 403 });
       const queue = await getJobQueue();
-      const candidates = (await queue.list()).filter((job) => job.tenant === tenant && ["failed", "dead"].includes(job.status) && job.payload && typeof job.payload === "object" && (job.payload as { incidentId?: string }).incidentId === intent.incidentId);
+      const candidates = await queue.listByIncident({ tenant, incidentId: intent.incidentId, statuses: ["failed", "dead"] });
       let retried = 0;
       for (const job of candidates) if (await retryJob(queue, job.id, `slack:${command.userName}`, tenant)) retried += 1;
       return NextResponse.json({ response_type: "ephemeral", text: retried ? `Queued ${retried} Huse retry job(s) for ${intent.incidentId}.` : `No retryable Huse jobs found for ${intent.incidentId}.` });
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     if (intent.kind === "cancel") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to cancel Huse jobs from Slack." }, { status: 403 });
       const queue = await getJobQueue();
-      const candidates = (await queue.list()).filter((job) => job.tenant === tenant && ["queued", "running"].includes(job.status) && job.payload && typeof job.payload === "object" && (job.payload as { incidentId?: string }).incidentId === intent.incidentId);
+      const candidates = await queue.listByIncident({ tenant, incidentId: intent.incidentId, statuses: ["queued", "running"] });
       let cancelled = 0;
       for (const job of candidates) if (await cancelJob(queue, job.id, `slack:${command.userName}`, tenant)) cancelled += 1;
       return NextResponse.json({ response_type: "ephemeral", text: cancelled ? `Cancelled ${cancelled} Huse job(s) for ${intent.incidentId}.` : `No cancellable Huse jobs found for ${intent.incidentId}.` });
@@ -98,19 +98,16 @@ export async function POST(request: Request) {
     if (intent.kind === "queue") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to inspect the Huse queue from Slack." }, { status: 403 });
       const control = await getQueueControl(tenant);
-      const counts = (await (await getJobQueue()).list()).filter((job) => job.tenant === tenant).reduce((result, job) => { result[job.status] = (result[job.status] ?? 0) + 1; return result; }, {} as Record<string, number>);
-      return NextResponse.json({ response_type: "ephemeral", text: `Huse queue for ${tenant}: *${control.paused ? "paused" : "running"}*\n${Object.entries(counts).map(([status, count]) => `${status}: ${count}`).join(" · ") || "no jobs"}` });
+      const counts = (await (await getJobQueue()).summary()).countsByTenant[tenant] ?? {};
+      return NextResponse.json({ response_type: "ephemeral", text: `Huse queue for ${tenant}: *${control.paused ? "paused" : "accepting"}*\n${Object.entries(counts).map(([status, count]) => `${status}: ${count}`).join(" · ") || "no jobs"}` });
     }
     if (intent.kind === "pause" || intent.kind === "resume") {
       if (!slackCanApprove(command.userId)) return NextResponse.json({ response_type: "ephemeral", text: "You are not authorized to control the Huse queue from Slack." }, { status: 403 });
       const control = await setQueueControl({ paused: intent.kind === "pause", reason: `slack:${command.userName}` }, `slack:${command.userName}`, tenant);
-      return NextResponse.json({ response_type: "ephemeral", text: `Huse queue is ${control.paused ? "paused" : "running"} for ${tenant}.` });
+      return NextResponse.json({ response_type: "ephemeral", text: `Huse queue is ${control.paused ? "paused" : "accepting"} for ${tenant}.` });
     }
     if (intent.kind === "status") {
-      const jobs = (await (await getJobQueue()).list()).filter((job) => {
-        const payload = job.payload && typeof job.payload === "object" ? job.payload as { incidentId?: string; tenant?: string; stage?: string } : {};
-        return payload.incidentId === intent.incidentId && job.tenant === tenant;
-      });
+      const jobs = await (await getJobQueue()).listByIncident({ tenant, incidentId: intent.incidentId });
       return NextResponse.json({ response_type: "ephemeral", text: jobs.length ? jobs.map((job) => { const payload = job.payload as { stage?: string }; return `${payload.stage ?? job.type}: ${job.status} (attempts ${job.attempts}, priority ${job.priority})`; }).join("\n") : `No Huse jobs found for ${intent.incidentId}.` });
     }
     const signal = incidentFromSlack({ ...command, text: intent.text });

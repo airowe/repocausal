@@ -1,6 +1,13 @@
 # Huse CLI reference
 
-`huse` is Causehound’s CLI, built from `scripts/cli.ts`. The package exposes it as the `huse` binary. Build the local bundle with:
+`huse` is Causehound’s CLI, built from `scripts/cli.ts`. The package exposes it as the `huse` binary. Local development can run it without a prior bundle:
+
+```sh
+pnpm cli -- --help
+pnpm mcp
+```
+
+Build the local bundle with:
 
 ```sh
 pnpm build:cli

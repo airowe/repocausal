@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T01:28:25.005Z",
+  "generatedAt": "2026-12-24T22:22:26.278Z",
   "cases": [
     "RC-01",
     "RC-02",
@@ -16,7 +16,7 @@
     {
       "caseId": "RC-01",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-full-context",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-01-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -38,7 +38,7 @@
     {
       "caseId": "RC-01",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-retrieval",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-01-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -60,7 +60,7 @@
     {
       "caseId": "RC-01",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-01-counterfactual",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-01-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -82,7 +82,7 @@
     {
       "caseId": "RC-02",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-full-context",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-02-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -104,7 +104,7 @@
     {
       "caseId": "RC-02",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-retrieval",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-02-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -126,7 +126,7 @@
     {
       "caseId": "RC-02",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-02-counterfactual",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-02-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -148,7 +148,7 @@
     {
       "caseId": "RC-03",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-full-context",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-03-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -170,7 +170,7 @@
     {
       "caseId": "RC-03",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-retrieval",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-03-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -192,7 +192,7 @@
     {
       "caseId": "RC-03",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-03-counterfactual",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-03-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -214,7 +214,7 @@
     {
       "caseId": "RC-04",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-full-context",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-04-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -236,7 +236,7 @@
     {
       "caseId": "RC-04",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-retrieval",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-04-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -258,7 +258,7 @@
     {
       "caseId": "RC-04",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-04-counterfactual",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-04-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -280,7 +280,7 @@
     {
       "caseId": "RC-05",
       "mode": "full-context",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-full-context",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-05-full-context",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -302,7 +302,7 @@
     {
       "caseId": "RC-05",
       "mode": "retrieval",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-retrieval",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-05-retrieval",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -324,7 +324,7 @@
     {
       "caseId": "RC-05",
       "mode": "counterfactual",
-      "runId": "bench-2026-12-14T01-28-24-937Z-RC-05-counterfactual",
+      "runId": "bench-2026-12-24T22-22-05-857Z-RC-05-counterfactual",
       "model": "subq-savant-1.4",
       "promptVersion": "causehound.prompt.v1",
       "schemaVersion": "causehound.analysis.v1",
@@ -389,6 +389,15 @@
     "Fixtures are small, deterministic repositories. Ground truth lives outside each repository and is never packed into model context.",
     "The retrieval baseline uses the same model, prompt, and structured-output contract but limits context to the top two lexically ranked files.",
     "The counterfactual mode removes the file containing the verified root cause from an otherwise full-context package.",
-    "Test score counts confirmed red-to-green repairs across all runs. Unexecuted patches earn no credit. Location overlap measures localization, not explanation quality."
+    "Test score counts confirmed red-to-green repairs across all runs. Unexecuted patches earn no credit. Location overlap measures localization, not explanation quality.",
+    "RC-06/full-context skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-06/retrieval skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-06/counterfactual skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-07/full-context skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-07/retrieval skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-07/counterfactual skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-08/full-context skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-08/retrieval skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.",
+    "RC-08/counterfactual skipped: No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay."
   ]
 }

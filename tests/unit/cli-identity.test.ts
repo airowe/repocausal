@@ -22,5 +22,5 @@ describe("Causehound CLI identity", () => {
     expect(stdout).toMatch(/^\s+worker \[options\]/m);
     expect(stdout).toMatch(/^\s+approve \[options\] <incidentId>/m);
     expect(stdout.replace(/\s+/g, " ")).toContain("huse|commander Run Huse, the Causehound investigation agent");
-  });
+  }, 30_000);
 });

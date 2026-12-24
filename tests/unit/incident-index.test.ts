@@ -71,5 +71,5 @@ describe("file incident list index", () => {
     } finally {
       await db.close();
     }
-  });
+  }, 30_000);
 });

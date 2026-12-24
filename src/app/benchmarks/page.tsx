@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft, BarChart3, Github, ScanSearch } from "lucide-react";
-import { loadDemoDataset } from "@/lib/demo/load-demo-data";
+import { loadBenchmarkReport } from "@/lib/demo/load-demo-data";
 import { BenchmarkComparison } from "@/components/workspace/benchmark-comparison";
 import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
 export default async function BenchmarksPage() {
-  const dataset = await loadDemoDataset();
+  const benchmarkReport = await loadBenchmarkReport();
   return (
     <div className="min-h-screen bg-canvas">
       <header className="flex h-12 items-center justify-between border-b border-line px-4">
@@ -26,7 +26,7 @@ export default async function BenchmarksPage() {
           </div>
         </div>
         <div className="h-[calc(100vh-190px)] min-h-[600px]">
-          <BenchmarkComparison report={dataset.benchmarkReport} />
+          <BenchmarkComparison report={benchmarkReport} />
         </div>
       </main>
     </div>

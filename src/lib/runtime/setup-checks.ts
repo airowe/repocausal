@@ -113,6 +113,16 @@ export function buildSetupChecks(posture: SetupPosture): SetupCheck[] {
       }
     },
     {
+      label: "Huse worker",
+      detail: "Queued investigations stay idle until a worker claims them. The web Start Huse action only enqueues work.",
+      status: "recommended",
+      action: {
+        command: "huse worker --analysis <incident.json>",
+        docLabel: "Huse CLI",
+        docHref: `${DOCS}/cli.md`
+      }
+    },
+    {
       label: "Replica posture",
       detail: posture.postgres ? "Keep one replica until the remaining file-backed stores are shared or excluded." : "Use one replica. File-backed replay, session and inbox state cannot coordinate across pods.",
       status: "recommended",

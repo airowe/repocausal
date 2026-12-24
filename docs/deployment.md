@@ -26,6 +26,19 @@ docker run --rm -p 3000:3000 \
 
 The container runs as non-root UID/GID `1000:1000` (`node`). Mount persistent storage at `/app/.causehound` for inbox records, evidence and quarantine.
 
+For a read-only root filesystem, writable tmpfs mounts must be owned by UID/GID 1000 or readiness fails:
+
+```bash
+docker run --rm --read-only \
+  --tmpfs /tmp \
+  --tmpfs /app/.next/cache:uid=1000,gid=1000 \
+  --tmpfs /app/.causehound:uid=1000,gid=1000 \
+  -e CAUSEHOUND_INBOX_TOKEN \
+  -e CAUSEHOUND_SESSION_SECRET \
+  -e CAUSEHOUND_WEBHOOK_SECRET \
+  -p 3000:3000 causehound:local
+```
+
 ## Helm
 
 The chart lives at `deploy/helm/causehound`.
@@ -231,6 +244,16 @@ CAUSEHOUND_HOST_REGION_ALIASES='{"app.example.com":"eu"}'
 ```
 
 Only `GET` and `HEAD` are redirected. Health checks and Next.js assets are excluded, and a canonical host is never redirected again. Tenant data routing remains separate.
+
+## Huse worker
+
+The web **Start Huse** action on `/admin` and the inbox only enqueues a durable job. Claim and advance that job with a separate worker process:
+
+```bash
+huse worker --analysis /path/to/incident.json
+```
+
+Queue control reports `accepting` or `paused`. That status does not prove a worker process is alive.
 
 ## Live PostgreSQL contract test
 

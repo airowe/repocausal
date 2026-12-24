@@ -1,6 +1,6 @@
 # Usability and accessibility review
 
-Reviewed December 20, 2026 against the current tree.
+Reviewed December 20, 2026 against the current tree and updated December 23, 2026.
 
 ## What is verified locally
 
@@ -24,7 +24,7 @@ Reviewed December 20, 2026 against the current tree.
 - Moved `#main-content` onto each page's real `<main>` element and removed the nested `<main>` in the dependency explorer.
 - Fixed the structural accessibility test so it visits each route instead of evaluating the initial blank page.
 - Added a login link to the key-free investigation demo.
-- Added a first-run admin checklist covering intake, storage, encryption, SSO, retention, metrics, providers and replica posture.
+- Added a first-run admin checklist covering intake, storage, encryption, SSO, retention, metrics, providers, replica posture and the separate Huse worker process.
 - Added a 15-minute quickstart for the offline RC-02 workflow.
 
 ## Onboarding findings
@@ -35,7 +35,7 @@ The production path still has more friction than the replay path:
 
 1. The operator must choose identity mode, webhook credentials, storage mode, retention and optional SSO.
 2. A real investigation also needs an authorized repository root and a Savant key.
-3. The admin checklist now exposes missing posture, but it does not guide the operator through every value.
+3. The admin checklist now exposes missing posture and, for recommended items, the exact environment variable, example value or command, and a documentation link. It still cannot confirm that a Huse worker process is running.
 4. The interface is dense for experts and steep for first-time users. The quickstart and Judge Mode are the best mitigations.
 
 Recommended onboarding test: give a developer only the README and a clean checkout, ask them to reach a verified RC-02 result in 20 minutes, then ask an operator to configure one webhook and one admin session without verbal help.
