@@ -9,6 +9,7 @@ import { providerAvailability, providerAvailabilitySamples } from "@/lib/metrics
 import { tenantPauseSamples } from "@/lib/metrics/control-metrics";
 import { loadTenantPolicies } from "@/lib/tenants/policy";
 import { metricsSettings } from "@/lib/runtime/settings";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const token = metricsSettings().metricsToken;
   if (!token) return new Response("Metrics are not configured.\n", { status: 503 });
-  if (request.headers.get("authorization") !== `Bearer ${token}`) return new Response("Unauthorized.\n", { status: 401 });
+  if (!bearerMatches(request.headers.get("authorization"), token)) return new Response("Unauthorized.\n", { status: 401 });
   const [store, queue, control, providers, policies] = await Promise.all([getIncidentStore(), getJobQueue(), getQueueControl(), providerAvailability.load(), loadTenantPolicies()]);
   const tenantControls = Object.fromEntries(await Promise.all(Object.keys(policies).map(async (tenant) => [tenant, await getQueueControl(tenant)] as const)));
   const [incidentCounts, jobSummary] = await Promise.all([store.counts(), queue.summary()]);
@@ -55,6 +56,13 @@ export async function GET(request: Request) {
   return new Response(formatPrometheus(samples), {
     headers: { "Content-Type": "text/plain; version=0.0.4; charset=utf-8", "Cache-Control": "no-store" }
   });
+}
+
+function bearerMatches(header: string | null, token: string): boolean {
+  const provided = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
+  const left = createHash("sha256").update(provided).digest();
+  const right = createHash("sha256").update(token).digest();
+  return timingSafeEqual(left, right);
 }
 
 function countIncidents(items: IncidentCount[], key: (item: IncidentCount) => [string, string]): Record<string, number> {

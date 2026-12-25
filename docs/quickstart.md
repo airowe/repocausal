@@ -49,7 +49,7 @@ Export Markdown or JSON from the workspace. Keep the context receipt and verific
 ## Next step with a real bug
 
 1. Send or import the incident through the authenticated inbox.
-2. Open **Investigate** and confirm the repository path is inside `CAUSEHOUND_ROOT`, or run the CLI directly:
+2. Sign in as a responder or admin, open **Investigate**, and confirm the repository path is inside `CAUSEHOUND_ROOT`, or run the CLI directly:
 
 ```sh
 pnpm build:cli
@@ -64,7 +64,7 @@ node dist/cli.js env redgreen ./my-project \
   --cleanup
 ```
 
-Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox.
+Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox. The checkout does not inherit a host `node_modules` link.
 
 The same loop can run as one command:
 

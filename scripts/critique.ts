@@ -5,6 +5,8 @@ import { critiquePatch, CRITIC_PROMPT_VERSION } from "../src/lib/analysis/patch-
 import { sha256 } from "../src/lib/hash";
 import { writeJsonFile } from "../src/lib/persistence/file-store";
 import { SCHEMA_VERSION } from "../src/lib/contracts";
+import { authSettings, savantSettings } from "../src/lib/runtime/settings";
+import { renderStoredMemory } from "../src/lib/memory/recall";
 
 const caseId = process.argv[2] ?? "RC-02";
 const cutoff = Date.parse(process.env.CAUSEHOUND_FREE_UNTIL ?? "2026-12-14T05:00:00Z");
@@ -19,13 +21,20 @@ const candidateHash = sha256(analysis.patch.diff);
 const runId = `critic-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const startedAt = Date.now();
 try {
-  const result = await critiquePatch(analysis);
+  const memory = await renderStoredMemory({
+    tenant: authSettings().tenant,
+    repositoryHash: analysis.repositoryHash,
+    repositoryName: analysis.repositoryName,
+    bugReport: analysis.bugReport,
+    excludeOutcome: { title: analysis.title, rootCausePath: analysis.rootCause.filePath }
+  });
+  const result = await critiquePatch(analysis, memory ?? undefined);
   const record = PatchCritiqueSchema.parse({
     ...result.critique,
     id: runId,
     caseId,
     candidateHash,
-    model: process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4",
+    model: savantSettings().model,
     promptVersion: CRITIC_PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
@@ -59,7 +68,7 @@ try {
     runId,
     caseId,
     mode: "secondary-patch-critic",
-    model: process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4",
+    model: savantSettings().model,
     promptVersion: CRITIC_PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION,
     repositoryHash: analysis.repositoryHash,

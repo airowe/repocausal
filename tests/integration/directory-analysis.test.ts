@@ -51,7 +51,7 @@ describe("directory analysis", () => {
       model: "subq-savant-1.4",
       promptVersion: DIRECTORY_PROMPT_VERSION,
       schemaVersion: DIRECTORY_REPORT_SCHEMA_VERSION,
-      label: "Live Savant directory report"
+      label: "Live subq-savant-1.4 directory report"
     });
     expect(report.provenance.cacheKey).toMatch(/^[a-f0-9]{64}$/);
     expect(report.provenance.responseHash).toMatch(/^[a-f0-9]{64}$/);
@@ -183,11 +183,25 @@ describe("directory analysis", () => {
     expect(replay.report.id).toBe(live.report.id);
     expect(replay.report.provenance).toMatchObject({
       mode: "cached",
-      label: "Cached Savant directory report",
+      label: "Cached directory report",
       responseHash: live.report.provenance.responseHash
     });
     expect(replay.report.questions[0].evidence).toHaveLength(2);
     expect(replay.report.verification.evidenceVerified).toBe(15);
+  });
+
+  it("does not replay one tenant's directory report to another tenant", async () => {
+    const { repo, cache } = await fixture();
+    const savant = vi.fn(async () => ({
+      report: modelReport(),
+      usage: { inputTokens: 1_000, outputTokens: 500, reasoningTokens: 200, cachedTokens: 0 },
+      latencyMs: 25,
+      responseHashInput: "response-body",
+      requestId: "resp_dir"
+    }));
+    await analyzeDirectory({ directoryPath: repo, questions: ["how does caching work?"], authorizeRemoteAnalysis: true, cache, savant, tenant: "acme", useMemory: false });
+    await expect(analyzeDirectory({ directoryPath: repo, questions: ["how does caching work?"], offline: true, cache, savant, tenant: "beta", useMemory: false })).rejects.toThrow("No cached directory report");
+    expect(savant).toHaveBeenCalledTimes(1);
   });
 
   it("fails clearly on cache misses, missing authorization, unanswered questions and tampered cache", async () => {
@@ -393,7 +407,10 @@ describe("directory analysis", () => {
 
   it("sends the directory report prompt and strict JSON schema through the shared Savant client", async () => {
     const previousKey = process.env.SUBQ_API_KEY;
+    const previousGeneric = process.env.CAUSEHOUND_MODEL_API_KEY;
     process.env.SUBQ_API_KEY = "test-key";
+    delete process.env.CAUSEHOUND_MODEL_API_KEY;
+    delete process.env.CAUSEHOUND_MODEL_BASE_URL;
     try {
       const fetchImpl = vi.fn(async () => Response.json({
         id: "resp_dir_live",
@@ -425,6 +442,8 @@ describe("directory analysis", () => {
     } finally {
       if (previousKey === undefined) delete process.env.SUBQ_API_KEY;
       else process.env.SUBQ_API_KEY = previousKey;
+      if (previousGeneric === undefined) delete process.env.CAUSEHOUND_MODEL_API_KEY;
+      else process.env.CAUSEHOUND_MODEL_API_KEY = previousGeneric;
     }
   });
 });

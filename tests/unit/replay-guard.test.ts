@@ -15,6 +15,8 @@ describe("webhook replay guard", () => {
     const guard = new FileReplayGuard(root, 1_000, () => now);
     expect((await guard.checkAndRemember("delivery-1")).duplicate).toBe(false);
     expect((await guard.checkAndRemember("delivery-1")).duplicate).toBe(true);
+    await guard.forget("delivery-1");
+    expect((await guard.checkAndRemember("delivery-1")).duplicate).toBe(false);
     expect((await guard.checkAndRemember("delivery-2")).duplicate).toBe(false);
     now += 2_000;
     expect((await guard.checkAndRemember("delivery-1")).duplicate).toBe(false);

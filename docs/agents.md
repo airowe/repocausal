@@ -4,7 +4,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 
 ## What the agent can do
 
-`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with ten tools:
+`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with eleven tools:
 
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 | `ownership` | `repositoryPath`, `filePath`, `startLine`, `endLine` | Git blame owners, CODEOWNERS matches, commits, rollback candidates and a notification draft. |
 | `audit_export` | none | The local hash-chained evidence ledger as Markdown. |
 | `search_causal_memory` | `query`, optional `limit` | Similar past incidents from the tenant-scoped local causal memory. |
+| `get_operator_memory` | none | Tenant-scoped lint rules, coding practices, codebase profiles and prior repair outcomes. |
 | `trace_cross_repo_dependency` | `manifestPath`, `from`, optional `to` | Dependency path, reverse blast radius, cycles, node count and edge count for the configured tenant. |
 | `list_analyses` | optional `limit` | Cached incident analyses owned by the configured tenant, newest first. |
 | `get_analysis` | `cacheKey` | One complete cached incident analysis owned by the configured tenant. |
@@ -23,7 +24,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 
 - Every path argument must resolve inside `CAUSEHOUND_ROOT`. If that variable is unset, the server uses its process working directory. Relative paths resolve against that root, not against the caller's current directory.
 - The `analysisPath` for `review_incident`, the `patchPath` for `verify_patch` and the `manifestPath` for `trace_cross_repo_dependency` must also be inside `CAUSEHOUND_ROOT`.
-- `audit_export`, `search_causal_memory`, `trace_cross_repo_dependency`, `list_analyses` and `get_analysis` use `CAUSEHOUND_TENANT_ID`. Caller-supplied tenant overrides are rejected. Legacy cache records without a tenant are visible only to the `default` tenant.
+- `audit_export`, `search_causal_memory`, `get_operator_memory`, `trace_cross_repo_dependency`, `list_analyses` and `get_analysis` use `CAUSEHOUND_TENANT_ID`. Caller-supplied tenant overrides are rejected. Legacy cache records without a tenant are visible only to the `default` tenant.
 - The MCP server does not call SubQ, start a new live analysis, generate a patch, publish to GitHub or GitLab, send Slack, Teams or PagerDuty notifications, mutate the inbox, or run or approve Huse jobs.
 - The MCP server does not accept arbitrary shell commands. `verify_patch` runs only the fixed benchmark Vitest command, and only when the before and after repository hashes match a reviewed benchmark snapshot.
 - Live analysis remains an explicit operator action in the web app or CLI. Use `huse analyze ... --authorize --out ...` or `huse investigate ... --out ...` yourself before asking an agent to review or verify the result. Saved `incident.json` files can also be opened locally in the workspace with **Open JSON**; the browser does not upload the file.
@@ -55,7 +56,7 @@ printf '%s\n' \
   | node dist/cli.js mcp serve
 ```
 
-The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the ten tools above.
+The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the eleven tools above.
 
 ## 2. Choose `CAUSEHOUND_ROOT`
 
@@ -314,7 +315,7 @@ Use the same `CAUSEHOUND_ROOT` in the MCP client configuration. Then run the hum
 ```sh
 cd /absolute/path/to/repocausal
 
-# Optional, human-authorized live analysis. Requires SUBQ_API_KEY.
+# Optional, human-authorized live analysis. Requires CAUSEHOUND_MODEL_API_KEY or SUBQ_API_KEY.
 pnpm cli analyze /absolute/path/to/repositories/my-app \
   --bug "Profile returns the old email after a successful update" \
   --authorize \
@@ -336,7 +337,7 @@ If you save the proposed unified diff as `my-app/.causehound/fix.patch`, the age
 ## 6. Troubleshooting
 
 - **The client shows no Causehound tools.** Confirm `node --version` is 22.13 or newer, run `pnpm build:cli`, and verify the configured path points to the built `dist/cli.js`. Run the stdio smoke check from section 1.
-- **`Causehound CLI not found` in VS Code.** Run `pnpm build:cli` in the Causehound checkout, or set `causehound.cliPath` to the absolute path of `dist/cli.js`.
+- **`Causehound CLI not found` in VS Code.** Run `pnpm build:cli` in the Causehound checkout and set `causehound.cliPath` to the absolute path of `dist/cli.js`.
 - **`Path is outside CAUSEHOUND_ROOT`.** Set `CAUSEHOUND_ROOT` to the common parent of every repository, incident JSON, patch and manifest the agent needs, then restart the MCP client.
 - **`verify_patch` returns `not-run`.** The patch applied in scratch space, but the repository and patch did not match a reviewed benchmark snapshot, or the Causehound installation does not include the benchmark test runtime. The fixed benchmark test command was not run.
 - **`verify_patch` is called from VS Code or another project.** The MCP server resolves `node_modules`, Vitest and `vitest.benchmark.config.ts` from the Causehound installation, so `CAUSEHOUND_ROOT` may point at the external project while the server cwd is that project.

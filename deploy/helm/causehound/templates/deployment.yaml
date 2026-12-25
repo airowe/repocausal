@@ -1,4 +1,5 @@
-{{- if and (not .Values.replicaSafety.allowUnsafeMultiReplica) (or (gt (int .Values.replicaCount) 1) (and .Values.autoscaling.enabled (gt (int .Values.autoscaling.maxReplicas) 1))) }}
+{{- $allowUnsafe := eq (toString .Values.replicaSafety.allowUnsafeMultiReplica) "true" -}}
+{{- if and (not $allowUnsafe) (or (gt (int .Values.replicaCount) 1) (and .Values.autoscaling.enabled (gt (int .Values.autoscaling.maxReplicas) 1))) }}
 {{- fail "Multiple replicas require replicaSafety.allowUnsafeMultiReplica=true after verifying all shared-state dependencies. See values.yaml." }}
 {{- end }}
 apiVersion: apps/v1
@@ -9,6 +10,10 @@ metadata:
     {{- include "causehound.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- if .Values.persistence.enabled }}
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "causehound.selectorLabels" . | nindent 6 }}

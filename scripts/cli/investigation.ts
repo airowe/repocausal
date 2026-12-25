@@ -13,6 +13,8 @@ import { buildAutonomousReview } from "../../src/lib/analysis/autonomous-review"
 import { collectOwnership } from "../../src/lib/ownership/ownership";
 import { publishRepair } from "../../src/lib/codehost/publish-repair";
 import { simulateRollback } from "../../src/lib/rollback/simulate-rollback";
+import { rememberSafely } from "../../src/lib/memory/recall";
+import { authSettings } from "../../src/lib/runtime/settings";
 import { GitHubCodeHost } from "../../src/lib/codehost/github";
 import { GitLabCodeHost } from "../../src/lib/codehost/gitlab";
 
@@ -385,6 +387,7 @@ program
   .action(async (analysisPath: string, options: { json?: boolean }) => {
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
     const review = buildAutonomousReview(analysis);
+    await rememberSafely({ tenant: authSettings().tenant, incident: analysis, reviewDecision: review.decision });
     if (options.json) {
       console.log(JSON.stringify(review, null, 2));
       return;

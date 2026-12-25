@@ -10,10 +10,14 @@ export function regionSettings(tenant: string | undefined, override?: string, en
   const config = runtimeConfig(env);
   const region = regionFor(config, tenant, override);
   const regional = config.regions.regions[region] ?? {};
+  const regionalUrl = regional.postgresUrlEnv ? runtimeEnv(regional.postgresUrlEnv, env)?.trim() : undefined;
+  if (regional.postgresUrlEnv && !regionalUrl) {
+    throw new Error(`Regional PostgreSQL URL ${regional.postgresUrlEnv} is not set`);
+  }
   return {
     region,
     label: regional.label ?? null,
-    postgresUrl: (regional.postgresUrlEnv ? runtimeEnv(regional.postgresUrlEnv, env) : undefined) ?? config.postgresUrl ?? null,
+    postgresUrl: regionalUrl || config.postgresUrl || null,
     inboxDir: regional.inboxDir ?? config.inboxDir ?? null
   };
 }

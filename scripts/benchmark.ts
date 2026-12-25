@@ -89,7 +89,8 @@ for (const directory of allCaseDirs) {
         omitPaths: mode === "counterfactual" ? [manifest.expectedRootCause.filePath] : [],
         testCommand: options.verifyPatches ? manifest.testCommand : null,
         verifyPatchResult: Boolean(options.verifyPatches),
-        caseId: manifest.id
+        caseId: manifest.id,
+        useMemory: false
       });
 
       const score = scoreIncident(result.incident, manifest);
@@ -179,13 +180,25 @@ const report: BenchmarkReport = BenchmarkReportSchema.parse({
 });
 await writeJsonFile(path.join(runDirectory, "report.json"), report);
 await fs.writeFile(path.join(runDirectory, "report.md"), renderMarkdown(report), "utf8");
+console.log(`\nWrote ${runs.length} runs to ${path.relative(root, runDirectory)}`);
+if (options.published && !live && !requestedCases && !options.modes) {
+  if (runs.length !== 15) {
+    console.error(`Published offline replay expected 15 cached RC-01 through RC-05 runs, scored ${runs.length}.`);
+    process.exit(1);
+  }
+  const caseIds = new Set(runs.map((run) => run.caseId));
+  if (caseIds.size !== 5) {
+    console.error(`Published offline replay expected five distinct RC-01 through RC-05 cases, scored ${caseIds.size}.`);
+    process.exit(1);
+  }
+  const fullContext = report.aggregates.find((aggregate) => aggregate.mode === "full-context");
+  if (!fullContext || fullContext.runs !== 5 || fullContext.rootCauseAccuracy < 1 || fullContext.patchApplicability < 1) {
+    console.error("Published offline replay requires five full-context runs with 100% root-cause accuracy and patch applicability.");
+    process.exit(1);
+  }
+}
 if (!requestedCases && !options.modes) {
   await writeJsonFile(path.join(root, "data", "benchmark-results", "latest.json"), report);
-}
-console.log(`\nWrote ${runs.length} runs to ${path.relative(root, runDirectory)}`);
-if (options.published && !live && !requestedCases && !options.modes && runs.length !== 15) {
-  console.error(`Published offline replay expected 15 cached RC-01 through RC-05 runs, scored ${runs.length}.`);
-  process.exit(1);
 }
 
 function mean(values: number[]): number {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizedDebugPath } from "@/lib/mobile/debug-paths";
 import { symbolicateAppleAddresses } from "@/lib/mobile/apple-symbolication";
 import { symbolicateFlutterStack } from "@/lib/mobile/flutter-symbolication";
-import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
+import { enforceRateLimit, enforceTenantRateLimit, intakeCredentialBucket } from "@/lib/http/rate-limit";
 import { z } from "zod";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
@@ -37,23 +37,29 @@ const CrashSchema = z.object({
 }).passthrough();
 
 export async function POST(request: Request) {
-  const limited = await enforceRateLimit(request, "webhook");
-  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/json")) return NextResponse.json({ error: "Crash payload must be JSON." }, { status: 415 });
   const raw = await request.text();
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Crash payload is too large." }, { status: 413 });
   const authorization = verifyWebhookAuthorization(request.headers, raw);
-  if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
-  const replay = await (await createReplayGuard()).checkAndRemember(`mobile-crash:${authorization.tenant}:body:${sha256(raw)}`);
-  if (replay.duplicate) return NextResponse.json({ error: "Duplicate mobile crash delivery.", expiresAt: replay.expiresAt }, { status: 409 });
+  if (!authorization.ok) {
+    const limited = await enforceRateLimit(request, "webhook", "anonymous");
+    if (limited) return limited;
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status });
+  }
+  const limited = await enforceRateLimit(request, "webhook", intakeCredentialBucket(request));
+  if (limited) return limited;
+  const tenant = authorization.tenant;
+  const tenantLimited = await enforceTenantRateLimit(tenant, "mobile-crashes");
+  if (tenantLimited) return tenantLimited;
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Crash payload is not valid JSON." }, { status: 400 }); }
   const parsed = CrashSchema.safeParse(payload);
   if (!parsed.success) return NextResponse.json({ error: "Invalid crash payload.", issues: parsed.error.issues }, { status: 400 });
+  const replayKey = `mobile-crash:${authorization.tenant}:body:${sha256(raw)}`;
+  const guard = await createReplayGuard();
+  const replay = await guard.checkAndRemember(replayKey);
+  if (replay.duplicate) return NextResponse.json({ error: "Duplicate mobile crash delivery.", expiresAt: replay.expiresAt }, { status: 409 });
   try {
-    const tenant = authorization.tenant;
-    const tenantLimited = await enforceTenantRateLimit(tenant, "mobile-crashes");
-    if (tenantLimited) return tenantLimited;
     const signal = normalizeIncident("crashlytics", payload);
     const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
     const quarantine = new ArtifactQuarantine();
@@ -69,8 +75,8 @@ export async function POST(request: Request) {
     const proguardArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "proguard");
     const sourceMapArtifact = debugArtifacts.find((artifact) => artifact.labels.kind === "hermes-map") ?? debugArtifacts.find((artifact) => artifact.labels.kind === "source-map");
     const [proguardMapping, sourceMap] = await Promise.all([
-      proguardArtifact ? quarantine.readText(proguardArtifact.id, stored.tenant) : Promise.resolve(null),
-      sourceMapArtifact ? quarantine.readText(sourceMapArtifact.id, stored.tenant) : Promise.resolve(null)
+      proguardArtifact ? quarantine.readText(proguardArtifact.id, stored.tenant, 8_000_000) : Promise.resolve(null),
+      sourceMapArtifact ? quarantine.readText(sourceMapArtifact.id, stored.tenant, 8_000_000) : Promise.resolve(null)
     ]);
     const symbolication = symbolicateCrash({ stack: signal.stackTrace ?? "", repositoryFiles: [], platform, proguardMapping: proguardMapping ?? undefined, sourceMap: sourceMap ?? undefined });
     const artifactKinds = [...new Set(debugArtifacts.map((artifact) => artifact.labels.kind).filter(Boolean))];
@@ -96,7 +102,10 @@ export async function POST(request: Request) {
       flutterSymbols,
       symbolication: { platform: symbolication.platform, frames: symbolication.frames, requirements, resolvedCount: symbolication.resolvedCount }
     }, { status: 202 });
-  } catch (error) { return apiErrorResponse(error, { status: 422, code: "CRASH_INGESTION_FAILED", message: "Crash payload could not be processed." }); }
+  } catch (error) {
+    await guard.forget(replayKey).catch(() => undefined);
+    return apiErrorResponse(error, { status: 422, code: "CRASH_INGESTION_FAILED", message: "Crash payload could not be processed." });
+  }
 }
 
 function artifactKind(requirement: string, platform: CrashPlatform): string {

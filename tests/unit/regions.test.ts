@@ -16,4 +16,10 @@ describe("tenant region policy", () => {
     expect(regionSettings("acme")).toMatchObject({ region: "eu", label: "EU", inboxDir: "/eu-inbox", postgresUrl: "postgres://eu" });
     expect(regionSettings("other")).toMatchObject({ region: "us", inboxDir: "/us-inbox" });
   });
+
+  it("fails closed when a mapped regional PostgreSQL URL is missing", () => {
+    process.env.CAUSEHOUND_REGIONS = JSON.stringify({ defaultRegion: "eu", regions: { eu: { postgresUrlEnv: "PG_EU" } } });
+    delete process.env.PG_EU;
+    expect(() => regionSettings(undefined)).toThrow("PG_EU");
+  });
 });

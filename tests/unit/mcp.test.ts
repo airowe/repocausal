@@ -6,6 +6,7 @@ import { handleMcpRequest } from "@/lib/mcp/server";
 import { verifyChildEnvironment } from "@/lib/analysis/verify-patch";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
 import { IncidentAnalysisSchema } from "@/lib/contracts";
 import { FileAnalysisCache } from "@/lib/persistence/file-store";
 
@@ -21,7 +22,7 @@ describe("Causehound MCP server", () => {
     const init = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" });
     expect(init?.result).toMatchObject({ protocolVersion: "2024-11-05", serverInfo: { name: "causehound" } });
     const list = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-    expect((list?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)).toContain("scan_repository");
+    expect((list?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["scan_repository", "get_operator_memory"]));
     const trace = (list?.result as { tools: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }> }).tools.find((tool) => tool.name === "trace_cross_repo_dependency");
     expect(trace?.inputSchema.properties).not.toHaveProperty("tenant");
   });
@@ -174,9 +175,10 @@ describe("Causehound MCP server", () => {
   it("scopes audit export and causal memory to the configured tenant", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-state-"));
     tempDirs.push(root);
-    const previous = { cwd: process.cwd(), memory: process.env.CAUSEHOUND_MEMORY_FILE, ledger: process.env.CAUSEHOUND_EVIDENCE_LEDGER, inbox: process.env.CAUSEHOUND_INBOX_DIR, tenant: process.env.CAUSEHOUND_TENANT_ID };
+    const previous = { cwd: process.cwd(), memory: process.env.CAUSEHOUND_MEMORY_FILE, operator: process.env.CAUSEHOUND_OPERATOR_MEMORY_FILE, ledger: process.env.CAUSEHOUND_EVIDENCE_LEDGER, inbox: process.env.CAUSEHOUND_INBOX_DIR, tenant: process.env.CAUSEHOUND_TENANT_ID };
     process.chdir(root);
     process.env.CAUSEHOUND_MEMORY_FILE = path.join(root, "memory.json");
+    process.env.CAUSEHOUND_OPERATOR_MEMORY_FILE = path.join(root, "operator-memory.json");
     process.env.CAUSEHOUND_EVIDENCE_LEDGER = path.join(root, "ledger.jsonl");
     process.env.CAUSEHOUND_INBOX_DIR = path.join(root, "inbox");
     process.env.CAUSEHOUND_TENANT_ID = "acme";
@@ -196,10 +198,27 @@ describe("Causehound MCP server", () => {
       expect(memory?.result).toMatchObject({ isError: false });
       expect(contentText(memory)).toContain('"tenant": "acme"');
       expect(contentText(memory)).not.toContain('"tenant": "beta"');
+
+      await new OperatorMemory().rememberPractice({
+        repositoryName: "acme-repo", repositoryHash: "a".repeat(64), packageManager: "pnpm", testRunner: "vitest",
+        lint: [{ tool: "eslint", path: ".eslintrc.json", rules: ["semi"] }],
+        format: { indent: "2 spaces", quotes: "single", semicolons: true, trailingComma: true, sources: [".prettierrc"] },
+        conventions: ["eslint via .eslintrc.json (semi)"], digest: "b".repeat(64)
+      }, "acme");
+      await new OperatorMemory().rememberPractice({
+        repositoryName: "beta-repo", repositoryHash: "c".repeat(64), packageManager: "npm", testRunner: "jest",
+        lint: [], format: { indent: "4 spaces", quotes: "double", semicolons: false, trailingComma: false, sources: [] },
+        conventions: ["double quotes"], digest: "d".repeat(64)
+      }, "beta");
+      const operator = await handleMcpRequest({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "get_operator_memory", arguments: {} } }, root);
+      expect(operator?.result).toMatchObject({ isError: false });
+      expect(contentText(operator)).toContain("acme-repo");
+      expect(contentText(operator)).not.toContain("beta-repo");
     } finally {
       process.chdir(previous.cwd);
       for (const [key, value] of Object.entries({
         CAUSEHOUND_MEMORY_FILE: previous.memory,
+        CAUSEHOUND_OPERATOR_MEMORY_FILE: previous.operator,
         CAUSEHOUND_EVIDENCE_LEDGER: previous.ledger,
         CAUSEHOUND_INBOX_DIR: previous.inbox,
         CAUSEHOUND_TENANT_ID: previous.tenant
@@ -251,6 +270,7 @@ describe("Causehound MCP server", () => {
       ELECTRON_RUN_AS_NODE: "1"
     });
     expect(env).not.toHaveProperty("SUBQ_API_KEY");
+    expect(env).not.toHaveProperty("CAUSEHOUND_MODEL_API_KEY");
     expect(env).not.toHaveProperty("CAUSEHOUND_SESSION_SECRET");
   });
   it("lists and reads only the configured tenant's cached analyses", async () => {

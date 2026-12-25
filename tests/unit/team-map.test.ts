@@ -19,6 +19,8 @@ describe("team map", () => {
   });
   it("leaves unmapped identities unchanged and rejects invalid roles", () => {
     expect(applyTeamMap({ role: "viewer", tenant: "default", groups: ["unknown"] }, map)).toMatchObject({ role: "viewer", tenant: "default" });
+    expect(applyTeamMap({ role: "viewer", tenant: "beta", groups: ["causehound-admins"] }, map)).toMatchObject({ role: "viewer", tenant: "beta" });
+    expect(applyTeamMap({ role: "viewer", tenant: "beta", groups: ["causehound-admins"] }, map, { allowCrossTenantAssignment: true })).toMatchObject({ role: "admin", tenant: "admin-tenant" });
     expect(() => TeamMapSchema.parse({ group: { role: "owner" } })).toThrow();
   });
   it("shows and replaces only the current tenant's mappings", () => {
@@ -58,8 +60,8 @@ describe("team map", () => {
     await expect(updateTenantTeamMap("acme", {}, root)).rejects.toThrow("CAUSEHOUND_TEAM_MAP");
     await expect(deleteTenantTeamMap("acme", root)).rejects.toThrow("CAUSEHOUND_TEAM_MAP");
     delete process.env.CAUSEHOUND_TEAM_MAP;
-    await fs.mkdir(path.join(root, "data"), { recursive: true });
-    await fs.writeFile(path.join(root, "data", "team-map.json"), "{");
+    await fs.mkdir(path.join(root, ".causehound"), { recursive: true });
+    await fs.writeFile(path.join(root, ".causehound", "team-map.json"), "{");
     await expect(loadTeamMap(root)).rejects.toThrow();
   });
 });

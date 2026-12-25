@@ -4,7 +4,10 @@ import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { resolvedReplayTtlMs, storageSettings } from "@/lib/runtime/settings";
 
-export interface ReplayGuard { checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> }
+export interface ReplayGuard {
+  checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }>;
+  forget(key: string): Promise<void>;
+}
 
 export class FileReplayGuard implements ReplayGuard {
   constructor(
@@ -36,6 +39,11 @@ export class FileReplayGuard implements ReplayGuard {
     return { duplicate: true, expiresAt: new Date(this.now() + this.ttlMs).toISOString() };
   }
 
+  async forget(key: string): Promise<void> {
+    if (!key.trim()) return;
+    await fs.rm(path.join(this.root, `${sha256(key)}.json`), { force: true });
+  }
+
   async pruneExpired(): Promise<number> {
     const now = this.now();
     const names = await fs.readdir(this.root).catch(() => [] as string[]);
@@ -60,6 +68,9 @@ class PostgresReplayGuard implements ReplayGuard {
   constructor(private readonly coordination: PostgresCoordination, private readonly ttlMs: number) {}
   checkAndRemember(key: string): Promise<{ duplicate: boolean; expiresAt: string }> {
     return this.coordination.checkAndRememberReplay(sha256(key), this.ttlMs);
+  }
+  forget(key: string): Promise<void> {
+    return this.coordination.forgetReplay(sha256(key));
   }
 }
 

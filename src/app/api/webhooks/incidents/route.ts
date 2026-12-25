@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
+import { enforceRateLimit, enforceTenantRateLimit, intakeCredentialBucket } from "@/lib/http/rate-limit";
 import { verifyWebhookAuthorization } from "@/lib/intake/auth";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { getIncidentStore } from "@/lib/intake/store-factory";
@@ -15,8 +15,6 @@ export const maxDuration = 30;
 const MAX_BODY_BYTES = 1_000_000;
 
 export async function POST(request: Request) {
-  const limited = await enforceRateLimit(request, "webhook");
-  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Webhook payload must be JSON." }, { status: 415 });
   }
@@ -25,25 +23,32 @@ export async function POST(request: Request) {
   const raw = await request.text();
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
   const authorization = verifyWebhookAuthorization(request.headers, raw);
-  if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: authorization.status });
-  // Delivery headers are not covered by vendor HMACs. Key on the authenticated tenant and exact body so a
-  // caller cannot bypass replay protection by changing a header.
-  const replay = await (await createReplayGuard()).checkAndRemember(`${authorization.source}:${authorization.tenant}:body:${sha256(raw)}`);
-  if (replay.duplicate) return NextResponse.json({ error: "Duplicate webhook delivery.", expiresAt: replay.expiresAt }, { status: 409 });
+  if (!authorization.ok) {
+    const limited = await enforceRateLimit(request, "webhook", "anonymous");
+    if (limited) return limited;
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status });
+  }
+  const limited = await enforceRateLimit(request, "webhook", intakeCredentialBucket(request));
+  if (limited) return limited;
+  const tenantLimited = await enforceTenantRateLimit(authorization.tenant, "incidents");
+  if (tenantLimited) return tenantLimited;
   let payload: unknown;
   try {
     payload = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "Webhook payload is not valid JSON." }, { status: 400 });
   }
+  // Delivery headers are not covered by vendor HMACs. Key on the authenticated tenant and exact body so a
+  // caller cannot bypass replay protection by changing a header.
+  const replayKey = `${authorization.source}:${authorization.tenant}:body:${sha256(raw)}`;
+  const guard = await createReplayGuard();
+  const replay = await guard.checkAndRemember(replayKey);
+  if (replay.duplicate) return NextResponse.json({ error: "Duplicate webhook delivery.", expiresAt: replay.expiresAt }, { status: 409 });
   try {
     const hint = new URL(request.url).searchParams.get("source") ?? request.headers.get("x-causehound-source");
     const signal = normalizeIncident(hint, payload);
     if (!signal.repositoryHint) signal.repositoryHint = resolveRepositoryHint(signal.service, await loadServiceMap());
-    const tenant = authorization.tenant;
-    const tenantLimited = await enforceTenantRateLimit(tenant, "incidents");
-    if (tenantLimited) return tenantLimited;
-    const stored = await (await getIncidentStore(tenant)).ingest(signal, payload, tenant);
+    const stored = await (await getIncidentStore(authorization.tenant)).ingest(signal, payload, authorization.tenant);
     return NextResponse.json({
       accepted: true,
       incidentId: stored.id,
@@ -53,5 +58,8 @@ export async function POST(request: Request) {
       triage: stored.triage,
       inboxUrl: `/inbox?incident=${stored.id}`
     }, { status: stored.occurrences > 1 ? 200 : 202 });
-  } catch (error) { return apiErrorResponse(error, { status: 422, code: "WEBHOOK_INTAKE_FAILED", message: "Webhook payload could not be processed." }); }
+  } catch (error) {
+    await guard.forget(replayKey).catch(() => undefined);
+    return apiErrorResponse(error, { status: 422, code: "WEBHOOK_INTAKE_FAILED", message: "Webhook payload could not be processed." });
+  }
 }

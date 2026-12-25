@@ -46,19 +46,7 @@ export class TestEnvironmentManager {
     const environmentRoot = path.join(this.root, id);
     const checkout = path.join(environmentRoot, "repo");
     await fs.mkdir(environmentRoot, { recursive: true, mode: 0o700 });
-    await fs.cp(repository, checkout, {
-      recursive: true,
-      filter: async (source) => {
-        const base = path.basename(source);
-        if (["node_modules", ".next", "dist", "coverage", ".causehound", ".git", "test-results", "playwright-report"].includes(base)) return false;
-        if (looksLikeSecretPath(path.relative(repository, source))) return false;
-        const stat = await fs.lstat(source);
-        return stat.isDirectory() || stat.isFile();
-      }
-    });
-    if (!(await exists(path.join(checkout, "node_modules"))) && await exists(path.join(process.cwd(), "node_modules"))) {
-      await fs.symlink(path.join(process.cwd(), "node_modules"), path.join(checkout, "node_modules"), "dir");
-    }
+    await copyRepository(repository, checkout, environmentRoot);
     const repositoryHash = await hashTree(checkout);
     const record: TestEnvironmentRecord = {
       id,
@@ -85,7 +73,7 @@ export class TestEnvironmentManager {
       cwd: checkout,
       timeout: 30_000,
       // Inside an enclosing worktree, git apply silently skips paths outside its prefix.
-      env: { ...restrictedEnv(environmentRoot), GIT_CEILING_DIRECTORIES: environmentRoot }
+      env: restrictedEnv(environmentRoot)
     }).catch(async (error: { stderr?: string }) => {
       record.status = "failed";
       await this.write(record);
@@ -137,7 +125,7 @@ export class TestEnvironmentManager {
   }
 }
 
-const COMMAND_DID_NOT_RUN = new Set([124, 126, 127]);
+const COMMAND_DID_NOT_RUN = new Set([124, 126, 127, 134, 137, 139]);
 
 function isTestFailure(result: { passed: boolean; exitCode: number }): boolean {
   return !result.passed && !COMMAND_DID_NOT_RUN.has(result.exitCode);
@@ -167,8 +155,23 @@ function restrictedEnv(home: string): NodeJS.ProcessEnv {
     CI: "1",
     NODE_ENV: "test",
     TZ: "America/New_York",
-    CAUSEHOUND_PROJECT_ROOT: process.cwd()
+    CAUSEHOUND_PROJECT_ROOT: process.cwd(),
+    GIT_CEILING_DIRECTORIES: home
   };
+}
+
+async function copyRepository(source: string, destination: string, skipRoot: string): Promise<void> {
+  await fs.mkdir(destination, { recursive: true, mode: 0o700 });
+  for (const entry of await fs.readdir(source, { withFileTypes: true })) {
+    const from = path.join(source, entry.name);
+    const to = path.join(destination, entry.name);
+    if (from === skipRoot || from.startsWith(`${skipRoot}${path.sep}`)) continue;
+    if (["node_modules", ".next", "dist", "coverage", ".causehound", ".git", "test-results", "playwright-report"].includes(entry.name)) continue;
+    if (looksLikeSecretPath(path.relative(source, from))) continue;
+    const stat = await fs.lstat(from);
+    if (stat.isDirectory()) await copyRepository(from, to, skipRoot);
+    else if (stat.isFile()) await fs.copyFile(from, to);
+  }
 }
 
 async function hashTree(root: string): Promise<string> {

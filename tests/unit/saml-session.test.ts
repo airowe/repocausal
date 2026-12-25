@@ -24,8 +24,9 @@ describe("SAML session support", () => {
   });
 
   it("maps SAML groups through the team map and enforces tenant claims", () => {
-    const profile = { nameID: "ada@example.com", email: "ada@example.com", groups: ["causehound-admins"], tenant: "acme" } as unknown as Profile;
+    const profile = { nameID: "ada@example.com", email: "ada@example.com", groups: ["causehound-admins"], tenant: "default" } as unknown as Profile;
     expect(samlIdentity(profile, { "causehound-admins": { role: "admin", tenant: "admin-tenant" } })).toMatchObject({ sub: "ada@example.com", role: "admin", tenant: "admin-tenant", groups: ["causehound-admins"] });
+    expect(samlIdentity({ ...profile, tenant: "acme" }, { "causehound-admins": { role: "admin", tenant: "admin-tenant" } })).toMatchObject({ role: "viewer", tenant: "acme" });
     expect(samlIdentity({ nameID: "viewer@example.com" } as Profile, {})).toMatchObject({ role: "viewer", tenant: "default" });
   });
   it("requires the IdP issuer identity before enabling assertion login", () => {

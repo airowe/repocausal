@@ -99,7 +99,7 @@ export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; c
         {critic && (
           <div className="mt-4 border-t border-line pt-3">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><Bot className="size-3 text-cyan" /> Independent Savant critic</h4>
+              <h4 className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-faint"><Bot className="size-3 text-cyan" /> Independent model critic</h4>
               <Badge variant={critic.verdict === "accept" ? "green" : critic.verdict === "reject" ? "red" : "amber"}>{critic.verdict}</Badge>
             </div>
             <p className="mt-2 text-[10px] leading-4 text-muted">{critic.summary}</p>

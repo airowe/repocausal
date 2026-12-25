@@ -2,9 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeWithSavant, extractOutputText, extractUsage } from "@/lib/analysis/savant-client";
 import type { ModelAnalysis } from "@/lib/contracts";
 
-const previousKey = process.env.SUBQ_API_KEY;
-beforeEach(() => { process.env.SUBQ_API_KEY = "test-key"; });
-afterEach(() => { if (previousKey === undefined) delete process.env.SUBQ_API_KEY; else process.env.SUBQ_API_KEY = previousKey; vi.restoreAllMocks(); });
+const managed = ["SUBQ_API_KEY", "SUBQ_BASE_URL", "SUBQ_SAVANT_MODEL", "CAUSEHOUND_MODEL_API_KEY", "CAUSEHOUND_MODEL_BASE_URL", "CAUSEHOUND_MODEL", "CAUSEHOUND_MODEL_API", "CAUSEHOUND_MODEL_REASONING"] as const;
+const previous = Object.fromEntries(managed.map((name) => [name, process.env[name]]));
+beforeEach(() => {
+  process.env.SUBQ_API_KEY = "test-key";
+  delete process.env.CAUSEHOUND_MODEL_API_KEY;
+  delete process.env.CAUSEHOUND_MODEL_BASE_URL;
+  delete process.env.CAUSEHOUND_MODEL;
+  delete process.env.CAUSEHOUND_MODEL_API;
+  delete process.env.CAUSEHOUND_MODEL_REASONING;
+  delete process.env.SUBQ_BASE_URL;
+});
+afterEach(() => {
+  for (const name of managed) {
+    if (previous[name] === undefined) delete process.env[name];
+    else process.env[name] = previous[name];
+  }
+  vi.restoreAllMocks();
+});
 
 const modelAnalysis: ModelAnalysis = {
   summary: "Configuration bypasses the cache.",
@@ -87,5 +102,48 @@ describe("Savant client", () => {
   it("reports missing output and optional usage fields explicitly", () => {
     expect(() => extractOutputText({ output: [{ type: "reasoning" }] })).toThrow("did not contain an output message");
     expect(extractUsage({})).toEqual({ inputTokens: null, outputTokens: null, reasoningTokens: null, cachedTokens: null });
+  });
+
+  it("posts OpenAI-compatible chat completions when a generic model endpoint is configured", async () => {
+    process.env.CAUSEHOUND_MODEL_API_KEY = "chat-key";
+    process.env.CAUSEHOUND_MODEL_BASE_URL = "https://models.example/v1";
+    process.env.CAUSEHOUND_MODEL = "any-model";
+    delete process.env.SUBQ_API_KEY;
+    const fetchImpl = vi.fn(async () => Response.json({
+      id: "chat_1",
+      choices: [{ message: { content: "```json\n" + JSON.stringify(modelAnalysis) + "\n```" } }],
+      usage: { prompt_tokens: 11, completion_tokens: 7 }
+    })) as unknown as typeof fetch;
+    const result = await analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl });
+    expect(result).toMatchObject({ requestId: "chat_1", usage: { inputTokens: 11, outputTokens: 7 } });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const call = (fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0];
+    expect(call[0]).toBe("https://models.example/v1/chat/completions");
+    const body = JSON.parse(call[1].body as string) as Record<string, unknown>;
+    expect(body.model).toBe("any-model");
+    expect(body.response_format).toMatchObject({ type: "json_schema" });
+    expect(Array.isArray(body.messages)).toBe(true);
+    expect(body.reasoning).toBeUndefined();
+  });
+
+  it("falls back from json_schema to json_object when a generic provider rejects the schema format", async () => {
+    process.env.CAUSEHOUND_MODEL_API_KEY = "chat-key";
+    process.env.CAUSEHOUND_MODEL_BASE_URL = "https://models.example/v1";
+    process.env.CAUSEHOUND_MODEL = "any-model";
+    delete process.env.SUBQ_API_KEY;
+    let calls = 0;
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      calls += 1;
+      const body = JSON.parse(String(init?.body)) as { response_format?: { type?: string } };
+      if (calls === 1) {
+        expect(body.response_format?.type).toBe("json_schema");
+        return new Response("unsupported response_format", { status: 400 });
+      }
+      expect(body.response_format?.type).toBe("json_object");
+      return Response.json({ id: "chat_fallback", choices: [{ message: { content: JSON.stringify(modelAnalysis) } }] });
+    }) as unknown as typeof fetch;
+    const result = await analyzeWithSavant({ context: "<repo/>", bugReport: "bug", mode: "full-context", fetchImpl, maxRetries: 0 });
+    expect(result.analysis.rootCause.filePath).toBe("src/cache.ts");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

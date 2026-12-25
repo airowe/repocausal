@@ -37,6 +37,20 @@ describe("GitHub CodeHost adapter", () => {
     expect(runner.calls[1]).toContain("output[summary]=Before failed. After passed.");
   });
 
+  it("refuses publication in air-gapped mode", async () => {
+    const previous = process.env.CAUSEHOUND_AIR_GAPPED;
+    process.env.CAUSEHOUND_AIR_GAPPED = "1";
+    try {
+      const runner = new FakeRunner({ stdout: "https://github.com/acme/repo/pull/42\n" });
+      const result = await new GitHubCodeHost(runner).publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "x", title: "t", body: "b" });
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("air-gapped");
+      expect(runner.calls).toHaveLength(0);
+    } finally {
+      if (previous === undefined) delete process.env.CAUSEHOUND_AIR_GAPPED; else process.env.CAUSEHOUND_AIR_GAPPED = previous;
+    }
+  });
+
   it("returns a failure rather than throwing when the host command fails", async () => {
     const result = await new GitHubCodeHost(new FakeRunner({ exitCode: 1, stderr: "forbidden" })).publish({ kind: "pull-request", repository: "acme/repo", base: "main", head: "x", title: "t", body: "b" });
     expect(result.ok).toBe(false);

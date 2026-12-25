@@ -8,6 +8,7 @@ import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { ExecutionGateway } from "./gateway";
 import { BrowserStackMaestroAdapter } from "./browserstack";
 import type { CommandResult, CommandRunner, ExecutionEvidence, ExecutionRequest, ProviderAdapter, ProviderDescriptor } from "./types";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 const DOCKER_PROBE = ["info", "--format", "{{.ServerVersion}}"];
 const CONTAINER_ALREADY_GONE = /no such container|no container with/i;
@@ -44,7 +45,10 @@ export class LocalCheckoutAdapter extends BaseAdapter {
     isolation: "process"
   };
 
-  async availability() { return { available: true }; }
+  async availability(runner: CommandRunner) {
+    const git = await runner.run("git", ["--version"], { cwd: process.cwd(), timeoutMs: 10_000 });
+    return git.exitCode === 0 ? { available: true } : { available: false, reason: "git is not installed" };
+  }
 
   async execute(request: ExecutionRequest): Promise<ExecutionEvidence> {
     if (!request.patch || !request.testCommand) throw new Error("Local red/green execution requires patch and testCommand");
@@ -151,7 +155,7 @@ export class OciContainerAdapter extends BaseAdapter {
     const runtime = stringParam(request, "runtime") ?? await detectRuntime(runner);
     if (runtime !== "docker" && runtime !== "podman") throw new Error("OCI runtime must be docker or podman");
     const image = stringParam(request, "image") || "node:24-bookworm-slim";
-    const network = stringParam(request, "network") === "bridge" ? "bridge" : "none";
+    const network = !isAirGapped() && stringParam(request, "network") === "bridge" ? "bridge" : "none";
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-oci-"));
     const checkout = path.join(scratch, "repo");
     await fs.cp(path.resolve(request.repositoryPath), checkout, {
@@ -184,7 +188,7 @@ export class OciContainerAdapter extends BaseAdapter {
       if (request.patch) {
         const patchFile = path.join(scratch, "candidate.patch");
         await fs.writeFile(patchFile, request.patch.endsWith("\n") ? request.patch : `${request.patch}\n`);
-        const applied = await runner.run("git", ["apply", "--no-index", "--recount", patchFile], { cwd: checkout, timeoutMs: 30_000 });
+        const applied = await runner.run("git", ["apply", "--no-index", "--recount", patchFile], { cwd: checkout, timeoutMs: 30_000, env: { GIT_CEILING_DIRECTORIES: scratch, GIT_CONFIG_NOSYSTEM: "1" } });
         steps.push({ phase: "provider", command: ["git", "apply", "--no-index", "--recount", patchFile], ...step(applied) });
         if (applied.exitCode !== 0) return finish("failed");
       }

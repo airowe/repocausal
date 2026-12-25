@@ -20,6 +20,24 @@ describe("parallel worker loop", () => {
     expect(maxActive).toBe(2);
   });
 
+  it("keeps polling after a thrown runOnce", async () => {
+    let calls = 0;
+    const result = await runWorkerLoop({
+      runOnce: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("boom");
+        return { id: calls };
+      },
+      outcome: () => "processed",
+      maxJobs: 1,
+      concurrency: 1,
+      pollMs: 1,
+      isStopped: () => false
+    });
+    expect(result.processed).toBe(1);
+    expect(calls).toBeGreaterThanOrEqual(2);
+  });
+
   it("stops scheduling after an external stop signal", async () => {
     let stopped = false;
     let calls = 0;

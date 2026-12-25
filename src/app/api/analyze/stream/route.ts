@@ -9,6 +9,8 @@ import { isPathInside } from "@/lib/security/path-containment";
 import { storageSettings } from "@/lib/runtime/settings";
 import { apiErrorResponse, publicError } from "@/lib/http/api-error";
 import { analysisPublicError, analysisStreamError } from "@/lib/http/analysis-error";
+import { getSession } from "@/lib/auth/server";
+import { hasRole } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +28,9 @@ export async function POST(request: Request) {
       !request.headers.get("content-type")?.startsWith("application/json")) {
     return NextResponse.json({ error: "Local analysis requires a loopback origin and CAUSEHOUND_ROOT." }, { status: 403 });
   }
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!hasRole(session, "responder")) return NextResponse.json({ error: "Responder access required." }, { status: 403 });
   let body: z.infer<typeof RequestSchema>;
   let repositoryPath: string;
   try {
@@ -50,6 +55,7 @@ export async function POST(request: Request) {
         try {
           const result = await analyzeRepository({
             repositoryPath,
+            tenant: session.tenant,
             bugReport: body.bugReport,
             mode: body.mode,
             offline: body.offline,

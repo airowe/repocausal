@@ -1,12 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sha256 } from "@/lib/hash";
-import { authSettings, webhookSettings } from "@/lib/runtime/settings";
+import { authSettings, resolvedReplayTtlMs, webhookSettings } from "@/lib/runtime/settings";
 
 export type WebhookAuthorization = { ok: true; source: string; tenant: string } | { ok: false; status: number; error: string };
 
 interface TenantSecret { tenant: string; secret: string }
 
 export function verifyWebhookAuthorization(headers: Headers, rawBody?: string): WebhookAuthorization {
+  const timestamp = webhookTimestampError(headers);
+  if (timestamp) return timestamp;
   const settings = webhookSettings();
   const githubSignature = headers.get("x-hub-signature-256");
   if (githubSignature) return withRequestedTenant(headers, verifyVendor("github", githubSignature.replace(/^sha256=/i, ""), rawBody, "GitHub", settings.githubSecret));
@@ -113,6 +115,16 @@ function addTenantSecrets(entries: TenantSecret[], tenant: string, value: unknow
 
 function defaultTenant(): string {
   return authSettings().tenant.trim() || "default";
+}
+
+function webhookTimestampError(headers: Headers): WebhookAuthorization | null {
+  const raw = headers.get("x-causehound-timestamp")?.trim();
+  if (!raw) return null;
+  const parsed = /^\d+$/.test(raw) ? Number(raw) * (raw.length <= 10 ? 1_000 : 1) : Date.parse(raw);
+  if (!Number.isFinite(parsed)) return { ok: false, status: 401, error: "Webhook timestamp is invalid." };
+  const skew = Math.abs(Date.now() - parsed);
+  if (skew > resolvedReplayTtlMs()) return { ok: false, status: 401, error: "Webhook timestamp is outside the replay window." };
+  return null;
 }
 
 function hmacMatches(body: string, secret: string, providedHex: string): boolean {

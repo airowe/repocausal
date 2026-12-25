@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enforceRateLimit, enforceTenantRateLimit } from "@/lib/http/rate-limit";
+import { enforceRateLimit, enforceTenantRateLimit, intakeCredentialBucket } from "@/lib/http/rate-limit";
 import { getIncidentStore } from "@/lib/intake/store-factory";
 import { incidentFromSlack, parseSlackCommand, parseSlackIntent, slackAcknowledgement, slackCanApprove, tenantForSlackTeam, verifySlackSignature } from "@/lib/integrations/slack";
 import { getJobQueue } from "@/lib/jobs/queue-factory";
@@ -14,21 +14,28 @@ export const dynamic = "force-dynamic";
 const MAX_BODY = 100_000;
 
 export async function POST(request: Request) {
-  const limited = await enforceRateLimit(request, "webhook");
-  if (limited) return limited;
   if (!request.headers.get("content-type")?.includes("application/x-www-form-urlencoded")) return NextResponse.json({ error: "Slack commands must be form encoded." }, { status: 415 });
   const raw = await request.text();
   if (Buffer.byteLength(raw) > MAX_BODY) return NextResponse.json({ error: "Slack command is too large." }, { status: 413 });
   const verified = verifySlackSignature(request.headers, raw);
-  if (!verified.ok) return NextResponse.json({ error: verified.error }, { status: verified.status });
-  const replay = await (await createReplayGuard()).checkAndRemember(`slack:${request.headers.get("x-slack-request-timestamp")}:${request.headers.get("x-slack-signature")}`);
-  if (replay.duplicate) return NextResponse.json({ response_type: "ephemeral", text: "Duplicate Slack command delivery ignored." });
+  if (!verified.ok) {
+    const limited = await enforceRateLimit(request, "webhook", "anonymous");
+    if (limited) return limited;
+    return NextResponse.json({ error: verified.error }, { status: verified.status });
+  }
+  const limited = await enforceRateLimit(request, "webhook", intakeCredentialBucket(request));
+  if (limited) return limited;
   const command = parseSlackCommand(raw);
   if (command.command !== "/rca") return NextResponse.json({ error: "Unsupported Slack command." }, { status: 400 });
+  const tenant = tenantForSlackTeam(command.teamId);
+  if (!tenant) return NextResponse.json({ error: "Slack workspace is not mapped to a tenant." }, { status: 403 });
+  const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
+  if (tenantLimited) return tenantLimited;
+  const replayKey = `slack:${request.headers.get("x-slack-request-timestamp")}:${request.headers.get("x-slack-signature")}`;
+  const guard = await createReplayGuard();
+  const replay = await guard.checkAndRemember(replayKey);
+  if (replay.duplicate) return NextResponse.json({ response_type: "ephemeral", text: "Duplicate Slack command delivery ignored." });
   try {
-    const tenant = tenantForSlackTeam(command.teamId);
-    const tenantLimited = await enforceTenantRateLimit(tenant, "slack");
-    if (tenantLimited) return tenantLimited;
     const intent = parseSlackIntent(command.text);
     if (intent.kind === "help") return NextResponse.json({ response_type: "ephemeral", text: "*Causehound commands*\n`/rca <bug report> [repo:owner/name] [service:name] [severity:critical]`\n`/rca approve <incidentId>`\n`/rca status <incidentId>`\n`/rca cancel <incidentId>`\n`/rca retry <incidentId>`\n`/rca assign <incidentId> <owner>`\n`/rca ack <incidentId> [assignee]` · `/rca escalate <incidentId> [target] [reason]`\n`/rca open <incidentId>` · `/rca note <incidentId> <text>`\n`/rca severity <incidentId> <level>`\n`/rca tag <incidentId> <key>=<value>` · `/rca untag <incidentId> <key>`\n`/rca pause` · `/rca resume` · `/rca queue`" });
     if (intent.kind === "approve") {
@@ -114,6 +121,7 @@ export async function POST(request: Request) {
     const stored = await (await getIncidentStore(tenant)).ingest(signal, { slack: command }, tenant);
     return NextResponse.json(slackAcknowledgement({ incidentId: stored.id, title: stored.title, tenant, url: new URL(`/?intake=${stored.id}`, request.url).toString() }));
   } catch {
+    await guard.forget(replayKey).catch(() => undefined);
     return NextResponse.json({ response_type: "ephemeral", text: "RCA request failed. Check the queue and incident logs.", code: "SLACK_COMMAND_FAILED" }, { status: 400 });
   }
 }

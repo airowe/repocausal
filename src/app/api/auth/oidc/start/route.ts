@@ -2,6 +2,7 @@ import { isProduction } from "@/lib/runtime/settings";
 import { NextResponse } from "next/server";
 import { createOidcAuthorization, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { apiErrorResponse } from "@/lib/http/api-error";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export async function GET(request: Request): Promise<Response> {
     const discovery = await discoverOidc(config);
     const flow = createOidcAuthorization({ discovery, config });
     const nextParam = new URL(request.url).searchParams.get("next");
-    const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/inbox";
+    const next = safeInternalPath(nextParam ?? undefined);
     const response = NextResponse.redirect(flow.url);
     const secure = isProduction();
     response.cookies.set("causehound_oidc_state", flow.state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });

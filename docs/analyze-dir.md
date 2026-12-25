@@ -29,9 +29,9 @@ huse analyze-dir ./my-project --brief
 
 1. **Scan and filter.** Directories use `scanRepository`; a single file uses `scanSingleFile`. Both apply the same safeguards: symbolic links are not followed, secret-bearing paths are refused, binary and generated files are excluded, ignored and dependency/build paths are skipped, and credentials in content are redacted before anything is sent.
 2. **Pack full context.** `packRepositoryContext` renders one fenced context block with an explicit untrusted-data boundary and a context receipt containing included files, exclusions, redaction count, token estimate and hashes.
-3. **Ask Savant once.** The request uses the existing shared Savant transport (`requestSavantStructured`), the configured model (default `subq-savant-1.4`), and a strict JSON Schema named `causehound_directory_report`. The API key stays server-side.
+3. **Ask the configured model once.** The request uses the shared structured client (`requestSavantStructured`), the configured model (default `subq-savant-1.4`), and a strict JSON Schema named `causehound_directory_report`. The API key stays server-side.
 4. **Validate and verify.** The structured response is parsed with Zod and every citation is checked against the exact files supplied to the model. See [Evidence verification](#evidence-verification).
-5. **Cache the verified report.** The cache key covers the report kind, repository hash, context manifest, packing strategy, asked questions, model, prompt version and schema version. Cached reports are re-verified against the current included files before replay.
+5. **Cache the verified report.** The cache key covers the report kind, repository hash, context manifest, packing strategy, asked questions, model, prompt version and schema version. When operator memory is on, the key also includes the current practice and codebase digests and the tenant when it is not `default`. Cached reports are re-verified against the current included files before replay. Offline replay first tries the memory-on key, then the memory-off key.
 
 ## Report sections
 
@@ -146,7 +146,7 @@ Files excluded by the scanner are listed in `excluded` and the context receipt. 
     "cacheKey": "…",
     "latencyMs": 12000,
     "usage": { "inputTokens": 100000, "outputTokens": 4000, "reasoningTokens": 2000, "cachedTokens": 0 },
-    "label": "Live Savant directory report"
+    "label": "Live subq-savant-1.4 directory report"
   }
 }
 ```
@@ -155,7 +155,7 @@ Files excluded by the scanner are listed in `excluded` and the context receipt. 
 
 The command follows the same conventions as `huse analyze`:
 
-- A live cache hit replays the verified report with `provenance.mode` set to `cached` and the label `Cached Savant directory report`.
+- A live cache hit replays the verified report with `provenance.mode` set to `cached` and the label `Cached directory report`.
 - `--offline` is cache-only. A mismatch fails with `No cached directory report matches this directory, questions, and model. Run once with API access to create the replay.` No result is invented.
 - A live cache miss requires `--authorize`; otherwise it fails with an explicit authorization error and sends nothing.
 - Asked questions, model, prompt version and schema version are part of the cache key, so different questions never reuse each other's answers.
@@ -164,15 +164,19 @@ The command follows the same conventions as `huse analyze`:
 
 | Variable | Purpose |
 | --- | --- |
-| `SUBQ_API_KEY` | Server-only key for live requests. Never placed in prompts, reports, logs or client code. |
+| `CAUSEHOUND_MODEL_API_KEY` | Server-only key for live requests. Takes precedence over `SUBQ_API_KEY`. Never placed in prompts, reports, logs or client code. |
+| `CAUSEHOUND_MODEL_BASE_URL` | OpenAI-compatible API base URL. A non-SubQ URL uses chat completions unless `CAUSEHOUND_MODEL_API` overrides it. |
+| `CAUSEHOUND_MODEL` | Model name. Takes precedence over `SUBQ_SAVANT_MODEL`. |
+| `CAUSEHOUND_MODEL_API` | `responses` or `chat`. Blank keeps Responses for SubQ and chat for other generic base URLs. |
+| `SUBQ_API_KEY` | Server-only SubQ alias for the model key. |
 | `SUBQ_BASE_URL` | SubQ API base URL. Defaults to `https://api.subq.ai/v1`. |
 | `SUBQ_SAVANT_MODEL` | Model name. Defaults to `subq-savant-1.4`. |
-| `CAUSEHOUND_MAX_REQUESTS` | Local ceiling on Savant requests, including failed attempts. |
+| `CAUSEHOUND_MAX_REQUESTS` | Local ceiling on model requests, including failed attempts. |
 | `CAUSEHOUND_ANALYSIS_CACHE_DIR` | Optional file cache override. Defaults to `.causehound/cache/analyses`, or PostgreSQL when `CAUSEHOUND_POSTGRES_URL` is configured without an override. |
 
 ## Guarantees and limits
 
-- Conclusions come from Savant, never from hardcoded answer tables. Deterministic parts are the scanner inventory, hashes, schema validation, evidence verification and provenance.
+- Conclusions come from the configured model, never from hardcoded answer tables. Deterministic parts are the scanner inventory, hashes, schema validation, evidence verification and provenance.
 - The report always contains the ten sections above, but the context window and scanner ignore rules still bound what the model can see. Files excluded by budget or ignore rules are listed in `excluded` and `contextReceipt.filesExcluded`.
-- One Savant request produces one report. The model's confidence and certainty labels are its judgment; the verifier proves citations exist and match verbatim, which establishes location, not semantic correctness.
+- One model request produces one report. The model's confidence and certainty labels are its judgment; the verifier proves citations exist and match verbatim, which establishes location, not semantic correctness.
 - Model output never becomes a shell command or filesystem path that is executed. Evidence check commands are printed for the reader; they are not run.

@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+vi.mock("@/lib/auth/server", () => ({
+  getSession: async () => ({ sub: "responder", role: "responder", tenant: "default", exp: 9_999_999_999 })
+}));
+
 import { POST as analyze } from "@/app/api/analyze/route";
 import { POST as analyzeStream } from "@/app/api/analyze/stream/route";
 
@@ -46,7 +51,7 @@ describe("analysis API public error boundary", () => {
   it("preserves known authorization, counterfactual and cache errors", async () => {
     const unauthorized = await analyze(request({ repositoryPath: "repo", bugReport: bug, mode: "full-context" }));
     expect(unauthorized.status).toBe(400);
-    expect(await unauthorized.json()).toEqual({ error: "Remote analysis requires explicit authorization to send repository context to SubQ.", code: "AUTHORIZATION_REQUIRED" });
+    expect(await unauthorized.json()).toEqual({ error: "Remote analysis requires explicit authorization to send repository context to the configured model provider.", code: "AUTHORIZATION_REQUIRED" });
 
     const counterfactual = await analyze(request({ repositoryPath: "repo", bugReport: bug, mode: "counterfactual", authorizeRemoteAnalysis: true }));
     expect(counterfactual.status).toBe(400);

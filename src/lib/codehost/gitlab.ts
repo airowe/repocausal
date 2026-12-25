@@ -1,5 +1,6 @@
 import type { CodeHost, CodeHostAvailability, CodeHostDescriptor, CodeHostPublication, PublicationResult } from "./types";
 import { providerSettings } from "@/lib/runtime/settings";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 export interface GitLabConfig {
   token?: string;
@@ -30,6 +31,7 @@ export class GitLabCodeHost implements CodeHost {
   }
 
   async publish(publication: CodeHostPublication): Promise<PublicationResult> {
+    if (isAirGapped()) return { ok: false, kind: publication.kind, provider: "gitlab", id: null, url: null, output: "", error: "Code-host publication is disabled in air-gapped mode." };
     const project = encodeURIComponent(this.projectId);
     try {
       if (publication.kind === "pull-request") {

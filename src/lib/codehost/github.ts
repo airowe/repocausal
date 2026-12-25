@@ -1,6 +1,7 @@
 import { nodeCommandRunner } from "@/lib/execution/runner";
 import type { CommandRunner } from "@/lib/execution/types";
 import type { CodeHost, CodeHostDescriptor, CodeHostPublication, CodeHostAvailability, PublicationResult } from "./types";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 export class GitHubCodeHost implements CodeHost {
   descriptor: CodeHostDescriptor = { id: "github", label: "GitHub", capabilities: ["draft-pull-request", "inline-comment", "check-run", "labels"] };
@@ -12,6 +13,7 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   async publish(publication: CodeHostPublication): Promise<PublicationResult> {
+    if (isAirGapped()) return { ok: false, kind: publication.kind, provider: "github", id: null, url: null, output: "", error: "Code-host publication is disabled in air-gapped mode." };
     const args = this.args(publication);
     const result = await this.runner.run("gh", args, { cwd: process.cwd(), timeoutMs: 60_000 });
     return {

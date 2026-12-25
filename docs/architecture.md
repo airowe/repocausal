@@ -23,7 +23,7 @@ flowchart LR
   B --> C[Filter and redact]
   C --> D[Deterministic context pack]
   D --> E[Context receipt]
-  D --> F[Savant Responses API]
+  D --> F[Model API]
   G[Bug report] --> F
   F --> H[Structured output validation]
   H --> I[Evidence verification]
@@ -64,14 +64,15 @@ Supported policies:
 
 The receipt records included files, exclusion reasons, redactions, estimated utilization, packing strategy, and hashes. Ground truth is never part of this input.
 
-### Savant intelligence
+### Model intelligence
 
-`src/lib/analysis` owns the model boundary.
+`src/lib/analysis` owns the model boundary. Diagnosis, directory reports and the optional patch critic all use the same structured client.
 
-- Direct server-side `fetch` to `POST https://api.subq.ai/v1/responses`.
-- Model defaults to `subq-savant-1.4`.
-- Strict JSON Schema response format using only the documented structured-output keywords.
-- Zod validates the response after JSON extraction.
+- Direct server-side `fetch` to either the Responses API (`POST {base}/responses`) or OpenAI-compatible chat completions (`POST {base}/chat/completions`).
+- `CAUSEHOUND_MODEL_API_KEY`, `CAUSEHOUND_MODEL_BASE_URL` and `CAUSEHOUND_MODEL` select any compatible provider. `SUBQ_API_KEY`, `SUBQ_BASE_URL` and `SUBQ_SAVANT_MODEL` remain aliases. Defaults stay `https://api.subq.ai/v1` and `subq-savant-1.4`.
+- `CAUSEHOUND_MODEL_API` can force `responses` or `chat`. When it is blank, a non-SubQ `CAUSEHOUND_MODEL_BASE_URL` uses chat completions.
+- Strict JSON Schema response format is tried first. Generic providers can fall back to `json_object` and then prompt-only JSON.
+- Zod validates the response after JSON extraction. Markdown fences around JSON are stripped.
 - Reasoning text is ignored. Only the final message text is parsed.
 - Timeouts, retryable `429`/`5xx` responses, and exponential backoff are bounded.
 - The API key is read from the server environment and never included in errors or logs.
@@ -100,9 +101,13 @@ The user's working tree is never patched. Test commands never come from model ou
 
 ### Persistence
 
-`FileAnalysisCache` stores validated analyses under `.causehound/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version. Directory reports share the cache with a `directory-report` discriminator and include the asked questions in the key.
+`FileAnalysisCache` stores validated analyses under `.causehound/cache/analyses` with mode `0600`. Cache keys include repository hash, context manifest, packing strategy, incident text, analysis mode, model, prompt version, and schema version. When operator memory is on, the key also includes the current practice and codebase digests. Directory reports share the cache with a `directory-report` discriminator and include the asked questions in the key.
 
 Cached incident and directory reports can be replayed with no API connection. The provenance mode changes from `live` to `cached` on read.
+
+### Operator memory
+
+`src/lib/memory` keeps tenant-scoped stores. Causal memory records prior incidents, including the redacted bug report used for later similarity. Operator memory records lint rules from config files, format conventions from configs when present and sampled source otherwise, package manager, test runner, a codebase profile, and repair outcomes. Analysis, directory reports, `huse review` and MCP `review_incident` refresh those profiles from the current scan and inject a bounded hybrid `<OPERATOR_MEMORY>` block: always the current practices and codebase, this repository's outcomes, and up to three distinct similar incidents ranked by the local Jaccard-style `textSimilarity` already used in benchmark scoring. Web routes pass the session tenant. CLI and MCP causal search use the same ranker. The model is told this block is untrusted historical context, and delimiter characters inside memory are escaped so repository text cannot close the block. After analysis, investigate, review, or a cache replay, the incident and verification or local-review outcome are written back. A later cache replay keeps a stronger stored verification or reject lesson. Cache keys include only the current practice and codebase digests, and those digests ignore the checkout folder name. Published benchmark replay and the offline CLI/web fallback leave this memory off so pinned cache keys stay stable. Operator memory is a local filesystem store beside causal memory; PostgreSQL deployments still keep it on the mounted volume. This is an operational learning loop, not self-modifying code.
 
 ### Incident intake
 

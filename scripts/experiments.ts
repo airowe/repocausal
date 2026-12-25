@@ -11,6 +11,7 @@ import { sha256 } from "../src/lib/hash";
 import { packRepositoryContext } from "../src/lib/ingestion/pack-context";
 import { scanRepository } from "../src/lib/ingestion/scan-repository";
 import { writeJsonFile } from "../src/lib/persistence/file-store";
+import { savantSettings } from "../src/lib/runtime/settings";
 
 // Only the reviewed report text and repository snapshot may leave the machine.
 const reportHashes: Record<string, string> = {
@@ -32,8 +33,8 @@ const options = new Command()
 
 const limit = Number(options.maxCalls);
 if (!Number.isInteger(limit) || limit < 0 || limit > 20) throw Error("Invalid --max-calls");
-if (options.live && (!options.confirmFree || !process.env.SUBQ_API_KEY)) {
-  throw Error("Live experiments require --confirm-free and SUBQ_API_KEY");
+if (options.live && (!options.confirmFree || !savantSettings().apiKey)) {
+  throw Error("Live experiments require --confirm-free and a server-side model API key");
 }
 const ids = new Set(options.cases.split(",").map(id => id.trim().toUpperCase()));
 if ([...ids].some(id => !/^RC-0[1-5]$/.test(id))) throw Error("Only RC-01 through RC-05 are supported");
@@ -69,7 +70,7 @@ for (const caseId of ids) {
     const metadata = {
       runId, caseId, variant, mode: secondary ? "secondary-patch-critic" : "full-context",
       candidateHash: secondary ? candidateHash : null,
-      model: process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4",
+      model: savantSettings().model,
       promptVersion: variant === "baseline" ? PROMPT_VERSION : PROMPT_VERSION + "." + variant + ".v1",
       schemaVersion: SCHEMA_VERSION, repositoryHash: packed.repositoryHash
     };
@@ -78,7 +79,7 @@ for (const caseId of ids) {
     try {
       const { incident, cacheHit } = await analyzeRepository({
         repositoryPath, caseId, bugReport, authorizeRemoteAnalysis: Boolean(options.live),
-        offline: !options.live || calls >= limit,
+        offline: !options.live || calls >= limit, useMemory: false,
         savant: async request => {
           const consumed = (await readFile(ledger, "utf8")).split("\n").filter(Boolean).length;
           if (consumed >= 38 || calls >= limit) throw Error("Call budget exhausted");

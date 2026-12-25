@@ -4,6 +4,7 @@ import { sha256 } from "@/lib/hash";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
 import { PostgresCoordination, type PostgresArtifact, type PostgresArtifactMetadata } from "@/lib/persistence/postgres-coordination";
 import { DEFAULT_MAX_ARTIFACT_BYTES, storageSettings } from "@/lib/runtime/settings";
+import { DataCipher } from "@/lib/security/data-cipher";
 
 export interface QuarantinedArtifact {
   id: string;
@@ -45,7 +46,7 @@ export class ArtifactQuarantine {
         quarantinedAt: new Date().toISOString(),
         digest,
         labels: sanitizeLabels(input.labels),
-        content: buffer
+        content: encryptArtifact(buffer, `${tenant}:${digest}`)
       });
       return sharedArtifact(metadata);
     }
@@ -72,7 +73,7 @@ export class ArtifactQuarantine {
         labels: sanitizeLabels(input.labels)
       };
       await fs.mkdir(directory, { recursive: true, mode: 0o700 });
-      await fs.writeFile(path.join(directory, filename), buffer, { mode: 0o600 });
+      await fs.writeFile(path.join(directory, filename), encryptArtifact(buffer, `${tenant}:${digest}`), { mode: 0o600 });
       await fs.writeFile(metadataPath, `${JSON.stringify(artifact, null, 2)}\n`, { mode: 0o600 });
       return artifact;
     } finally {
@@ -133,24 +134,24 @@ export class ArtifactQuarantine {
     if (postgres) {
       const artifact = await postgres.getArtifact(tenant, id, true) as PostgresArtifact | null;
       if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
-      return artifact.content.subarray(0, maxBytes).toString("utf8");
+      return decryptArtifact(artifact.content, `${tenant}:${id}`).subarray(0, maxBytes).toString("utf8");
     }
     const artifact = await this.get(id, tenant);
     if (!artifact || !["json", "xml", "text", "plist"].includes(artifact.kind)) return null;
-    const buffer = await fs.readFile(path.join(this.scopeRoot(tenant), id, artifact.filename));
+    const buffer = decryptArtifact(await fs.readFile(path.join(this.scopeRoot(tenant), id, artifact.filename)), `${tenant}:${id}`);
     return buffer.subarray(0, maxBytes).toString("utf8");
   }
 
   async exportTenant(tenant: string): Promise<Array<QuarantinedArtifact & { contentBase64: string }>> {
     const postgres = await this.postgres();
-    if (postgres) return (await postgres.exportArtifacts(tenant)).map((artifact) => ({ ...sharedArtifact(artifact), contentBase64: artifact.content.toString("base64") }));
+    if (postgres) return (await postgres.exportArtifacts(tenant)).map((artifact) => ({ ...sharedArtifact(artifact), contentBase64: decryptArtifact(artifact.content, `${tenant}:${artifact.id}`).toString("base64") }));
     const scope = this.scopeRoot(tenant);
     const artifacts: Array<QuarantinedArtifact & { contentBase64: string }> = [];
     for (const name of await this.digestEntries(scope)) {
       const artifact = await this.get(name, tenant);
       if (!artifact) continue;
       const content = await fs.readFile(path.join(scope, name, artifact.filename)).catch(() => null);
-      artifacts.push({ ...artifact, contentBase64: (content ?? Buffer.alloc(0)).toString("base64") });
+      artifacts.push({ ...artifact, contentBase64: decryptArtifact(content ?? Buffer.alloc(0), `${tenant}:${name}`).toString("base64") });
     }
     return artifacts;
   }
@@ -255,4 +256,18 @@ function sanitizeLabels(labels?: Record<string, string>): Record<string, string>
 
 function matchesLabels(actual: Record<string, string>, expected: Record<string, string>): boolean {
   return Object.entries(expected).every(([key, value]) => actual[key] === value);
+}
+
+function encryptArtifact(buffer: Buffer, aad: string): Buffer {
+  const cipher = DataCipher.fromEnvironment();
+  if (!cipher) return buffer;
+  return Buffer.from(cipher.encrypt(buffer.toString("base64"), aad), "utf8");
+}
+
+function decryptArtifact(buffer: Buffer, aad: string): Buffer {
+  const text = buffer.toString("utf8");
+  if (!DataCipher.isEncrypted(text)) return buffer;
+  const cipher = DataCipher.fromEnvironment();
+  if (!cipher) throw new Error("Encrypted artifact requires CAUSEHOUND_CMK");
+  return Buffer.from(cipher.decrypt(text, aad), "base64");
 }

@@ -20,7 +20,7 @@ describe("tenant policy", () => {
     expect(await getTenantPolicy("acme", root)).toMatchObject({ region: "eu", retentionDays: 45, notificationPolicy: { defaultAction: "suppress" } });
     expect(await getTenantPolicy("other", root)).toEqual({});
     expect(Object.keys(await loadTenantPolicies(root))).toEqual(["acme"]);
-    expect((await fs.stat(path.join(root, "data", "tenant-policies.json"))).mode & 0o777).toBe(0o600);
+    expect((await fs.stat(path.join(root, ".causehound", "tenant-policies.json"))).mode & 0o777).toBe(0o600);
   });
 
   it("applies a tenant region override ahead of the environment mapping", () => {

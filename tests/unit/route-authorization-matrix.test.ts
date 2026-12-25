@@ -12,7 +12,7 @@ const policies: RoutePolicy[] = [
   { name: "webhook API", matches: (file) => file.startsWith("src/app/api/webhooks/") || file.startsWith("src/app/api/mobile/"), required: ["verifyWebhookAuthorization", "authorization.tenant"] },
   { name: "Slack command API", matches: (file) => file === "src/app/api/integrations/slack/commands/route.ts", required: ["verifySlackSignature", "slackCanApprove"] },
   { name: "metrics API", matches: (file) => file === "src/app/api/metrics/route.ts", required: ["metricsSettings"] },
-  { name: "local analysis API", matches: (file) => file.startsWith("src/app/api/analyze/"), required: ["storageSettings", "isLoopbackOrigin"] },
+  { name: "local analysis API", matches: (file) => file.startsWith("src/app/api/analyze/"), required: ["storageSettings", "isLoopbackOrigin", "getSession", "hasRole"] },
   { name: "auth API", matches: (file) => file.startsWith("src/app/api/auth/"), required: [] },
   { name: "health API", matches: (file) => file.startsWith("src/app/api/health/"), required: [] }
 ];

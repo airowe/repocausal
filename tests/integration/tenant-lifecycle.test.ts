@@ -6,6 +6,7 @@ import { IncidentInbox } from "@/lib/intake/store";
 import { normalizeIncident } from "@/lib/intake/normalize";
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { FileJobQueue } from "@/lib/jobs/durable-queue";
 import { getQueueControl, setQueueControl } from "@/lib/jobs/control";
@@ -25,6 +26,7 @@ describe("tenant data lifecycle", () => {
     const inbox = new IncidentInbox(path.join(root, "inbox"));
     const quarantine = new ArtifactQuarantine(path.join(root, "quarantine"));
     const memory = new CausalMemory(path.join(root, "memory.json"));
+    const operatorMemory = new OperatorMemory(path.join(root, "operator-memory.json"));
     const ledger = new EvidenceLedger(path.join(root, "ledger.jsonl"));
     const queue = new FileJobQueue(path.join(root, "jobs"));
     const controlFile = path.join(root, "jobs", "control.json");
@@ -53,19 +55,27 @@ describe("tenant data lifecycle", () => {
     await saveTenantPolicy("acme", { retentionDays: 30 }, "admin", root);
     await saveTenantPolicy("other", { retentionDays: 60 }, "admin", root);
 
-    const bundle = await exportTenantData("acme", { root, store: inbox, queue, quarantine, memory, ledger, controlFile, cache });
+    await operatorMemory.rememberPractice({
+      repositoryName: "acme", repositoryHash: "a".repeat(64), packageManager: "pnpm", testRunner: "vitest",
+      lint: [], format: { indent: "2 spaces", quotes: "single", semicolons: true, trailingComma: true, sources: [] },
+      conventions: ["pnpm"], digest: "b".repeat(64)
+    }, "acme");
+    const bundle = await exportTenantData("acme", { root, store: inbox, queue, quarantine, memory, operatorMemory, ledger, controlFile, cache });
     expect(bundle.stores.incidents).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.artifacts).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.causalMemory).toMatchObject({ status: "exported", records: 1 });
+    expect(bundle.stores.operatorMemory).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.evidenceLedger).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.teamMap).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.jobs).toMatchObject({ status: "exported", records: 1 });
     expect(bundle.stores.analysisCache).toMatchObject({ status: "exported", records: 1 });
 
-    const report = await deleteTenantData("acme", "admin@example.com", { root, store: inbox, queue, quarantine, memory, ledger, controlFile, cache });
+    const report = await deleteTenantData("acme", "admin@example.com", { root, store: inbox, queue, quarantine, memory, operatorMemory, ledger, controlFile, cache });
     expect(report.stores.incidents).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.artifacts).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.causalMemory).toMatchObject({ status: "deleted", records: 1 });
+    expect(report.stores.operatorMemory).toMatchObject({ status: "deleted", records: 1 });
+    expect((await operatorMemory.list("acme")).practices).toHaveLength(0);
     expect(report.stores.jobs).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.analysisCache).toMatchObject({ status: "deleted", records: 1 });
     expect(report.stores.evidenceLedger).toMatchObject({ status: "retained", records: 1 });

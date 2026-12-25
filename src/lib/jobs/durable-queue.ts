@@ -148,6 +148,10 @@ export class FileJobQueue implements DurableJobQueue {
         const current = await this.read(candidate.id);
         if (!current || !["queued", "running"].includes(current.status)) continue;
         if (current.status === "running" && current.leaseUntil && Date.parse(current.leaseUntil) > now) continue;
+        if (current.attempts >= current.maxAttempts) {
+          await this.write({ ...current, status: "dead", lastError: current.lastError ?? "maximum attempts exhausted", leaseUntil: null, lockedBy: null, updatedAt: new Date(now).toISOString() });
+          continue;
+        }
         const claimed: JobRecord = {
           ...current,
           status: "running",
@@ -250,13 +254,13 @@ export class FileJobQueue implements DurableJobQueue {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
     const cutoff = this.now() - retentionDays * 86_400_000;
     let removed = 0;
-    const expired = Object.values((await this.readIndex()).jobs).filter((job) => ["succeeded", "dead"].includes(job.status) && Date.parse(job.updatedAt) < cutoff);
+    const expired = Object.values((await this.readIndex()).jobs).filter((job) => ["succeeded", "dead"].includes(job.status) && Date.parse(job.updatedAt) < cutoff && !(job.awaitingApproval && job.status === "succeeded"));
     const removedIds: string[] = [];
     for (const indexed of expired) {
       const release = await this.lock(indexed.id);
       try {
         const current = await this.read(indexed.id);
-        if (!current || !["succeeded", "dead"].includes(current.status) || Date.parse(current.updatedAt) >= cutoff) continue;
+        if (!current || !["succeeded", "dead"].includes(current.status) || Date.parse(current.updatedAt) >= cutoff || (indexed.awaitingApproval && current.status === "succeeded")) continue;
         await fs.rm(path.join(this.root, `${indexed.id}.json`), { force: true });
         removed += 1;
         removedIds.push(indexed.id);

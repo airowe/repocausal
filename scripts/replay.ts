@@ -11,7 +11,7 @@ for (const dir of (await readdir("benchmarks")).filter(d=>d.startsWith("RC-")).s
   for (const mode of ["full-context","retrieval","counterfactual"] as const) {
     const args = {caseId:manifest.id,repositoryPath:"benchmarks/"+dir+"/repo",bugReport:manifest.bugReport,mode,offline:true,
       retrievalFileLimit:2,omitPaths:mode==="counterfactual"?[manifest.expectedRootCause.filePath]:[],
-      verifyPatchResult:true,testCommand:manifest.testCommand};
+      verifyPatchResult:true,testCommand:manifest.testCommand,useMemory:false};
     const result = await analyzeRepository(args).catch(async error=>{
       if (!String(error).includes("No cached analysis")) throw error;
       return analyzeRepository({...args,cache:snapshots}).catch(()=>null);

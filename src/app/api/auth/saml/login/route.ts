@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { samlClientFromEnv } from "@/lib/auth/saml-session";
 import { samlConfigFromEnv } from "@/lib/auth/saml";
 import { apiErrorResponse } from "@/lib/http/api-error";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function GET(request: Request): Promise<Response> {
   const config = samlConfigFromEnv();
   if (!saml || !config?.idpSsoUrl) return NextResponse.json({ error: "SAML login is not configured." }, { status: 503 });
   const nextParam = new URL(request.url).searchParams.get("next");
-  const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/inbox";
+  const next = safeInternalPath(nextParam ?? undefined);
   try {
     const url = await saml.getAuthorizeUrlAsync(next, new URL(config.acsUrl).host, {});
     const response = NextResponse.redirect(url);

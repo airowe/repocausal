@@ -19,6 +19,19 @@ describe("analysis service fail-closed branches", () => {
     expect(savant).not.toHaveBeenCalled();
   });
 
+  it("refuses live remote analysis in air-gapped mode", async () => {
+    const previous = process.env.CAUSEHOUND_AIR_GAPPED;
+    process.env.CAUSEHOUND_AIR_GAPPED = "1";
+    try {
+      const { repo, cache } = await fixture();
+      const savant = vi.fn();
+      await expect(analyzeRepository({ repositoryPath: repo, bugReport: "wrong total", authorizeRemoteAnalysis: true, cache, savant })).rejects.toThrow("air-gapped mode");
+      expect(savant).not.toHaveBeenCalled();
+    } finally {
+      if (previous === undefined) delete process.env.CAUSEHOUND_AIR_GAPPED; else process.env.CAUSEHOUND_AIR_GAPPED = previous;
+    }
+  });
+
   it("verifies a patch on live and cached runs and rejects tampered cached provenance", async () => {
     const { repo, cache } = await fixture();
     const progress: string[] = [];

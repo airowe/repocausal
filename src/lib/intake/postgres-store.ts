@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type StoredIncident } from "./types";
 import {
@@ -26,6 +27,10 @@ import type { SqlClient } from "@/lib/db/postgres";
 import { incidentIdForDedupeKey, legacyIncidentDedupeKey, tenantIncidentDedupeKey } from "./identity";
 import { runMigrations } from "@/lib/db/migrations";
 export type { SqlClient, SqlResult } from "@/lib/db/postgres";
+
+const EncryptedStoredIncidentSchema = StoredIncidentSchema.extend({
+  links: z.array(z.object({ label: z.string(), url: z.string() }))
+});
 
 export const POSTGRES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS causehound_incidents (
@@ -102,13 +107,23 @@ export class PostgresIncidentStore implements IncidentStore {
       );
       const row = existing.rows[0];
       if (row) {
-        const current = this.decode(StoredIncidentSchema.parse(row.document));
+        let current = this.readStored(row.document);
+        const seen = new Set<string>([current.id]);
+        while (current.mergedInto && seen.size < 8 && !seen.has(current.mergedInto)) {
+          seen.add(current.mergedInto);
+          const target = await db.query<{ document: StoredIncident }>(
+            "SELECT document FROM causehound_incidents WHERE id=$1 AND tenant=$2 FOR UPDATE",
+            [current.mergedInto, tenant]
+          );
+          if (!target.rows[0]) break;
+          current = this.readStored(target.rows[0].document);
+        }
         const next = applySignalToIncident(current, signal, { rawPayloadHash, event, triage, now });
         const updated = await db.query<{ document: StoredIncident }>(
           "UPDATE causehound_incidents SET source=$3, status=$4, merged_into=$5, last_seen_at=$6, document=$7::jsonb WHERE id=$1 AND tenant=$2 RETURNING document",
           [current.id, tenant, next.source, next.status, next.mergedInto, now, JSON.stringify(this.encode(next))]
         );
-        return this.decode(StoredIncidentSchema.parse(updated.rows[0].document));
+        return this.readStored(updated.rows[0].document);
       }
       const document = createIncidentFromSignal(signal, { id: tenantId, tenant, dedupeKey: tenantDedupeKey, rawPayloadHash, event, triage, now });
       const inserted = await db.query<{ document: StoredIncident }>(
@@ -116,7 +131,7 @@ export class PostgresIncidentStore implements IncidentStore {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING document`,
         [document.id, tenant, document.dedupeKey, document.source, document.status, document.mergedInto, now, JSON.stringify(this.encode(document))]
       );
-      return this.decode(StoredIncidentSchema.parse(inserted.rows[0].document));
+      return this.readStored(inserted.rows[0].document);
     });
   }
 
@@ -125,7 +140,7 @@ export class PostgresIncidentStore implements IncidentStore {
       "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) AND ($2::boolean OR merged_into IS NULL) ORDER BY last_seen_at DESC LIMIT $3 OFFSET $4",
       [options.tenant ?? null, Boolean(options.includeMerged), limit, Math.max(0, Math.floor(options.offset ?? 0))]
     );
-    return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+    return result.rows.map((row) => this.readStored(row.document));
   }
 
   async count(options: { includeMerged?: boolean; tenant?: string } = {}): Promise<number> {
@@ -155,7 +170,7 @@ export class PostgresIncidentStore implements IncidentStore {
       [options.tenant ?? null, limit]
     );
     return result.rows.map((row) => {
-      const incident = this.decode(StoredIncidentSchema.parse(row.document));
+      const incident = this.readStored(row.document);
       return { id: incident.id, tenant: incident.tenant, title: incident.title, source: incident.source, statusHistory: incident.statusHistory };
     });
   }
@@ -163,7 +178,7 @@ export class PostgresIncidentStore implements IncidentStore {
   async get(id: string, tenant?: string): Promise<StoredIncident | null> {
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
     const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2)", [id, tenant ?? null]);
-    return result.rows[0] ? this.decode(StoredIncidentSchema.parse(result.rows[0].document)) : null;
+    return result.rows[0] ? this.readStored(result.rows[0].document) : null;
   }
 
   async updateStatus(id: string, status: StoredIncident["status"], actor: string, tenant?: string): Promise<StoredIncident | null> {
@@ -186,7 +201,7 @@ export class PostgresIncidentStore implements IncidentStore {
         [sourceId, targetId, tenant ?? null]
       );
       if (selected.rows.length !== 2) return null;
-      const decoded = selected.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+      const decoded = selected.rows.map((row) => this.readStored(row.document));
       const source = decoded.find((incident) => incident.id === sourceId);
       const target = decoded.find((incident) => incident.id === targetId);
       if (!source || !target || source.mergedInto) return null;
@@ -211,7 +226,7 @@ export class PostgresIncidentStore implements IncidentStore {
         [id, tenant ?? null]
       );
       if (!selected.rows[0]) return null;
-      const source = this.decode(StoredIncidentSchema.parse(selected.rows[0].document));
+      const source = this.readStored(selected.rows[0].document);
       const result = splitIncidentEvents(source, eventIds, actor);
       if (!result) return null;
       const target = await db.query<{ id: string }>("SELECT id FROM causehound_incidents WHERE id=$1", [result.detached.id]);
@@ -251,16 +266,26 @@ export class PostgresIncidentStore implements IncidentStore {
     if (!this.cipher) throw new Error("Customer-managed key is not configured");
     return this.withTransaction(async (db) => {
       const rows = await db.query<{ document: StoredIncident }>(
-        "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) ORDER BY last_seen_at DESC",
+        "SELECT document FROM causehound_incidents WHERE ($1::text IS NULL OR tenant=$1) ORDER BY last_seen_at DESC FOR UPDATE",
         [tenant ?? null]
       );
       let count = 0;
       for (const row of rows.rows) {
-        const incident = this.decode(StoredIncidentSchema.parse(row.document));
+        const incident = this.readStored(row.document);
         await db.query(
           "UPDATE causehound_incidents SET document=$3::jsonb WHERE id=$1 AND tenant=$2",
           [incident.id, incident.tenant, JSON.stringify(this.encode(incident))]
         );
+        count += 1;
+      }
+      const archives = await db.query<{ id: string; tenant: string; payload: unknown }>(
+        "SELECT id, tenant, payload FROM causehound_tenant_archives WHERE ($1::text IS NULL OR tenant=$1) FOR UPDATE",
+        [tenant ?? null]
+      );
+      for (const archive of archives.rows) {
+        if (!Array.isArray(archive.payload)) continue;
+        const payload = archive.payload.map((value) => this.encode(this.readStored(value)));
+        await db.query("UPDATE causehound_tenant_archives SET payload=$3::jsonb WHERE id=$1 AND tenant=$2", [archive.id, archive.tenant, JSON.stringify(payload)]);
         count += 1;
       }
       return count;
@@ -277,9 +302,14 @@ export class PostgresIncidentStore implements IncidentStore {
     return mapSensitive(document, (path, value) => DataCipher.isEncrypted(value) ? this.cipher!.decrypt(value, `${document.tenant}:${document.id}:${path}`) : value);
   }
 
+  private readStored(value: unknown): StoredIncident {
+    if (!this.cipher) return this.decode(StoredIncidentSchema.parse(value));
+    return StoredIncidentSchema.parse(this.decode(EncryptedStoredIncidentSchema.parse(value) as StoredIncident));
+  }
+
   async exportTenant(tenant: string): Promise<StoredIncident[]> {
     const result = await this.db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE tenant=$1 ORDER BY last_seen_at DESC", [tenant]);
-    return result.rows.map((row) => this.decode(StoredIncidentSchema.parse(row.document)));
+    return result.rows.map((row) => this.readStored(row.document));
   }
 
   async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
@@ -309,7 +339,7 @@ export class PostgresIncidentStore implements IncidentStore {
     const result = await this.db.query<{ payload: unknown }>("SELECT payload FROM causehound_tenant_archives WHERE id=$1 AND tenant=$2", [id, tenant]);
     const payload = result.rows[0]?.payload;
     if (!Array.isArray(payload)) return payload ?? null;
-    return payload.map((value) => this.decode(StoredIncidentSchema.parse(value)));
+    return payload.map((value) => this.readStored(value));
   }
 
   async restoreTenantArchive(id: string, tenant: string, actor: string): Promise<{ restored: number; skipped: number } | null> {
@@ -319,8 +349,7 @@ export class PostgresIncidentStore implements IncidentStore {
       let restored = 0;
       let skipped = 0;
       for (const value of archive.rows[0].payload) {
-        const stored = StoredIncidentSchema.parse(value);
-        const incident = this.decode(stored);
+        const incident = this.readStored(value);
         if (incident.tenant !== tenant) { skipped += 1; continue; }
         const inserted = await db.query<{ id: string }>(
           "INSERT INTO causehound_incidents (id,tenant,dedupe_key,source,status,merged_into,last_seen_at,document) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id",
@@ -376,10 +405,10 @@ export class PostgresIncidentStore implements IncidentStore {
     return this.withTransaction(async (db) => {
       const selected = await db.query<{ document: StoredIncident }>("SELECT document FROM causehound_incidents WHERE id=$1 AND ($2::text IS NULL OR tenant=$2) FOR UPDATE", [id, tenant ?? null]);
       if (!selected.rows[0]) return null;
-      const current = this.decode(StoredIncidentSchema.parse(selected.rows[0].document));
+      const current = this.readStored(selected.rows[0].document);
       const next = change(current);
       const updated = await db.query<{ document: StoredIncident }>("UPDATE causehound_incidents SET status=$3, document=$2::jsonb WHERE id=$1 AND tenant=$4 RETURNING document", [current.id, JSON.stringify(this.encode(next)), next.status, current.tenant]);
-      return updated.rows[0] ? this.decode(StoredIncidentSchema.parse(updated.rows[0].document)) : null;
+      return updated.rows[0] ? this.readStored(updated.rows[0].document) : null;
     });
   }
 
@@ -414,8 +443,16 @@ function mapSensitive(document: StoredIncident, transform: (path: string, value:
   apply("release", out.release);
   apply("fingerprint", out.fingerprint);
   apply("stackTrace", out.stackTrace);
-  out.notes = out.notes.map((note, index) => ({ ...note, body: transform(`notes.${index}.body`, note.body) }));
-  out.escalations = out.escalations.map((item, index) => ({ ...item, reason: item.reason === null ? null : transform(`escalations.${index}.reason`, item.reason) }));
+  if (out.assignee) out.assignee = transform("assignee", out.assignee);
+  if (out.acknowledgedBy) out.acknowledgedBy = transform("acknowledgedBy", out.acknowledgedBy);
+  if (out.resolvedBy) out.resolvedBy = transform("resolvedBy", out.resolvedBy);
+  out.notes = out.notes.map((note, index) => ({ ...note, by: transform(`notes.${index}.by`, note.by), body: transform(`notes.${index}.body`, note.body) }));
+  out.escalations = out.escalations.map((item, index) => ({
+    ...item,
+    by: transform(`escalations.${index}.by`, item.by),
+    target: transform(`escalations.${index}.target`, item.target),
+    reason: item.reason === null ? null : transform(`escalations.${index}.reason`, item.reason)
+  }));
   out.statusHistory = out.statusHistory.map((item, index) => ({ ...item, by: transform(`statusHistory.${index}.by`, item.by) }));
   out.tags = Object.fromEntries(Object.entries(out.tags).map(([key, value]) => [key, transform(`tags.${key}`, value)]));
   out.links = out.links.map((link, index) => ({ label: transform(`links.${index}.label`, link.label), url: transform(`links.${index}.url`, link.url) }));

@@ -22,11 +22,13 @@ describe("air-gapped policy", () => {
 
   it("rejects external providers even when external consent is supplied", async () => {
     process.env.CAUSEHOUND_AIR_GAPPED = "1";
-    await expect(createDefaultGateway(new FakeRunner()).execute({
+    const evidence = await createDefaultGateway(new FakeRunner()).execute({
       providerId: "revyl",
       repositoryPath: process.cwd(),
       allowExternal: true,
       parameters: { testName: "checkout" }
-    })).rejects.toThrow("air-gapped mode");
+    });
+    expect(evidence.status).toBe("capability-unavailable");
+    expect(evidence.steps[0]?.stderr).toContain("air-gapped mode");
   });
 });

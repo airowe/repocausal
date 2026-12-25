@@ -3,8 +3,10 @@ import { SESSION_COOKIE } from "@/lib/auth/session";
 import { getSession, getSessionToken } from "@/lib/auth/server";
 import { revokeSession } from "@/lib/auth/revocation";
 import { buildOidcLogoutUrl, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/oidc";
+import { isSameOrigin } from "@/lib/http/same-origin";
 
 export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "Origin mismatch." }, { status: 403 });
   const body = await request.json().catch(() => ({})) as { federated?: boolean };
   const session = await getSession();
   const token = await getSessionToken();

@@ -1,5 +1,6 @@
 import { ArtifactQuarantine } from "@/lib/mobile/artifact-quarantine";
 import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
 import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { deleteTenantTeamMap, loadTeamMap, teamMapForTenant } from "@/lib/auth/team-map";
 import { deleteTenantPolicy, getTenantPolicy } from "@/lib/tenants/policy";
@@ -36,6 +37,7 @@ export interface TenantDataOptions {
   queue?: DurableJobQueue;
   quarantine?: ArtifactQuarantine;
   memory?: CausalMemory;
+  operatorMemory?: OperatorMemory;
   ledger?: EvidenceLedger;
   controlFile?: string;
   cache?: AnalysisCache;
@@ -47,12 +49,14 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
   const queue = options.queue ?? await getJobQueue();
   const quarantine = options.quarantine ?? new ArtifactQuarantine();
   const memory = options.memory ?? new CausalMemory();
+  const operatorMemory = options.operatorMemory ?? new OperatorMemory();
   const ledger = options.ledger ?? new EvidenceLedger();
   const cache = options.cache ?? await getAnalysisCache();
-  const [incidents, artifacts, memories, ledgerEntries, teamMap, policy, jobs, queueControl, cachedAnalyses] = await Promise.all([
+  const [incidents, artifacts, memories, practices, ledgerEntries, teamMap, policy, jobs, queueControl, cachedAnalyses] = await Promise.all([
     store.exportTenant(tenant),
     quarantine.exportTenant(tenant),
     memory.list(tenant),
+    operatorMemory.list(tenant),
     ledger.read().then((entries) => entries.filter((entry) => entry.tenant === tenant)),
     loadTeamMap(root).then((map) => teamMapForTenant(map, tenant)),
     getTenantPolicy(tenant, root),
@@ -68,6 +72,7 @@ export async function exportTenantData(tenant: string, options: TenantDataOption
       incidents: { status: "exported", records: incidents.length, data: incidents },
       artifacts: { status: "exported", records: artifacts.length, data: artifacts },
       causalMemory: { status: "exported", records: memories.length, data: memories },
+      operatorMemory: { status: "exported", records: practices.practices.length + practices.codebases.length + practices.outcomes.length, data: practices },
       evidenceLedger: { status: "exported", records: ledgerEntries.length, data: ledgerEntries },
       teamMap: { status: "exported", records: Object.keys(teamMap).length, data: teamMap },
       tenantPolicy: { status: "exported", records: Object.keys(policy).length, data: policy },
@@ -88,6 +93,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   const queue = options.queue ?? await getJobQueue();
   const quarantine = options.quarantine ?? new ArtifactQuarantine();
   const memory = options.memory ?? new CausalMemory();
+  const operatorMemory = options.operatorMemory ?? new OperatorMemory();
   const ledger = options.ledger ?? new EvidenceLedger();
   const cache = options.cache ?? await getAnalysisCache();
   const stores: Record<string, StoreOutcome> = {};
@@ -98,9 +104,10 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
   });
   stores.incidents = incident.ok ? incident.value : { status: "failed", records: 0, detail: incident.error };
 
-  const [artifactCount, memoryCount, teamMapCount, policyDeleted, jobCount, controlDeleted, ledgerCount, cacheCount] = await Promise.all([
+  const [artifactCount, memoryCount, operatorMemoryCount, teamMapCount, policyDeleted, jobCount, controlDeleted, ledgerCount, cacheCount] = await Promise.all([
     attempt(() => quarantine.deleteTenant(tenant)),
     attempt(() => memory.deleteTenant(tenant)),
+    attempt(() => operatorMemory.deleteTenant(tenant)),
     attempt(() => deleteTenantTeamMap(tenant, root)),
     attempt(() => deleteTenantPolicy(tenant, root)),
     attempt(() => queue.deleteTenant(tenant)),
@@ -111,6 +118,7 @@ export async function deleteTenantData(tenant: string, actor: string, options: T
 
   stores.artifacts = outcome(artifactCount, "deleted");
   stores.causalMemory = outcome(memoryCount, "deleted");
+  stores.operatorMemory = outcome(operatorMemoryCount, "deleted");
   stores.teamMap = outcome(teamMapCount, "deleted");
   stores.tenantPolicy = policyDeleted.ok ? { status: "deleted", records: policyDeleted.value ? 1 : 0 } : { status: "failed", records: 0, detail: policyDeleted.error };
   stores.jobs = outcome(jobCount, "deleted");

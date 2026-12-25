@@ -31,8 +31,10 @@ export function createSession(input: Omit<Session, "exp">, ttlSeconds = SESSION_
 
 export function verifySession(token: string | undefined): Session | null {
   if (!token) return null;
-  const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, signature] = parts;
+  if (!payload || !signature) return null;
   const expected = signatureFor(payload);
   const actual = Buffer.from(signature);
   const wanted = Buffer.from(expected);

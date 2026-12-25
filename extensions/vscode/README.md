@@ -15,7 +15,7 @@ Press F5 from the extension folder to launch an Extension Development Host.
 
 Settings:
 
-- `causehound.cliPath` defaults to `dist/cli.js`, resolved from the first workspace folder. Set an absolute path to use an installed Causehound checkout from another workspace.
+- `causehound.cliPath` is required. Set an absolute path to the built Causehound CLI. Relative paths resolve from the first workspace folder.
 - `causehound.serverUrl` defaults to `http://localhost:3000`.
 - `causehound.root` overrides the MCP authorized root. It defaults to the first workspace folder.
 

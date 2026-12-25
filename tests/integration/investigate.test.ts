@@ -77,6 +77,34 @@ describe("investigation workflow", () => {
     expect(await new TestEnvironmentManager(environmentRoot).get(result.environment!.id)).toBeNull();
   }, 30_000);
 
+  it("records a patch-invalid lesson when the candidate diff does not apply", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const operatorFile = path.join(path.dirname(repo), "operator-memory.json");
+    const causalFile = path.join(path.dirname(repo), "causal-memory.json");
+    const { OperatorMemory } = await import("@/lib/memory/operator-memory");
+    const { CausalMemory } = await import("@/lib/memory/causal-memory");
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      runTests: true,
+      testCommand: "true",
+      operatorMemory: new OperatorMemory(operatorFile),
+      causalMemory: new CausalMemory(causalFile),
+      savant: async () => ({
+        analysis: { ...modelAnalysis(), patch: { ...modelAnalysis().patch, diff: "--- a/src/missing.ts\n+++ b/src/missing.ts\n@@ -1 +1 @@\n-old\n+new\n" } },
+        usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+        latencyMs: 12,
+        responseHashInput: "invalid-patch",
+        requestId: "resp_invalid"
+      })
+    });
+    expect(result.incident.verification).toMatchObject({ status: "patch-invalid", patchApplied: false });
+    expect((await new OperatorMemory(operatorFile).outcomesFor("default", result.incident.repositoryHash))[0]?.lesson).toContain("did not apply");
+  }, 30_000);
+
   it("requires both --run-tests and --test-command when executing a trusted command", async () => {
     const { repo, cache } = await fixture();
     await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), runTests: true }))

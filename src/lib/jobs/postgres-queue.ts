@@ -124,12 +124,17 @@ export class PostgresJobQueue implements DurableJobQueue {
   async claim(options: WorkerOptions = {}): Promise<JobRecord | null> {
     const workerId = options.workerId ?? `worker-${process.pid}`;
     const leaseMs = options.leaseMs ?? 60_000;
+    await this.db.query(
+      "UPDATE causehound_jobs SET status='dead', last_error=COALESCE(last_error, 'maximum attempts exhausted'), locked_by=NULL, lease_until=NULL, updated_at=now() WHERE status IN ('queued','running') AND attempts >= max_attempts AND (status='queued' OR lease_until IS NULL OR lease_until < now()) AND ($1::text IS NULL OR tenant=$1)",
+      [options.tenant ?? null]
+    );
     const result = await this.db.query<JobRow>(`
       WITH candidate AS (
         SELECT id FROM causehound_jobs
         WHERE status IN ('queued','running') AND available_at <= now()
           AND ($3::text IS NULL OR tenant=$3)
           AND (status='queued' OR lease_until IS NULL OR lease_until < now())
+          AND attempts < max_attempts
         ORDER BY priority + LEAST(20, GREATEST(0, EXTRACT(EPOCH FROM (now() - created_at)) / 3600)) DESC, created_at, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
@@ -157,7 +162,7 @@ export class PostgresJobQueue implements DurableJobQueue {
 
   async pruneCompleted(retentionDays: number): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 1) throw new Error("Retention must be at least one day");
-    const result = await this.db.query("DELETE FROM causehound_jobs WHERE status IN ('succeeded','dead') AND updated_at < now() - ($1 * interval '1 day') RETURNING id", [retentionDays]);
+    const result = await this.db.query("DELETE FROM causehound_jobs WHERE status IN ('succeeded','dead') AND updated_at < now() - ($1 * interval '1 day') AND NOT (status='succeeded' AND payload->>'stage' = 'awaiting-approval') RETURNING id", [retentionDays]);
     return result.rows.length;
   }
 

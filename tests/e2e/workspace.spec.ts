@@ -250,7 +250,7 @@ test("shareable replay state opens the autonomous review and stays in the URL", 
   await expect(page.getByText("Autonomous local review")).toBeVisible();
   await expect(page.getByText("Test impact map")).toBeVisible();
   await expect(page.getByText("Triage queue")).toBeVisible();
-  await expect(page.getByText("Savant critic")).toBeVisible();
+  await expect(page.getByText("Model critic")).toBeVisible();
   await expect(page.getByText("aligned", { exact: true })).toBeVisible();
   let file: Download | undefined;
   await expect(async () => {
@@ -313,9 +313,9 @@ test("incident export carries the context delta and repair tournament", async ({
   expect(text).toContain("Multiple verified repairs use different patch surfaces");
 });
 
-test("independent Savant critic is visible with the verified repair", async ({ page }) => {
+test("independent model critic is visible with the verified repair", async ({ page }) => {
   await page.goto("/?case=RC-02&tab=patch");
-  await expect(page.getByText("Independent Savant critic")).toBeVisible();
+  await expect(page.getByText("Independent model critic")).toBeVisible();
   await expect(page.getByText("accept", { exact: true })).toBeVisible();
   await expect(page.getByText(/confidence/i).last()).toBeVisible();
 });

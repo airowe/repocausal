@@ -24,18 +24,22 @@ export function parseSlackCommand(rawBody: string): SlackCommand {
   return { command: form.get("command") ?? "", text: form.get("text") ?? "", userId: form.get("user_id") ?? "", userName: form.get("user_name") ?? "", teamId: form.get("team_id") ?? "", channelId: form.get("channel_id") ?? "", channelName: form.get("channel_name") ?? "", responseUrl: form.get("response_url") ?? "" };
 }
 
-export function tenantForSlackTeam(teamId: string): string {
-  const map = JSON.parse(webhookSettings().slackTeamTenants ?? "{}") as Record<string, unknown>;
-  return typeof map[teamId] === "string" ? map[teamId] as string : authSettings().tenant;
+export function tenantForSlackTeam(teamId: string): string | null {
+  const raw = webhookSettings().slackTeamTenants?.trim();
+  if (!raw) return authSettings().tenant;
+  const map = JSON.parse(raw) as Record<string, unknown>;
+  if (Object.keys(map).length === 0) return authSettings().tenant;
+  const mapped = map[teamId];
+  return typeof mapped === "string" && mapped.trim() ? mapped : null;
 }
 
 export function incidentFromSlack(command: SlackCommand): IncidentSignal {
   const text = command.text.trim();
   if (!text) throw new Error("Usage: /rca <bug report> [repo:owner/name] [service:name]");
-  const repository = /(?:repo|repository):([^\\s]+)/i.exec(text)?.[1] ?? null;
-  const service = /service:([^\\s]+)/i.exec(text)?.[1] ?? null;
+  const repository = /(?:repo|repository):(\S+)/i.exec(text)?.[1] ?? null;
+  const service = /service:(\S+)/i.exec(text)?.[1] ?? null;
   const severityHint = /severity:(critical|high|medium|low|info)/i.exec(text)?.[1]?.toLowerCase() as "critical" | "high" | "medium" | "low" | "info" | undefined;
-  const cleaned = text.replace(/(?:repo|repository|service|severity):[^\\s]+/gi, "").replace(/\s+/g, " ").trim();
+  const cleaned = text.replace(/(?:repo|repository|service|severity):\S+/gi, "").replace(/\s+/g, " ").trim();
   return normalizeIncident("generic", {
     id: `slack-${command.teamId}-${command.channelId}-${command.userId}-${Date.now()}`,
     title: cleaned.split("\n")[0]?.slice(0, 160) || "Slack RCA request",

@@ -12,6 +12,8 @@ import { collectOwnership } from "@/lib/ownership/ownership";
 import { collectAuditEntries, auditToMarkdown } from "@/lib/audit/export";
 import { providerAvailability } from "@/lib/metrics/provider-metrics";
 import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
+import { rememberSafely } from "@/lib/memory/recall";
 import { blastRadius, buildCrossRepoGraph, findDependencyPath } from "@/lib/graph/cross-repo-graph";
 
 interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
@@ -25,6 +27,7 @@ const TOOLS = [
   { name: "ownership", description: "Blame a file range, resolve CODEOWNERS and draft rollback candidates.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, filePath: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["repositoryPath", "filePath", "startLine", "endLine"], additionalProperties: false } },
   { name: "audit_export", description: "Export the configured tenant's local audit trail as Markdown.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "search_causal_memory", description: "Find similar past incidents in the tenant-scoped causal memory.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"], additionalProperties: false } },
+  { name: "get_operator_memory", description: "Read tenant-scoped coding practices, codebase memory and prior repair outcomes.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } },
   { name: "list_analyses", description: "List cached incident analyses for the configured tenant.", inputSchema: { type: "object", properties: { limit: { type: "number" } }, additionalProperties: false } },
   { name: "get_analysis", description: "Read one cached incident analysis for the configured tenant.", inputSchema: { type: "object", properties: { cacheKey: { type: "string" } }, required: ["cacheKey"], additionalProperties: false } }
@@ -74,7 +77,9 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
   if (name === "review_incident") {
     const analysisPath = await resolveContainedPath(root, requiredString(args, "analysisPath"), "Path");
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(analysisPath, "utf8")));
-    return buildAutonomousReview(analysis);
+    const review = buildAutonomousReview(analysis);
+    await rememberSafely({ tenant: configuredTenant(), incident: analysis, reviewDecision: review.decision });
+    return review;
   }
   if (name === "verify_patch") {
     const repository = await authorizedRepository(requiredString(args, "repositoryPath"), root);
@@ -96,6 +101,9 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
   }
   if (name === "search_causal_memory") {
     return new CausalMemory().search({ tenant: configuredTenant(), query: requiredString(args, "query"), limit: typeof args.limit === "number" ? args.limit : undefined });
+  }
+  if (name === "get_operator_memory") {
+    return new OperatorMemory().list(configuredTenant());
   }
   if (name === "trace_cross_repo_dependency") {
     if (args.tenant !== undefined) {

@@ -172,7 +172,7 @@ describe("admin route behavior matrix", () => {
 
     const rotated = await rotateKeys(request("/api/admin/rotate-keys", "POST"));
     expect(rotated.status).toBe(200);
-    expect(await rotated.json()).toMatchObject({ rotated: 1 });
+    expect(await rotated.json()).toMatchObject({ rotated: 2 });
 
     expect((await ledgerAttestationGet()).status).toBe(503);
     const keys = generateKeyPairSync("ed25519", { publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });

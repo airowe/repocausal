@@ -275,7 +275,10 @@ function urlLinks(items: Array<{ label: string; url: string }>): Array<{ label: 
   return items.flatMap((item) => {
     try {
       const url = new URL(item.url);
-      return url.protocol === "http:" || url.protocol === "https:" ? [{ label: item.label, url: url.toString() }] : [];
+      const rendered = url.toString();
+      return (url.protocol === "http:" || url.protocol === "https:") && redactSecrets(rendered).redactions === 0
+        ? [{ label: clean(item.label), url: rendered }]
+        : [];
     } catch {
       return [];
     }
@@ -322,7 +325,7 @@ function text(value: unknown): string {
 }
 
 function clean(value: string): string {
-  return redactSecrets(value.replace(/\u0000/g, "")).content.slice(0, 20_000);
+  return redactSecrets(value.replace(/\u0000/g, "").slice(0, 40_000)).content.slice(0, 20_000);
 }
 
 function cleanNullable(value: string | null | undefined): string | null {
