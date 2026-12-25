@@ -75,7 +75,7 @@ export function AutonomousReviewPanel({ investigations, activeIndex, activeAnaly
           <section className="panel flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <Bot className="size-3.5 text-cyan" />
-              <span className="text-[10px] font-medium text-ink">Savant critic</span>
+              <span className="text-[10px] font-medium text-ink">Model critic</span>
               <Badge variant={critic.verdict === "accept" ? "green" : critic.verdict === "reject" ? "red" : "amber"}>{critic.verdict}</Badge>
               <span className="mono text-[9px] text-faint">{formatPercent(critic.confidence)} confidence · {critic.risks.length} risks</span>
             </div>

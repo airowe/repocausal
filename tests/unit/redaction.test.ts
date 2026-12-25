@@ -7,14 +7,38 @@ describe("secret handling", () => {
       'const key = "sk-abcdefghijklmnopqrstuvwxyz123456";',
       "Authorization: Bearer abcdefghijklmnopqrstuvwxyz",
       "DATABASE_PASSWORD=supersecretvalue",
-      "postgres://user:hunter2@db.internal/app"
+      "postgres://user:hunter2@db.internal/app",
+      "token gho_abcdefghijklmnopqrstuvwxyz123456"
     ].join("\n");
     const result = redactSecrets(input);
     expect(result.redactions).toBeGreaterThanOrEqual(4);
     expect(result.content).not.toContain("sk-abcdefghijklmnopqrstuvwxyz123456");
     expect(result.content).not.toContain("supersecretvalue");
     expect(result.content).not.toContain("hunter2");
+    expect(result.content).not.toContain("gho_abcdefghijklmnopqrstuvwxyz123456");
     expect(result.content).toContain("[REDACTED]");
+  });
+
+  it("bounds redaction work on oversized intake text", () => {
+    const started = Date.now();
+    const result = redactSecrets(`${"password=".repeat(20_000)}${"A".repeat(180_000)}`);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(result.content.length).toBeLessThanOrEqual(200_000);
+  });
+
+  it("redacts both generic and SubQ model keys from packed text", () => {
+    const previous = { generic: process.env.CAUSEHOUND_MODEL_API_KEY, subq: process.env.SUBQ_API_KEY };
+    process.env.CAUSEHOUND_MODEL_API_KEY = "generic-model-secret-value";
+    process.env.SUBQ_API_KEY = "subq-model-secret-value";
+    try {
+      const result = redactSecrets("keys generic-model-secret-value and subq-model-secret-value leaked");
+      expect(result.content).not.toContain("generic-model-secret-value");
+      expect(result.content).not.toContain("subq-model-secret-value");
+      expect(result.redactions).toBeGreaterThanOrEqual(2);
+    } finally {
+      if (previous.generic === undefined) delete process.env.CAUSEHOUND_MODEL_API_KEY; else process.env.CAUSEHOUND_MODEL_API_KEY = previous.generic;
+      if (previous.subq === undefined) delete process.env.SUBQ_API_KEY; else process.env.SUBQ_API_KEY = previous.subq;
+    }
   });
 
   it("excludes secret-bearing paths but permits an env example", () => {

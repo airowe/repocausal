@@ -45,6 +45,7 @@ describe("PostgreSQL backup and restore", () => {
     expect(restored).toMatchObject({ restored: true, bytes: 14 });
     const restore = runner.calls.find((call) => call.executable === "pg_restore")!;
     expect(restore.args).toContain("--exit-on-error");
+    expect(restore.args).toContain("--single-transaction");
     expect(restore.args.join(" ")).not.toContain("secret");
     await fs.writeFile(output, "tampered");
     await expect(restorePostgres({ backupPath: output, connectionString: "postgres://admin:secret@db.example/causehound", confirmDatabase: "causehound", runner })).rejects.toThrow("checksum");

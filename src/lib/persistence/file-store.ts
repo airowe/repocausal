@@ -12,6 +12,8 @@ export interface CachedAnalysisRecord {
   promptVersion: string;
   schemaVersion: string;
   responseHash: string;
+  modelAnalysisHash?: string;
+  modelDirectoryReportHash?: string;
   latencyMs: number;
   usage: Usage;
   modelAnalysis?: ModelAnalysis;

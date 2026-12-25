@@ -139,6 +139,31 @@ describe("durable job retention", () => {
     expect(await queue.get(active.id)).not.toBeNull();
   });
 
+  it("keeps a succeeded approval job until the operator resolves it", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-approval-"));
+    tempDirs.push(root);
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    const queue = new FileJobQueue(root, () => now);
+    const approval = await queue.enqueue({ type: "inspect", tenant: "acme", payload: { stage: "awaiting-approval", incidentId: "incident-1" } });
+    const claimed = await queue.claim({ workerId: "w" });
+    await queue.succeed(claimed!.id, "w", {});
+    now += 10 * 86_400_000;
+    expect(await queue.pruneCompleted(5)).toBe(0);
+    expect(await queue.get(approval.id)).toMatchObject({ status: "succeeded" });
+  });
+
+  it("dead-letters a job that already exhausted its attempts", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-exhausted-"));
+    tempDirs.push(root);
+    const queue = new FileJobQueue(root);
+    const job = await queue.enqueue({ type: "inspect", tenant: "acme", payload: {}, maxAttempts: 1 });
+    const claimed = await queue.claim({ workerId: "w", leaseMs: 1 });
+    expect(claimed?.attempts).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await queue.claim({ workerId: "w2" })).toBeNull();
+    expect(await queue.get(job.id)).toMatchObject({ status: "dead" });
+  });
+
   it("rechecks authoritative job state before retention deletion", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-jobs-"));
     tempDirs.push(root);

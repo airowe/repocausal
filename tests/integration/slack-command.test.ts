@@ -22,7 +22,7 @@ function sign(body: string, timestamp: number): Headers { return new Headers({ "
 
 describe("Slack RCA command", () => {
   it("verifies, maps the tenant and creates an inbox incident", async () => {
-    const body = commandBody("Checkout crashes on rotate repo:mobile/checkout service:checkout severity:critical");
+    const body = commandBody("Checkout crashes on rotate repo:acme/shop service:checkout severity:critical");
     const timestamp = Math.floor(Date.now() / 1000);
     const response = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(body, timestamp), body }));
     expect(response.status).toBe(200);
@@ -30,7 +30,15 @@ describe("Slack RCA command", () => {
     expect(payload.text).toContain("Checkout crashes");
     const incidents = await new IncidentInbox(root).list(10, { tenant: "acme" });
     expect(incidents).toHaveLength(1);
-    expect(incidents[0]).toMatchObject({ repositoryHint: "mobile/checkout", service: "checkout", tenant: "acme", severity: "critical" });
+    expect(incidents[0]).toMatchObject({ repositoryHint: "acme/shop", service: "checkout", tenant: "acme", severity: "critical" });
+  });
+
+  it("rejects an unmapped Slack workspace when a team map is configured", async () => {
+    const body = new URLSearchParams({ command: "/rca", text: "crash", user_id: "U1", user_name: "ada", team_id: "T9", channel_id: "C1", channel_name: "incidents", response_url: "https://hooks.slack.example/1" }).toString();
+    const timestamp = Math.floor(Date.now() / 1000);
+    const response = await POST(new Request("http://localhost/api/integrations/slack/commands", { method: "POST", headers: sign(body, timestamp), body }));
+    expect(response.status).toBe(403);
+    expect(await new IncidentInbox(root).list(10)).toHaveLength(0);
   });
 
   it("rejects an invalid signature", async () => {

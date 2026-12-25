@@ -29,6 +29,7 @@ async function cli(args: string[], env: Record<string, string | undefined>): Pro
   const root = process.cwd();
   const merged: NodeJS.ProcessEnv = { ...process.env, ...env };
   delete merged.SUBQ_API_KEY;
+  delete merged.CAUSEHOUND_MODEL_API_KEY;
   delete merged.CAUSEHOUND_POSTGRES_URL;
   try {
     const { stdout, stderr } = await execute(
@@ -77,7 +78,7 @@ describe("huse analyze-dir CLI", () => {
     expect(jsonRun.stderr).toBe("");
     const report = DirectoryReportSchema.parse(JSON.parse(jsonRun.stdout));
     expect(report.provenance.mode).toBe("cached");
-    expect(report.provenance.label).toBe("Cached Savant directory report");
+    expect(report.provenance.label).toBe("Cached directory report");
     expect(Object.keys(report.sections)).toEqual([...DIRECTORY_SECTION_KEYS]);
     expect(report.questions[0]).toMatchObject({
       question: "how does caching work?",

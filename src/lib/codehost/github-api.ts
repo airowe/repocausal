@@ -1,5 +1,6 @@
 import type { CodeHost, CodeHostAvailability, CodeHostDescriptor, CodeHostPublication, PublicationResult } from "./types";
 import type { GitHubAppClient } from "./github-app";
+import { isAirGapped } from "@/lib/runtime/policy";
 
 export class GitHubApiCodeHost implements CodeHost {
   descriptor: CodeHostDescriptor = { id: "github-app", label: "GitHub App", capabilities: ["draft-pull-request", "inline-comment", "check-run", "labels"] };
@@ -17,6 +18,7 @@ export class GitHubApiCodeHost implements CodeHost {
   }
 
   async publish(publication: CodeHostPublication): Promise<PublicationResult> {
+    if (isAirGapped()) return { ok: false, kind: publication.kind, provider: "github-app", id: null, url: null, output: "", error: "Code-host publication is disabled in air-gapped mode." };
     try {
       const token = await this.client.installationToken(this.installationId);
       if (publication.kind === "pull-request") {

@@ -1,48 +1,49 @@
 import { reserveRequest } from "../src/lib/analysis/budget";
+import { extractOutputText } from "../src/lib/analysis/savant-client";
+import { savantSettings } from "../src/lib/runtime/settings";
 import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { sha256 } from "../src/lib/hash";
 
-const apiKey = process.env.SUBQ_API_KEY;
-if (!apiKey) throw new Error("SUBQ_API_KEY is not configured");
-const baseUrl = (process.env.SUBQ_BASE_URL ?? "https://api.subq.ai/v1").replace(/\/$/, "");
-const model = process.env.SUBQ_SAVANT_MODEL ?? "subq-savant-1.4";
+const settings = savantSettings();
+const apiKey = settings.apiKey;
+if (!apiKey) throw new Error("CAUSEHOUND_MODEL_API_KEY or SUBQ_API_KEY is not configured");
+const { baseUrl, model, api } = settings;
 const runId = `smoke-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
 const startedAt = Date.now();
 await reserveRequest();
-const response = await fetch(`${baseUrl}/responses`, {
+const response = await fetch(`${baseUrl}${api === "chat" ? "/chat/completions" : "/responses"}`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json"
   },
-  body: JSON.stringify({
-    model,
-    instructions: "Reply with exactly SMOKE_OK and nothing else.",
-    input: "This is a connectivity smoke test.",
-    reasoning: { effort: "low" },
-    max_output_tokens: 200
-  }),
+  body: JSON.stringify(api === "chat"
+    ? {
+      model,
+      messages: [
+        { role: "system", content: "Reply with exactly SMOKE_OK and nothing else." },
+        { role: "user", content: "This is a connectivity smoke test." }
+      ],
+      max_tokens: 200
+    }
+    : {
+      model,
+      instructions: "Reply with exactly SMOKE_OK and nothing else.",
+      input: "This is a connectivity smoke test.",
+      ...(settings.reasoning || baseUrl.includes("api.subq.ai") ? { reasoning: { effort: settings.reasoning ?? "low" } } : {}),
+      max_output_tokens: 200
+    }),
   signal: AbortSignal.timeout(60_000)
 });
 const latencyMs = Date.now() - startedAt;
 const raw = await response.text();
 if (!response.ok) {
-  console.error(`SubQ smoke request failed: HTTP ${response.status}`);
+  console.error(`Model smoke request failed: HTTP ${response.status}`);
   process.exit(1);
 }
 const payload = JSON.parse(raw) as Record<string, unknown>;
-const output = Array.isArray(payload.output) ? payload.output : [];
-const text = output.flatMap((item) => {
-  if (!item || typeof item !== "object") return [];
-  const record = item as Record<string, unknown>;
-  if (record.type !== "message" || !Array.isArray(record.content)) return [];
-  return record.content.flatMap((part) => {
-    if (!part || typeof part !== "object") return [];
-    const p = part as Record<string, unknown>;
-    return p.type === "output_text" && typeof p.text === "string" ? [p.text] : [];
-  });
-}).join("");
+const text = extractOutputText(payload);
 const usage = payload.usage && typeof payload.usage === "object" ? payload.usage as Record<string, unknown> : {};
 const valid = text.trim() === "SMOKE_OK";
 await fs.appendFile("data/api-call-ledger.jsonl", `${JSON.stringify({
@@ -53,8 +54,8 @@ await fs.appendFile("data/api-call-ledger.jsonl", `${JSON.stringify({
   promptVersion: "smoke.v1",
   schemaVersion: "none",
   repositoryHash: null,
-  inputTokens: usage.input_tokens ?? null,
-  outputTokens: usage.output_tokens ?? null,
+  inputTokens: usage.input_tokens ?? usage.prompt_tokens ?? null,
+  outputTokens: usage.output_tokens ?? usage.completion_tokens ?? null,
   latencyMs,
   validationOutcome: valid ? "valid" : "invalid",
   patchApplicable: null,

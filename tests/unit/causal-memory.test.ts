@@ -24,7 +24,37 @@ describe("causal memory", () => {
     expect(results[0]?.title).toContain("cache");
     expect(results[0]?.tenant).toBe("acme");
     expect(results[0]?.score).toBeGreaterThan(0);
+    await memory.remember(IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-05.json", "utf8"))), "acme");
+    const paraphrase = await memory.search({ tenant: "acme", query: "after updating email the profile still shows the previous value until process restart", limit: 1 });
+    expect(paraphrase[0]?.caseId).toBe("RC-02");
+    expect((await memory.list("acme"))[0]?.bugReport.length).toBeGreaterThan(0);
+    await memory.remember({ ...cache, title: "token ghp_abcdefghijklmnopqrstuvwxyz12", summary: "api_key = sk-abcdefghijklmnopqrstuvwxyz1234", bugReport: "leak ghp_abcdefghijklmnopqrstuvwxyz12" }, "acme");
+    const stored = JSON.stringify(await memory.list("acme"));
+    expect(stored).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz12");
+    expect(stored).not.toContain("sk-abcdefghijklmnopqrstuvwxyz1234");
     expect((await fs.stat(path.join(root, "memory.json"))).mode & 0o777).toBe(0o600);
+  });
+
+  it("loads older causal records that were stored without a bug report", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-memory-legacy-"));
+    tempDirs.push(root);
+    const file = path.join(root, "memory.json");
+    await fs.writeFile(file, JSON.stringify({
+      version: 1,
+      entries: [{
+        id: "legacy",
+        tenant: "acme",
+        rememberedAt: new Date().toISOString(),
+        caseId: "RC-02",
+        title: "updateUser bypasses cache invalidation",
+        rootCausePath: "src/services/user-service.ts",
+        summary: "cache invalidation missing",
+        evidencePaths: [],
+        vector: { cache: 1 }
+      }]
+    }), { mode: 0o600 });
+    const memory = new CausalMemory(file);
+    expect((await memory.list("acme"))[0]).toMatchObject({ id: "legacy", bugReport: "" });
   });
 
   it("serializes concurrent remembers so one writer cannot erase another", async () => {

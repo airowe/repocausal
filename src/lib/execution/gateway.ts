@@ -28,6 +28,8 @@ export class ExecutionGateway {
   }
 
   private async describe(adapter: ProviderAdapter): Promise<ProviderDescriptor> {
+    const blocked = airGappedProviderError({ ...adapter.descriptor, available: false, unavailableReason: null });
+    if (blocked) return { ...adapter.descriptor, available: false, unavailableReason: blocked };
     const availability = await adapter.availability(this.runner).catch((error) => ({ available: false, reason: error instanceof Error ? error.message : "availability check failed" }));
     return { ...adapter.descriptor, available: availability.available, unavailableReason: availability.available ? null : availability.reason ?? "provider unavailable" };
   }

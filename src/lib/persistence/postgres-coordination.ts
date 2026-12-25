@@ -190,6 +190,10 @@ export class PostgresCoordination {
     return { duplicate: true, expiresAt: new Date(existing.rows[0]?.expires_at ?? expiresAt).toISOString() };
   }
 
+  async forgetReplay(key: string): Promise<void> {
+    await this.db.query("DELETE FROM causehound_webhook_replays WHERE key=$1", [key]);
+  }
+
   async getQueueControl(scope: string): Promise<{ paused: boolean; reason: string | null; actor: string | null; updatedAt: string } | null> {
     const result = await this.db.query<{ paused: boolean; reason: string | null; actor: string | null; updated_at: string | Date }>("SELECT paused, reason, actor, updated_at FROM causehound_queue_control WHERE scope=$1", [scope]);
     const row = result.rows[0];
@@ -414,7 +418,7 @@ export class PostgresCoordination {
         [ceiling]
       );
       const slot = free.rows[0]?.slot;
-      if (!slot) throw new Error(`Configured limit of ${ceiling} Savant attempts reached`);
+      if (!slot) throw new Error(`Configured limit of ${ceiling} model attempts reached`);
       await client.query("INSERT INTO causehound_request_budget (slot,reserved_at,owner) VALUES ($1,now(),$2)", [slot, `${process.pid}@${runtimeConfig().hostname}`]);
       return slot;
     });

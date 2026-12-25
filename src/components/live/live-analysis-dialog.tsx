@@ -116,7 +116,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
           <div className="flex items-start justify-between border-b border-line px-4 py-3">
             <div>
               <Dialog.Title className="text-[14px] font-medium text-ink">New causal analysis</Dialog.Title>
-              <Dialog.Description className="mt-1 text-[10px] text-faint">Pack a repository and send one authorized Savant request, or replay a matching cache entry.</Dialog.Description>
+              <Dialog.Description className="mt-1 text-[10px] text-faint">Pack a repository and send one authorized model request, or replay a matching cache entry.</Dialog.Description>
             </div>
             <Dialog.Close aria-label="Close analysis" className="rounded p-1 text-faint hover:bg-white/[0.04] hover:text-ink"><X className="size-4" /></Dialog.Close>
           </div>
@@ -146,14 +146,14 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
               </label>
               <label className="mt-2 flex items-start gap-2 text-[10px] leading-4 text-muted">
                 <input type="checkbox" checked={authorize} onChange={(event) => setAuthorize(event.target.checked)} disabled={offline} className="mt-0.5 accent-amber" />
-                I authorize sending the filtered, redacted repository context to SubQ for this analysis.
+                I authorize sending the filtered, redacted repository context and this tenant operator memory to the configured model provider for this analysis.
               </label>
               <label className="mt-2 flex items-start gap-2 text-[10px] leading-4 text-muted">
                 <input type="checkbox" checked={verifyPatch} onChange={(event) => setVerifyPatch(event.target.checked)} className="mt-0.5 accent-amber" />
                 Check patch applicability in a disposable checkout. No project code will run.
               </label>
             </div>
-            <div className="flex items-center gap-1.5 text-[9px] text-faint"><LockKeyhole className="size-3 text-green" /> SUBQ_API_KEY is read server-side and never sent to the browser.</div>
+            <div className="flex items-center gap-1.5 text-[9px] text-faint"><LockKeyhole className="size-3 text-green" /> The model API key is read server-side and never sent to the browser.</div>
             {loading && (
               <div className="rounded border border-line bg-[#080b0f] p-2.5">
                 <div className="flex items-center justify-between text-[9px] text-muted">

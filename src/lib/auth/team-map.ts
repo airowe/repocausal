@@ -3,8 +3,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
-import { storageSettings } from "@/lib/runtime/settings";
 import { acquireFileLock } from "@/lib/persistence/file-lock";
+import { authSettings, storageSettings } from "@/lib/runtime/settings";
 import { ROLES, type Role } from "./session";
 
 export const TeamMapSchema = z.record(z.string(), z.object({
@@ -68,12 +68,20 @@ export async function deleteTenantTeamMap(tenant: string, root = process.cwd()):
   return removed;
 }
 
-export function applyTeamMap<T extends { role: Role; tenant: string; groups: string[] }>(identity: T, map: TeamMap): T {
+export function applyTeamMap<T extends { role: Role; tenant: string; groups: string[] }>(
+  identity: T,
+  map: TeamMap,
+  options: { allowCrossTenantAssignment?: boolean } = {}
+): T {
   const matches = identity.groups.flatMap((group) => map[group] ? [{ group, ...map[group] }] : []);
   if (matches.length === 0) return identity;
   const rank = (role: Role) => ROLES.indexOf(role);
   const best = matches.sort((left, right) => rank(right.role) - rank(left.role))[0];
-  return { ...identity, role: best.role, tenant: best.tenant ?? identity.tenant };
+  const mappedTenant = best.tenant ?? identity.tenant;
+  const defaultTenant = authSettings().tenant;
+  const allowCrossTenant = options.allowCrossTenantAssignment ?? Boolean(storageSettings().teamMap);
+  if (!allowCrossTenant && identity.tenant !== defaultTenant && identity.tenant !== mappedTenant) return identity;
+  return { ...identity, role: best.role, tenant: mappedTenant };
 }
 
 async function mutateTeamMap(root: string, update: (current: TeamMap) => TeamMap): Promise<TeamMap> {
@@ -88,20 +96,34 @@ async function mutateTeamMap(root: string, update: (current: TeamMap) => TeamMap
 }
 
 async function loadFileTeamMap(root: string): Promise<TeamMap> {
-  try { return TeamMapSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "team-map.json"), "utf8"))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+  const writable = await readOptionalJson(teamMapFile(root));
+  if (writable !== undefined) return TeamMapSchema.parse(writable);
+  const shipped = await readOptionalJson(path.join(root, "data", "team-map.json"));
+  return shipped === undefined ? {} : TeamMapSchema.parse(shipped);
+}
+
+async function readOptionalJson(file: string): Promise<unknown | undefined> {
+  try { return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 async function writeFileTeamMap(map: TeamMap, root: string): Promise<void> {
-  const target = path.join(root, "data", "team-map.json");
-  await fs.mkdir(path.dirname(target), { recursive: true });
+  const target = teamMapFile(root);
+  await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
   await fs.writeFile(temp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 });
   await fs.rename(temp, target);
 }
 
+function teamMapFile(root: string): string {
+  return path.join(root, ".causehound", "team-map.json");
+}
+
 function teamMapLockPath(root: string): string {
-  return path.join(root, "data", "team-map.lock");
+  return path.join(root, ".causehound", "team-map.lock");
 }
 
 async function postgresTeamMap(root: string): Promise<PostgresCoordination | null> {

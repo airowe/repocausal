@@ -4,7 +4,7 @@ import { runtimeEnvironment, type RuntimeEnvironment } from "./config";
 export const DEFAULT_TENANT = "default";
 export const DEFAULT_SAVANT_MODEL = "subq-savant-1.4";
 export const DEFAULT_SAVANT_BASE_URL = "https://api.subq.ai/v1";
-export const DEFAULT_WEBHOOK_REPLAY_TTL_MS = 10 * 60_000;
+export const DEFAULT_WEBHOOK_REPLAY_TTL_MS = 24 * 60 * 60_000;
 export const DEFAULT_RATE_LIMIT_PER_MINUTE = 120;
 export const DEFAULT_MAX_REQUESTS = 38;
 export const DEFAULT_PROVIDER_AVAILABILITY_TTL_MS = 30_000;
@@ -92,6 +92,8 @@ export function storageSettings(env: RuntimeEnvironment = runtimeEnvironment()) 
     environmentDir: present(env.CAUSEHOUND_ENV_DIR) ?? path.join(root, ".causehound", "environments"),
     memoryFile: present(env.CAUSEHOUND_MEMORY_FILE) ?? path.join(root, ".causehound", "memory", "causal-memory.json"),
     memoryFileOverride: present(env.CAUSEHOUND_MEMORY_FILE) ?? null,
+    operatorMemoryFile: present(env.CAUSEHOUND_OPERATOR_MEMORY_FILE) ?? path.join(path.dirname(present(env.CAUSEHOUND_MEMORY_FILE) ?? path.join(root, ".causehound", "memory", "causal-memory.json")), "operator-memory.json"),
+    operatorMemoryFileOverride: present(env.CAUSEHOUND_OPERATOR_MEMORY_FILE) ?? null,
     evidenceLedgerFile: present(env.CAUSEHOUND_EVIDENCE_LEDGER) ?? path.join(root, ".causehound", "audit", "evidence-ledger.jsonl"),
     evidenceLedgerFileOverride: present(env.CAUSEHOUND_EVIDENCE_LEDGER) ?? null,
     sessionRevocationFile: present(env.CAUSEHOUND_SESSION_REVOCATION_FILE) ?? path.join(root, ".causehound", "auth", "revoked-sessions.json"),
@@ -115,24 +117,46 @@ export function securitySettings(env: RuntimeEnvironment = runtimeEnvironment())
   };
 }
 
+export type ModelApi = "responses" | "chat";
+
 export function savantSettings(env: RuntimeEnvironment = runtimeEnvironment()) {
+  const apiKey = present(env.CAUSEHOUND_MODEL_API_KEY) ?? present(env.SUBQ_API_KEY);
+  const baseUrl = (present(env.CAUSEHOUND_MODEL_BASE_URL) ?? present(env.SUBQ_BASE_URL) ?? DEFAULT_SAVANT_BASE_URL).replace(/\/$/, "");
+  const model = present(env.CAUSEHOUND_MODEL) ?? present(env.SUBQ_SAVANT_MODEL) ?? DEFAULT_SAVANT_MODEL;
   return {
-    apiKey: env.SUBQ_API_KEY,
-    baseUrl: (env.SUBQ_BASE_URL ?? DEFAULT_SAVANT_BASE_URL).replace(/\/$/, ""),
-    model: env.SUBQ_SAVANT_MODEL ?? DEFAULT_SAVANT_MODEL,
+    apiKey,
+    baseUrl,
+    model,
+    api: resolvedModelApi(env, baseUrl),
+    reasoning: present(env.CAUSEHOUND_MODEL_REASONING),
     maxRequests: env.CAUSEHOUND_MAX_REQUESTS
   };
 }
 
+export function resolvedModelApi(env: RuntimeEnvironment = runtimeEnvironment(), baseUrl?: string): ModelApi {
+  const raw = present(env.CAUSEHOUND_MODEL_API)?.toLowerCase();
+  if (raw === "chat" || raw === "responses") return raw;
+  if (raw) throw new Error("CAUSEHOUND_MODEL_API must be responses or chat");
+  const resolvedBase = (baseUrl ?? present(env.CAUSEHOUND_MODEL_BASE_URL) ?? present(env.SUBQ_BASE_URL) ?? DEFAULT_SAVANT_BASE_URL).replace(/\/$/, "");
+  if (present(env.CAUSEHOUND_MODEL_BASE_URL) && !isSubqBaseUrl(resolvedBase)) return "chat";
+  return "responses";
+}
+
+function isSubqBaseUrl(baseUrl: string): boolean {
+  try { return new URL(baseUrl).hostname === "api.subq.ai"; }
+  catch { return baseUrl.includes("api.subq.ai"); }
+}
+
 export function providerSettings(env: RuntimeEnvironment = runtimeEnvironment()) {
   return {
-    airGapped: env.CAUSEHOUND_AIR_GAPPED === "1",
+    airGapped: ["1", "true", "yes", "on"].includes((env.CAUSEHOUND_AIR_GAPPED ?? "").trim().toLowerCase()),
     scanConcurrency: env.CAUSEHOUND_SCAN_CONCURRENCY,
     browserstackUsername: env.BROWSERSTACK_USERNAME,
     browserstackAccessKey: env.BROWSERSTACK_ACCESS_KEY,
     githubAppId: env.GITHUB_APP_ID,
     githubAppPrivateKey: env.GITHUB_APP_PRIVATE_KEY,
     githubAppSlug: env.GITHUB_APP_SLUG,
+    githubInstallationTenants: env.CAUSEHOUND_GITHUB_INSTALLATION_TENANTS,
     gitlabToken: env.GITLAB_TOKEN,
     gitlabProjectId: env.GITLAB_PROJECT_ID,
     gitlabUrl: env.GITLAB_URL ?? "https://gitlab.com"

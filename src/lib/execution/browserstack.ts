@@ -76,6 +76,7 @@ export class BrowserStackMaestroAdapter implements ProviderAdapter {
         continue;
       }
       try {
+        if (!artifactUrlAllowed(remote.url, this.baseUrl)) throw new Error("Artifact URL host is not allowed");
         const downloaded = await this.fetchImpl(remote.url, { headers: { Authorization: this.authorization() }, signal: AbortSignal.timeout(30_000) });
         if (!downloaded.ok) throw new Error(`HTTP ${downloaded.status}`);
         const content = Buffer.from(await downloaded.arrayBuffer());
@@ -125,6 +126,21 @@ function extractSessions(build: Record<string, unknown>): string[] {
     const value = device && typeof device === "object" ? device as Record<string, unknown> : {};
     return Array.isArray(value.sessions) ? value.sessions.flatMap((session) => session && typeof session === "object" && typeof (session as Record<string, unknown>).id === "string" ? [(session as Record<string, unknown>).id as string] : []) : [];
   });
+}
+
+function artifactUrlAllowed(value: string, baseUrl: string): boolean {
+  try {
+    const target = new URL(value);
+    const base = new URL(baseUrl);
+    if (target.protocol !== "https:") return false;
+    const host = target.hostname.toLowerCase();
+    return host === base.hostname.toLowerCase()
+      || host === "browserstack.com"
+      || host.endsWith(".browserstack.com")
+      || host.endsWith(".browserstackusercontent.com");
+  } catch {
+    return false;
+  }
 }
 
 function requiredParam(request: ExecutionRequest, key: string): string { const value = stringParam(request, key); if (!value) throw new Error(`Missing provider parameter: ${key}`); return value; }

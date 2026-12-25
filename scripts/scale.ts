@@ -26,7 +26,7 @@ for (const mode of ["retrieval", "full-context"] as const) {
   const started = Date.now();
   const packed = packRepositoryContext(scan, {mode, bugReport, retrievalFileLimit: 2});
   try {
-    const {incident, cacheHit} = await analyzeRepository({repositoryPath:dir, bugReport, savant:request=>analyzeWithSavant({...request,timeoutMs:600_000,maxRetries:0,reasoningEffort:"low"}), caseId:"ZOD-01", mode, retrievalFileLimit:2, offline:!live, authorizeRemoteAnalysis:live});
+    const {incident, cacheHit} = await analyzeRepository({repositoryPath:dir, bugReport, savant:request=>analyzeWithSavant({...request,timeoutMs:600_000,maxRetries:0,reasoningEffort:"low"}), caseId:"ZOD-01", mode, retrievalFileLimit:2, offline:!live, authorizeRemoteAnalysis:live, useMemory:false});
     incident.provenance.mode = "cached";
     incident.provenance.promptVersion += ".scale-low-v2";
     incident.provenance.label = "Cached Savant · seeded Zod regression";

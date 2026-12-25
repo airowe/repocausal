@@ -2,7 +2,7 @@
 
 Repository-scale root-cause analysis for incidents that span files, services, and assumptions.
 
-Causehound gives Savant a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
+Causehound gives a configured model a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
 [Website](https://causehound.com/) · [15-minute quickstart](docs/quickstart.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
 
@@ -78,7 +78,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
 - Ownership lookup from the CLI for git blame, CODEOWNERS, rollback candidates, and a notification draft.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
-- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search, cross-repository dependency tracing and cached-analysis discovery. See [Agent setup and prompt recipes](docs/agents.md).
+- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search, operator practice memory, cross-repository dependency tracing and cached-analysis discovery. See [Agent setup and prompt recipes](docs/agents.md).
 - Minimal VS Code extension that registers the local MCP server through VS Code's MCP provider API and opens the local investigation surfaces.
 
 ## Measured five-case comparison
@@ -113,7 +113,7 @@ pnpm cli env redgreen benchmarks/RC-02-cache-invalidation/repo --patch benchmark
 
 ### Live analysis
 
-Provide `SUBQ_API_KEY` to the server process through your secret manager. Check billing first, inspect the repository and report for confidential data, and authorize only material you can share with SubQ.
+Provide `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` to the server process through your secret manager. Set `CAUSEHOUND_MODEL_BASE_URL` and `CAUSEHOUND_MODEL` for any OpenAI-compatible provider; blank values keep the SubQ Savant defaults. Check billing first, inspect the repository and report for confidential data, and authorize only material you can share with that provider.
 
 ```sh
 pnpm cli analyze ./my-project --bug "Profile returns the old email after an update" --authorize --verify-patch --out incident.json
@@ -126,7 +126,7 @@ Use `--offline` in place of `--authorize` for a cache-only run. For local browse
 
 ### Connect a coding agent
 
-The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, cached-analysis discovery, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
+The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, operator practice memory, cached-analysis discovery, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
 
 ```sh
 pnpm build:cli

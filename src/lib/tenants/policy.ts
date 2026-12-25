@@ -53,11 +53,11 @@ export async function deleteTenantPolicy(tenant: string, root = process.cwd()): 
 async function mutatePolicies(root: string, update: (policies: Record<string, TenantPolicy>) => Record<string, TenantPolicy>): Promise<Record<string, TenantPolicy>> {
   const postgres = await postgresPolicies(root);
   if (postgres) return PoliciesSchema.parse(await postgres.updateConfiguration(CONFIG_SCOPE, {}, (current) => update(PoliciesSchema.parse(current))));
-  const target = path.join(root, "data", "tenant-policies.json");
-  const release = await acquireFileLock(path.join(root, "data", "tenant-policies.lock"));
+  const target = policyFile(root);
+  const release = await acquireFileLock(path.join(root, ".causehound", "tenant-policies.lock"));
   try {
     const next = update(await loadFilePolicies(root));
-    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
     const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
     await fs.writeFile(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
     await fs.rename(temp, target);
@@ -68,8 +68,22 @@ async function mutatePolicies(root: string, update: (policies: Record<string, Te
 }
 
 async function loadFilePolicies(root: string): Promise<Record<string, TenantPolicy>> {
-  try { return PoliciesSchema.parse(JSON.parse(await fs.readFile(path.join(root, "data", "tenant-policies.json"), "utf8"))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+  const writable = await readOptionalJson(policyFile(root));
+  if (writable !== undefined) return PoliciesSchema.parse(writable);
+  const shipped = await readOptionalJson(path.join(root, "data", "tenant-policies.json"));
+  return shipped === undefined ? {} : PoliciesSchema.parse(shipped);
+}
+
+async function readOptionalJson(file: string): Promise<unknown | undefined> {
+  try { return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function policyFile(root: string): string {
+  return path.join(root, ".causehound", "tenant-policies.json");
 }
 
 async function postgresPolicies(root: string): Promise<PostgresCoordination | null> {

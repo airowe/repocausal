@@ -28,8 +28,12 @@ import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { redactSecrets } from "@/lib/ingestion/redact";
 import { scanRepository, scanSingleFile } from "@/lib/ingestion/scan-repository";
 import type { RepositoryScan, ScannedFile } from "@/lib/ingestion/types";
-import { getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
-import { savantSettings } from "@/lib/runtime/settings";
+import { analysisBelongsToTenant, getAnalysisCache, type AnalysisCache } from "@/lib/persistence/file-store";
+import { authSettings, savantSettings } from "@/lib/runtime/settings";
+import { isAirGapped } from "@/lib/runtime/policy";
+import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
+import { recallSafely } from "@/lib/memory/recall";
 import { MODEL_DIRECTORY_REPORT_JSON_SCHEMA } from "./directory-json-schema";
 import { buildDirectoryPrompt } from "./directory-prompt";
 import { requestSavantStructured } from "./savant-client";
@@ -37,6 +41,7 @@ import { requestSavantStructured } from "./savant-client";
 export interface DirectorySavantRequest {
   context: string;
   questions: string[];
+  memory?: string;
 }
 
 export interface DirectorySavantOptions extends DirectorySavantRequest {
@@ -61,6 +66,10 @@ export interface AnalyzeDirectoryOptions {
   cache?: AnalysisCache;
   savant?: (request: DirectorySavantRequest) => Promise<DirectorySavantResult>;
   onProgress?: (event: AnalysisProgress) => void;
+  useMemory?: boolean;
+  tenant?: string;
+  causalMemory?: CausalMemory;
+  operatorMemory?: OperatorMemory;
 }
 
 export interface AnalyzeDirectoryResult {
@@ -95,6 +104,15 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
   const packed = packRepositoryContext(scan, { mode: "full-context" });
   const sources = Object.fromEntries(packed.includedFiles.map((file) => [file.path, file.content]));
   const model = savantSettings().model;
+  const tenant = options.tenant?.trim() || authSettings().tenant;
+  const memory = options.useMemory === false ? null : await recallSafely({
+    tenant,
+    scan,
+    repositoryHash: packed.repositoryHash,
+    bugReport: questions.join("\n") || scan.name,
+    causalMemory: options.causalMemory,
+    operatorMemory: options.operatorMemory
+  });
   const cacheKey = sha256(stableStringify({
     kind: "directory-report",
     repositoryHash: packed.repositoryHash,
@@ -103,11 +121,14 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
     questions,
     model,
     promptVersion: DIRECTORY_PROMPT_VERSION,
-    schemaVersion: DIRECTORY_REPORT_SCHEMA_VERSION
+    schemaVersion: DIRECTORY_REPORT_SCHEMA_VERSION,
+    ...(tenant === "default" ? {} : { tenant }),
+    ...(memory ? { memoryDigest: memory.digest } : {})
   }));
   const cache = options.cache ?? await getAnalysisCache();
   progress("cache-check", "Checking the directory report cache");
-  const cached = await cache.get(cacheKey);
+  const found = await cache.get(cacheKey);
+  const cached = found && analysisBelongsToTenant(found, tenant) ? found : null;
   if (cached?.directoryReport && cached.modelDirectoryReport) {
     const replay = DirectoryReportSchema.parse(cached.directoryReport);
     if (
@@ -118,8 +139,12 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
     ) {
       throw new Error("Cached provenance does not match the requested directory context");
     }
+    const modelDirectoryReport = ModelDirectoryReportSchema.parse(cached.modelDirectoryReport);
+    if (cached.modelDirectoryReportHash && cached.modelDirectoryReportHash !== sha256(stableStringify(modelDirectoryReport))) {
+      throw new Error("Cached provenance does not match the requested directory context");
+    }
     const checked = verifyDirectoryReport(
-      ModelDirectoryReportSchema.parse(cached.modelDirectoryReport),
+      modelDirectoryReport,
       packed.includedFiles,
       questions
     );
@@ -135,7 +160,7 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
         provenance: {
           ...replay.provenance,
           mode: "cached",
-          label: "Cached Savant directory report"
+          label: "Cached directory report"
         }
       },
       sources,
@@ -144,15 +169,21 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
     };
   }
   if (options.offline) {
+    if (memory && options.useMemory !== false) {
+      return analyzeDirectory({ ...options, useMemory: false });
+    }
     throw new Error("No cached directory report matches this directory, questions, and model. Run once with API access to create the replay.");
   }
+  if (isAirGapped()) {
+    throw new Error("Remote analysis is disabled in air-gapped mode.");
+  }
   if (!options.authorizeRemoteAnalysis) {
-    throw new Error("Remote analysis requires explicit authorization to send repository context to SubQ.");
+    throw new Error("Remote analysis requires explicit authorization to send repository context to the configured model provider.");
   }
 
   const savant = options.savant ?? analyzeDirectoryWithSavant;
-  progress("savant-request", "Waiting for the Savant directory report");
-  const result = await savant({ context: packed.context, questions });
+  progress("savant-request", "Waiting for the model directory report");
+  const result = await savant({ context: packed.context, questions, memory: memory?.text });
   progress("validate", "Validating the structured directory report");
   const verified = verifyDirectoryReport(result.report, packed.includedFiles, questions);
   progress("evidence", "Resolving evidence paths, line ranges, and verbatim quotes");
@@ -187,7 +218,7 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
       cacheKey,
       latencyMs: result.latencyMs,
       usage: result.usage,
-      label: "Live Savant directory report"
+      label: `Live ${model} directory report`
     }
   };
 
@@ -195,10 +226,12 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
   await cache.set({
     cacheKey,
     createdAt: generatedAt,
+    tenant,
     model,
     promptVersion: DIRECTORY_PROMPT_VERSION,
     schemaVersion: DIRECTORY_REPORT_SCHEMA_VERSION,
     responseHash,
+    modelDirectoryReportHash: sha256(stableStringify(result.report)),
     latencyMs: result.latencyMs,
     usage: result.usage,
     modelDirectoryReport: result.report,
@@ -209,7 +242,7 @@ export async function analyzeDirectory(options: AnalyzeDirectoryOptions): Promis
 }
 
 export async function analyzeDirectoryWithSavant(request: DirectorySavantOptions): Promise<DirectorySavantResult> {
-  const prompt = buildDirectoryPrompt({ context: request.context, questions: request.questions });
+  const prompt = buildDirectoryPrompt({ context: request.context, questions: request.questions, memory: request.memory });
   const result = await requestSavantStructured({
     instructions: prompt.instructions,
     input: prompt.input,
@@ -338,7 +371,7 @@ export function verifyDirectoryReport(
         !used.has(candidateIndex) && normalizeQuestion(candidate.question) === normalizeQuestion(question)
       );
       if (matchIndex === -1) {
-        throw new Error(`Savant directory report did not answer the question: ${question}`);
+        throw new Error(`Directory report did not answer the question: ${question}`);
       }
       used.add(matchIndex);
       answers.push(verifyQuestion(question, model.questions[matchIndex]));

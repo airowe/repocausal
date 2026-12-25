@@ -2,6 +2,8 @@ import type { IncidentAnalysis, VerificationResult } from "@/lib/contracts";
 import { analyzeRepository, type AnalyzeRepositoryOptions } from "./analysis-service";
 import { buildAutonomousReview, type AutonomousReview } from "./autonomous-review";
 import { TestEnvironmentManager, type TestEnvironmentRecord } from "@/lib/environments/test-environment";
+import { rememberSafely } from "@/lib/memory/recall";
+import { authSettings } from "@/lib/runtime/settings";
 
 export interface RunInvestigationOptions extends AnalyzeRepositoryOptions {
   runTests?: boolean;
@@ -52,16 +54,46 @@ export async function runInvestigation(options: RunInvestigationOptions): Promis
   if (runTests) {
     if (!incident.patch.diff.trim()) throw new Error("The analysis produced no patch to verify.");
     const manager = new TestEnvironmentManager(options.environmentRoot);
-    environment = await manager.redGreen({
-      repositoryPath: options.repositoryPath,
-      patch: incident.patch.diff,
-      testCommand: testCommand!,
-      timeoutMs: options.verifyTimeoutMs ?? 120_000
-    });
-    incident = { ...incident, verification: verificationFromEnvironment(environment, testCommand!) };
-    if (options.cleanup) await manager.destroy(environment.id);
+    try {
+      environment = await manager.redGreen({
+        repositoryPath: options.repositoryPath,
+        patch: incident.patch.diff,
+        testCommand: testCommand!,
+        timeoutMs: options.verifyTimeoutMs ?? 120_000
+      });
+      incident = { ...incident, verification: verificationFromEnvironment(environment, testCommand!) };
+      if (options.cleanup) await manager.destroy(environment.id);
+    } catch (error) {
+      if (!String(error).includes("Patch does not apply")) throw error;
+      incident = {
+        ...incident,
+        verification: {
+          status: "patch-invalid",
+          patchApplied: false,
+          testsRun: false,
+          command: testCommand!,
+          exitCode: null,
+          failingBefore: null,
+          passingAfter: false,
+          stdout: "",
+          stderr: error instanceof Error ? error.message : "Patch does not apply",
+          durationMs: 0,
+          isolatedPath: environment?.id ?? "unapplied",
+          checkedAt: new Date().toISOString()
+        }
+      };
+    }
   }
   const review = buildAutonomousReview(incident);
+  if (options.useMemory !== false) {
+    await rememberSafely({
+      tenant: options.tenant?.trim() || authSettings().tenant,
+      incident,
+      reviewDecision: review.decision,
+      causalMemory: options.causalMemory,
+      operatorMemory: options.operatorMemory
+    });
+  }
   return {
     incident,
     sources: analyzed.sources,

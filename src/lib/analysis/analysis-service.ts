@@ -8,6 +8,10 @@ import { analysisBelongsToTenant, getAnalysisCache, type AnalysisCache } from "@
 import { analyzeWithSavant, type SavantResult } from "./savant-client";
 import { verifyModelAnalysis } from "./verify-analysis";
 import { verifyPatch } from "./verify-patch";
+import { isAirGapped } from "@/lib/runtime/policy";
+import { CausalMemory } from "@/lib/memory/causal-memory";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
+import { recallSafely, rememberSafely } from "@/lib/memory/recall";
 
 export interface AnalyzeRepositoryOptions {
   repositoryPath: string;
@@ -26,6 +30,9 @@ export interface AnalyzeRepositoryOptions {
   savant?: (input: Parameters<typeof analyzeWithSavant>[0]) => Promise<SavantResult>;
   verifyPatchResult?: boolean;
   onProgress?: (event: AnalysisProgress) => void;
+  useMemory?: boolean;
+  causalMemory?: CausalMemory;
+  operatorMemory?: OperatorMemory;
 }
 
 export interface AnalyzeRepositoryResult {
@@ -55,6 +62,16 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     omitPaths: options.omitPaths
   });
   const sources = Object.fromEntries(packed.includedFiles.map(file => [file.path, file.content]));
+  const memory = options.useMemory === false ? null : await recallSafely({
+    tenant,
+    scan,
+    repositoryHash: packed.repositoryHash,
+    bugReport,
+    omitPaths: options.omitPaths,
+    hideSimilar: mode === "counterfactual",
+    causalMemory: options.causalMemory,
+    operatorMemory: options.operatorMemory
+  });
   const cacheKey = sha256(stableStringify({
     repositoryHash: packed.repositoryHash,
     contextManifest: packed.receipt.manifestSha256,
@@ -64,7 +81,8 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     ...(tenant === "default" ? {} : { tenant }),
     model,
     promptVersion: PROMPT_VERSION,
-    schemaVersion: SCHEMA_VERSION
+    schemaVersion: SCHEMA_VERSION,
+    ...(memory ? { memoryDigest: memory.digest } : {})
   }));
   const cache = options.cache ?? await getAnalysisCache();
   progress("cache-check", "Checking the analysis cache");
@@ -76,7 +94,11 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
         replay.repositoryHash !== packed.repositoryHash || replay.contextReceipt.manifestSha256 !== packed.receipt.manifestSha256) {
       throw Error("Cached provenance does not match the requested context");
     }
-    const checked = verifyModelAnalysis(ModelAnalysisSchema.parse(cached.modelAnalysis), packed.includedFiles);
+    const modelAnalysis = ModelAnalysisSchema.parse(cached.modelAnalysis);
+    if (cached.modelAnalysisHash && cached.modelAnalysisHash !== sha256(stableStringify(modelAnalysis))) {
+      throw Error("Cached provenance does not match the requested context");
+    }
+    const checked = verifyModelAnalysis(modelAnalysis, packed.includedFiles);
     replay.evidence = checked.evidence;
     replay.causalChain = checked.causalChain;
     replay.rootCause = checked.rootCause;
@@ -87,6 +109,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     if (options.verifyPatchResult && replay.patch.diff) {
       replay.verification = await verifyPatch({ repositoryPath: scan.root, diff: replay.patch.diff, testCommand: options.testCommand });
     }
+    if (memory) await rememberSafely({ tenant, incident: replay, causalMemory: options.causalMemory, operatorMemory: options.operatorMemory });
     progress("cache-hit", "Replaying a cached analysis");
     progress("complete", "Cached analysis ready");
     return {
@@ -98,24 +121,31 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
         provenance: {
           ...cached.incident.provenance,
           mode: "cached",
-          label: "Cached Savant analysis"
+          label: "Cached analysis"
         }
       }
     };
   }
   if (options.offline) {
+    if (memory && options.useMemory !== false) {
+      return analyzeRepository({ ...options, useMemory: false });
+    }
     throw new Error("No cached analysis matches this repository, incident, and mode. Run once with API access to create the replay.");
   }
+  if (isAirGapped()) {
+    throw new Error("Remote analysis is disabled in air-gapped mode.");
+  }
   if (!options.authorizeRemoteAnalysis) {
-    throw new Error("Remote analysis requires explicit authorization to send repository context to SubQ.");
+    throw new Error("Remote analysis requires explicit authorization to send repository context to the configured model provider.");
   }
 
   const savant = options.savant ?? analyzeWithSavant;
-  progress("savant-request", "Waiting for the Savant analysis");
+  progress("savant-request", "Waiting for the model analysis");
   const result = await savant({
     context: packed.context,
     bugReport,
-    mode
+    mode,
+    memory: memory?.text
   });
   progress("validate", "Validating the structured response");
   const verified = verifyModelAnalysis(result.analysis, packed.includedFiles);
@@ -155,7 +185,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
       cacheKey,
       latencyMs: result.latencyMs,
       usage: result.usage,
-      label: mode === "full-context" ? "Live Savant full-context analysis" : `Live Savant ${mode} analysis`
+      label: mode === "full-context" ? `Live ${model} full-context analysis` : `Live ${model} ${mode} analysis`
     },
     verification,
     retrievalComparison: options.retrievalComparison ?? null,
@@ -172,11 +202,13 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     promptVersion: PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION,
     responseHash,
+    modelAnalysisHash: sha256(stableStringify(result.analysis)),
     latencyMs: result.latencyMs,
     usage: result.usage,
     modelAnalysis: result.analysis,
     incident
   });
+  if (memory) await rememberSafely({ tenant, incident, causalMemory: options.causalMemory, operatorMemory: options.operatorMemory });
 
   progress("complete", "Analysis ready");
   return { sources, incident, cacheHit: false, cacheKey };

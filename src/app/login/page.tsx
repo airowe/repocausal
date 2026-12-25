@@ -5,12 +5,13 @@ import { LoginForm } from "@/components/auth/login-form";
 import { oidcConfigFromEnv } from "@/lib/auth/oidc";
 import { samlConfigFromEnv } from "@/lib/auth/saml";
 import { samlLoginEnabled } from "@/lib/auth/saml-session";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const next = safeNext(Array.isArray(params.next) ? params.next[0] : params.next);
+  const next = safeInternalPath(Array.isArray(params.next) ? params.next[0] : params.next);
   if (await getSession()) redirect(next);
   return (
     <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-canvas p-6">
@@ -27,8 +28,4 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
     </main>
   );
-}
-
-function safeNext(value: string | undefined): string {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/inbox";
 }

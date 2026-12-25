@@ -48,6 +48,8 @@ describe("runtime settings", () => {
       apiKey: undefined,
       baseUrl: DEFAULT_SAVANT_BASE_URL,
       model: DEFAULT_SAVANT_MODEL,
+      api: "responses",
+      reasoning: undefined,
       maxRequests: undefined
     });
     expect(metricsSettings({})).toEqual({
@@ -69,6 +71,8 @@ describe("runtime settings", () => {
       quarantineDir: path.join(process.cwd(), ".causehound", "quarantine"),
       environmentDir: path.join(process.cwd(), ".causehound", "environments"),
       memoryFileOverride: null,
+      operatorMemoryFile: path.join(process.cwd(), ".causehound", "memory", "operator-memory.json"),
+      operatorMemoryFileOverride: null,
       evidenceLedgerFileOverride: null,
       sessionRevocationFileOverride: null,
       jobControlFileOverride: null,
@@ -169,6 +173,8 @@ describe("runtime settings", () => {
       environmentDir: "/state/env",
       memoryFile: "/state/memory.json",
       memoryFileOverride: "/state/memory.json",
+      operatorMemoryFile: "/state/operator-memory.json",
+      operatorMemoryFileOverride: null,
       evidenceLedgerFile: "/state/ledger.jsonl",
       evidenceLedgerFileOverride: "/state/ledger.jsonl",
       sessionRevocationFile: "/state/revoked.json",
@@ -183,7 +189,16 @@ describe("runtime settings", () => {
       artifactBackend: "file"
     });
     expect(securitySettings(env)).toEqual({ cmk: "cmk", cmkFile: "/state/cmk", ledgerSigningKey: "signing" });
-    expect(savantSettings(env)).toEqual({ apiKey: "subq-key", baseUrl: "https://savant.example/v1", model: "subq-savant-test", maxRequests: "7" });
+    expect(savantSettings(env)).toEqual({ apiKey: "subq-key", baseUrl: "https://savant.example/v1", model: "subq-savant-test", api: "responses", reasoning: undefined, maxRequests: "7" });
+    expect(savantSettings({
+      CAUSEHOUND_MODEL_API_KEY: "model-key",
+      CAUSEHOUND_MODEL_BASE_URL: "https://models.example/v1/",
+      CAUSEHOUND_MODEL: "any-model",
+      SUBQ_API_KEY: "subq-key",
+      SUBQ_BASE_URL: "https://api.subq.ai/v1",
+      SUBQ_SAVANT_MODEL: "subq-savant-1.4"
+    })).toEqual({ apiKey: "model-key", baseUrl: "https://models.example/v1", model: "any-model", api: "chat", reasoning: undefined, maxRequests: undefined });
+    expect(() => savantSettings({ CAUSEHOUND_MODEL_API: "grpc" })).toThrow("CAUSEHOUND_MODEL_API must be responses or chat");
     expect(providerSettings(env)).toMatchObject({
       airGapped: true,
       scanConcurrency: "12",
@@ -272,6 +287,9 @@ describe("runtime settings", () => {
       CAUSEHOUND_SESSION_SECRET: "short"
     })).toThrow("CAUSEHOUND_SESSION_SECRET must be at least 24 characters");
     expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: secret })).not.toThrow();
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "replace-me", CAUSEHOUND_SESSION_SECRET: secret })).toThrow("CAUSEHOUND_INBOX_TOKEN must be replaced with a real secret");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: "replace-with-at-least-24-random-characters" })).toThrow("CAUSEHOUND_SESSION_SECRET must be replaced with a real secret");
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_TENANT_WEBHOOK_SECRETS: "{}" })).toThrow("Tenant webhook secrets must include at least one tenant secret");
     expect(() => validateRuntimeSettings({ CAUSEHOUND_VIEWER_TOKEN: "token", CAUSEHOUND_SESSION_SECRET: secret })).not.toThrow();
     expect(() => validateRuntimeSettings({ CAUSEHOUND_INBOX_TOKEN: "   " })).not.toThrow();
   });
@@ -298,5 +316,6 @@ describe("runtime settings", () => {
       CAUSEHOUND_NOTIFICATION_POLICY: '{"defaultAction":"notify"}',
       CAUSEHOUND_MAX_REQUESTS: "5"
     })).not.toThrow();
+    expect(() => validateRuntimeSettings({ CAUSEHOUND_MODEL_API: "grpc" })).toThrow("CAUSEHOUND_MODEL_API must be responses or chat");
   });
 });

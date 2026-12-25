@@ -10,7 +10,8 @@ function firstWorkspaceFolder() {
 }
 
 function cliPathFor(workspace) {
-  const configured = vscode.workspace.getConfiguration("causehound").get("cliPath") || "dist/cli.js";
+  const configured = String(vscode.workspace.getConfiguration("causehound").get("cliPath") || "").trim();
+  if (!configured) return "";
   return path.isAbsolute(configured) ? configured : path.join(workspace.uri.fsPath, configured);
 }
 

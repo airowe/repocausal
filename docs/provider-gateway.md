@@ -109,7 +109,7 @@ Covered by `tests/integration/execution-safety.test.ts` and `execution-gateway.t
 
 - Providers outside this machine (Expo, Revyl, GitHub Actions) refuse to run without `--allow-external`, including when selected by capability.
 - A patch or test command is rejected when the provider would ignore it.
-- `SUBQ_API_KEY` and `CAUSEHOUND_WEBHOOK_SECRET` are removed from provider processes.
+- `SUBQ_API_KEY`, `CAUSEHOUND_MODEL_API_KEY` and `CAUSEHOUND_WEBHOOK_SECRET` are removed from provider processes.
 - CircleCI `env` values and recognizable credentials are redacted from returned evidence.
 - A GitHub Actions run is watched only when `gh` returns the ID of the run it triggered.
 - A command that never ran, or timed out, is not counted as a red test.

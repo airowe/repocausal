@@ -152,6 +152,7 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       expect(merged?.occurrences).toBe(2);
       expect(merged?.events).toHaveLength(2);
       expect(merged?.title).toBe("Target incident");
+      expect(Date.parse(merged!.lastSeenAt)).toBeGreaterThanOrEqual(Date.parse(source.lastSeenAt));
       expect(await store.get(source.id, tenant)).toMatchObject({ mergedInto: target.id, status: "ignored" });
       expect(await store.merge(source.id, target.id, "alice", tenant)).toBeNull();
 
@@ -166,6 +167,9 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       expect(remaining.occurrences).toBe(1);
       expect(await store.split(target.id, ["missing-event"], "alice", tenant)).toBeNull();
       expect(await store.split("0000000000000000", [stored.events[0].id], "alice", tenant)).toBeNull();
+      const recurrence = await store.ingest(normalizeIncident("generic", { id: "source", title: "Source incident" }), { id: "source" }, tenant);
+      expect(recurrence.id).toBe(target.id);
+      expect(recurrence.mergedInto).toBeNull();
     }, 30_000);
 
 
@@ -188,7 +192,7 @@ function registerContract(name: string, createFixture: (cipher: DataCipher | nul
       const newKey = randomBytes(32);
       const fixture = await setup(new DataCipher(oldKey));
       const { tenant, store } = fixture;
-      const stored = await store.ingest(normalizeIncident("generic", { id: "encrypted-1", title: "Sensitive title", description: "Sensitive body" }), { id: "encrypted-1" }, tenant);
+      const stored = await store.ingest(normalizeIncident("generic", { id: "encrypted-1", title: "Sensitive title", description: "Sensitive body", url: "https://alerts.example/incidents/1" }), { id: "encrypted-1" }, tenant);
       const raw = await fixture.raw(stored.id);
       expect(raw).not.toContain("Sensitive title");
       expect(raw).not.toContain("Sensitive body");

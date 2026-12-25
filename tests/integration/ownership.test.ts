@@ -47,6 +47,24 @@ describe("ownership intelligence", () => {
     expect(report.notification.body).toContain("does not send notifications");
   }, 15_000);
 
+  it("ignores a CODEOWNERS symlink that leaves the repository", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-own-link-"));
+    tempDirs.push(root);
+    const repo = path.join(root, "repo");
+    await fs.mkdir(repo);
+    await git(repo, "init");
+    await git(repo, "config", "user.name", "Owner");
+    await git(repo, "config", "user.email", "owner@example.com");
+    await fs.writeFile(path.join(root, "secret-owners"), "src/* @leaked\n");
+    await fs.symlink(path.join(root, "secret-owners"), path.join(repo, "CODEOWNERS"));
+    await fs.mkdir(path.join(repo, "src"));
+    await fs.writeFile(path.join(repo, "src", "cache.ts"), "export const a = 1;\n");
+    await git(repo, "add", "src/cache.ts");
+    await git(repo, "commit", "-m", "add cache");
+    const report = await collectOwnership({ repositoryPath: repo, filePath: "src/cache.ts", startLine: 1, endLine: 1 });
+    expect(report.codeOwners).toEqual([]);
+  }, 15_000);
+
   it("rejects a path outside the repository", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-own-"));
     tempDirs.push(root);

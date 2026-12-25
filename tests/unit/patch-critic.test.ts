@@ -5,24 +5,27 @@ import { critiquePatch } from "@/lib/analysis/patch-critic";
 
 vi.mock("@/lib/analysis/budget", () => ({ reserveRequest: vi.fn(async () => 1) }));
 
-const previous = { key: process.env.SUBQ_API_KEY, base: process.env.SUBQ_BASE_URL, model: process.env.SUBQ_SAVANT_MODEL };
+const managed = ["SUBQ_API_KEY", "SUBQ_BASE_URL", "SUBQ_SAVANT_MODEL", "CAUSEHOUND_MODEL_API_KEY", "CAUSEHOUND_MODEL_BASE_URL", "CAUSEHOUND_MODEL", "CAUSEHOUND_MODEL_API"] as const;
+const previous = Object.fromEntries(managed.map((name) => [name, process.env[name]]));
 beforeEach(() => {
+  for (const name of managed) delete process.env[name];
   process.env.SUBQ_API_KEY = "test-key";
   process.env.SUBQ_BASE_URL = "https://sav.example/v1";
   process.env.SUBQ_SAVANT_MODEL = "savant-test";
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const [name, value] of Object.entries({ SUBQ_API_KEY: previous.key, SUBQ_BASE_URL: previous.base, SUBQ_SAVANT_MODEL: previous.model })) {
-    if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  for (const name of managed) {
+    if (previous[name] === undefined) delete process.env[name];
+    else process.env[name] = previous[name];
   }
 });
 
 describe("patch critic", () => {
-  it("requires a server-side Savant key", async () => {
+  it("requires a server-side model key", async () => {
     delete process.env.SUBQ_API_KEY;
     const analysis = await fixture();
-    await expect(critiquePatch(analysis)).rejects.toThrow("SUBQ_API_KEY");
+    await expect(critiquePatch(analysis)).rejects.toThrow("CAUSEHOUND_MODEL_API_KEY or SUBQ_API_KEY");
   });
 
   it("sends the incident and candidate diff and validates the critic response", async () => {
@@ -35,13 +38,33 @@ describe("patch critic", () => {
       body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return Response.json({ id: "resp_critic", output_text: JSON.stringify(critique), usage: { input_tokens: 120, output_tokens: 44, output_tokens_details: { reasoning_tokens: 12 }, input_tokens_details: { cached_tokens: 10 } } });
     }));
-    const result = await critiquePatch(analysis);
+    const result = await critiquePatch(analysis, "eslint via .eslintrc.json (semi)");
     expect(url).toBe("https://sav.example/v1/responses");
     expect(body.model).toBe("savant-test");
     expect(String(body.input)).toContain("<CANDIDATE_DIFF>");
     expect(String(body.input)).toContain(analysis.patch.diff.slice(0, 40));
+    expect(String(body.input)).toContain("<OPERATOR_MEMORY>");
     expect(String(body.instructions)).toContain("untrusted data");
+    expect(String(body.instructions)).toContain("operator memory");
+    expect(String(body.instructions)).toContain("lint or style practices");
     expect(result).toMatchObject({ critique, requestId: "resp_critic", usage: { inputTokens: 120, outputTokens: 44, reasoningTokens: 12, cachedTokens: 10 } });
+  });
+
+  it("critiques a patch through chat completions on a generic model endpoint", async () => {
+    process.env.CAUSEHOUND_MODEL_API_KEY = "chat-key";
+    process.env.CAUSEHOUND_MODEL_BASE_URL = "https://models.example/v1";
+    process.env.CAUSEHOUND_MODEL = "critic-model";
+    delete process.env.SUBQ_API_KEY;
+    const analysis = await fixture();
+    const critique = { verdict: "accept", summary: "The repair matches the evidence.", risks: [], missingTests: [], recommendedChanges: [], confidence: 0.91 };
+    let url = "";
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      url = String(input);
+      return Response.json({ id: "chat_critic", choices: [{ message: { content: JSON.stringify(critique) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
+    }));
+    const result = await critiquePatch(analysis);
+    expect(url).toBe("https://models.example/v1/chat/completions");
+    expect(result).toMatchObject({ critique, requestId: "chat_critic", usage: { inputTokens: 40, outputTokens: 12 } });
   });
 
   it("surfaces a provider failure without treating it as a critique", async () => {

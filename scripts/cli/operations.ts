@@ -3,6 +3,10 @@ import path from "node:path";
 import type { Command } from "commander";
 import { IncidentAnalysisSchema } from "../../src/lib/contracts";
 import { CausalMemory } from "../../src/lib/memory/causal-memory";
+import { OperatorMemory } from "../../src/lib/memory/operator-memory";
+import { extractCodebaseProfile, extractPracticeProfile } from "../../src/lib/memory/practice-extract";
+import { scanRepository } from "../../src/lib/ingestion/scan-repository";
+import { packRepositoryContext } from "../../src/lib/ingestion/pack-context";
 import { getJobQueue } from "../../src/lib/jobs/queue-factory";
 import { auditToMarkdown, collectAuditEntries } from "../../src/lib/audit/export";
 import { EvidenceLedger } from "../../src/lib/audit/evidence-ledger";
@@ -16,6 +20,8 @@ import type { ProviderCapability } from "../../src/lib/execution/types";
 import { backupPostgres, restorePostgres } from "../../src/lib/db/postgres-backup";
 import { PostgresCoordination } from "../../src/lib/persistence/postgres-coordination";
 import { pruneExpiredSecurityRecords } from "../../src/lib/maintenance/security-retention";
+import { getTenantPolicy } from "../../src/lib/tenants/policy";
+import { authSettings } from "../../src/lib/runtime/settings";
 
 export function registerOperationsCommands(program: Command): void {
 const mcp = program.command("mcp").description("Model Context Protocol integration");
@@ -86,13 +92,13 @@ security
     console.log(options.json ? JSON.stringify(result, null, 2) : `Pruned ${result.revokedSessions} revocation(s), ${result.rateLimits} rate-limit window(s), ${result.webhookReplays} replay key(s) and ${result.samlCache} SAML state record(s) from ${result.backend}.`);
   });
 
-const memory = program.command("memory").description("Remember and search causal incidents");
+const memory = program.command("memory").description("Remember incidents and inspect coding-practice and codebase memory");
 
 memory
   .command("remember")
   .description("Remember an incident analysis in causal memory")
   .argument("<analysis>", "incident analysis JSON")
-  .option("--tenant <tenant>", "tenant", "default")
+  .option("--tenant <tenant>", "tenant", authSettings().tenant)
   .option("--json", "print machine-readable output")
   .action(async (analysisPath: string, options: { tenant: string; json?: boolean }) => {
     const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(path.resolve(analysisPath), "utf8")));
@@ -104,13 +110,46 @@ memory
   .command("search")
   .description("Search tenant-scoped causal memory for similar incidents")
   .argument("<query>", "natural-language symptom or file hint")
-  .option("--tenant <tenant>", "tenant", "default")
+  .option("--tenant <tenant>", "tenant", authSettings().tenant)
   .option("--limit <count>", "maximum matches", "8")
   .option("--json", "print machine-readable output")
   .action(async (query: string, options: { tenant: string; limit: string; json?: boolean }) => {
     const matches = await new CausalMemory().search({ tenant: options.tenant, query, limit: Number(options.limit) });
     if (options.json) console.log(JSON.stringify(matches, null, 2));
     else for (const match of matches) console.log(`${(match.score * 100).toFixed(1)}%  ${match.caseId ?? match.id}  ${match.title}  ${match.rootCausePath}`);
+  });
+
+memory
+  .command("refresh")
+  .description("Scan a repository and store lint rules, coding practices and codebase memory")
+  .argument("<repository>", "repository directory")
+  .option("--tenant <tenant>", "tenant", authSettings().tenant)
+  .option("--json", "print machine-readable output")
+  .action(async (repository: string, options: { tenant: string; json?: boolean }) => {
+    const scan = await scanRepository(path.resolve(repository));
+    const packed = packRepositoryContext(scan, { mode: "full-context" });
+    const operator = new OperatorMemory();
+    const practice = await operator.rememberPractice(await extractPracticeProfile(scan, packed.repositoryHash), options.tenant);
+    const codebase = await operator.rememberCodebase(extractCodebaseProfile(scan, packed.repositoryHash), options.tenant);
+    const payload = { practice, codebase };
+    console.log(options.json ? JSON.stringify(payload, null, 2) : `Remembered ${practice.conventions.length} practice(s) and ${codebase.languages.length} language(s) for ${scan.name}`);
+  });
+
+memory
+  .command("show")
+  .description("Show tenant-scoped practice, codebase and outcome memory")
+  .option("--tenant <tenant>", "tenant", authSettings().tenant)
+  .option("--json", "print machine-readable output")
+  .action(async (options: { tenant: string; json?: boolean }) => {
+    const payload = await new OperatorMemory().list(options.tenant);
+    if (options.json) console.log(JSON.stringify(payload, null, 2));
+    else {
+      console.log(`Practices: ${payload.practices.length}`);
+      for (const item of payload.practices) console.log(`- ${item.repositoryName}  ${item.conventions.slice(0, 4).join("; ") || "no conventions"}`);
+      console.log(`Codebases: ${payload.codebases.length}`);
+      console.log(`Outcomes: ${payload.outcomes.length}`);
+      for (const item of payload.outcomes.slice(0, 8)) console.log(`- ${item.title}  ${item.lesson}`);
+    }
   });
 
 const mobile = program.command("mobile").description("Mobile crash analysis utilities");
@@ -259,11 +298,14 @@ environment
   .option("--test-command <command>", "trusted test command")
   .option("--allow-external", "consent to run outside this machine; the provider may receive the repository")
   .option("--json", "print machine-readable output")
-  .action(async (repository: string, options: { provider?: string; capabilities?: string; params: string; patch?: string; testCommand?: string; allowExternal?: boolean; json?: boolean }) => {
+  .action(async (repository: string, options: { provider?: string; capabilities?: string; tenant?: string; params: string; patch?: string; testCommand?: string; allowExternal?: boolean; json?: boolean }) => {
     const parameters = JSON.parse(options.params) as Record<string, string | boolean | string[] | Record<string, string>>;
+    const tenant = options.tenant?.trim() || authSettings().tenant;
+    const policy = await getTenantPolicy(tenant);
     const evidence = await createDefaultGateway().execute({
       providerId: options.provider,
       requiredCapabilities: options.capabilities ? options.capabilities.split(",").map((item) => item.trim()) as ProviderCapability[] : undefined,
+      allowedProviderIds: policy.allowedProviders,
       repositoryPath: repository,
       patch: options.patch ? await fs.readFile(options.patch, "utf8") : undefined,
       testCommand: options.testCommand,

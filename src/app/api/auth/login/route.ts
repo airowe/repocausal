@@ -4,6 +4,7 @@ import { authenticateAccessToken, createSession, SESSION_COOKIE, SESSION_TTL_SEC
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { apiErrorResponse } from "@/lib/http/api-error";
 import { checkRateLimit, clientAddress } from "@/lib/http/rate-limit";
+import { sha256 } from "@/lib/hash";
 import { isProduction } from "@/lib/runtime/settings";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "An access token is required." }, { status: 400 });
   let limited: Awaited<ReturnType<typeof checkRateLimit>>;
   try {
-    limited = await checkRateLimit(`auth-login:${clientAddress(request)}`, 8, 60_000);
+    limited = await checkRateLimit(`auth-login:${clientAddress(request)}:${sha256(body.data.token).slice(0, 16)}`, 8, 60_000);
   } catch {
     return NextResponse.json({ error: "Authentication is temporarily unavailable." }, { status: 503, headers: { "Retry-After": "1" } });
   }

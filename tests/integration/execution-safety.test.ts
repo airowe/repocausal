@@ -61,7 +61,7 @@ describe("provider readiness", () => {
   });
 
   it("does not pass application or ambient credentials to provider processes", async () => {
-    const names = ["SUBQ_API_KEY", "CAUSEHOUND_WEBHOOK_SECRET", "CAUSEHOUND_SESSION_SECRET", "CAUSEHOUND_CMK", "CAUSEHOUND_POSTGRES_URL", "GITHUB_APP_PRIVATE_KEY", "SLACK_SIGNING_SECRET", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "CUSTOM_PASSWORD"];
+    const names = ["SUBQ_API_KEY", "CAUSEHOUND_MODEL_API_KEY", "CAUSEHOUND_WEBHOOK_SECRET", "CAUSEHOUND_SESSION_SECRET", "CAUSEHOUND_CMK", "CAUSEHOUND_POSTGRES_URL", "GITHUB_APP_PRIVATE_KEY", "SLACK_SIGNING_SECRET", "GITLAB_TOKEN", "AWS_SECRET_ACCESS_KEY", "CUSTOM_PASSWORD"];
     const previous = names.map((name) => process.env[name]);
     names.forEach((name) => { process.env[name] = "sentinel-value"; });
     try {

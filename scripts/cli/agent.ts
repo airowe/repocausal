@@ -61,7 +61,7 @@ function registerHuseCommands(target: Command): void {
         drainTimeoutMs: Number(options.drainTimeoutMs),
         pollMs,
         isStopped: () => stopped,
-        isPaused: () => control.paused
+        isPaused: async () => (await getQueueControl(options.tenant)).paused
       });
       console.log(`Huse worker processed ${run.processed} job(s).`);
     });

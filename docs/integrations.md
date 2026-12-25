@@ -217,6 +217,10 @@ Incidents deduplicate by source, external ID, fingerprint, service and title. Re
 
 `src/lib/notifications/sinks.ts` provides Slack, Teams and PagerDuty Events API v2 sinks plus a parallel dispatcher. Sink URLs and routing keys come from server-only environment variables. Tests use fake HTTP and send nothing externally.
 
+## GitHub App installations
+
+`GET /api/codehost/github/repositories` is admin-only. Map installations to tenants with `CAUSEHOUND_GITHUB_INSTALLATION_TENANTS`, for example `{"123":"acme"}`. When that map is unset, only the deployment tenant may list installations. Other tenant admins receive `403`.
+
 ## Slack `/rca`
 
 Create a Slack slash command named `/rca` pointing to:
@@ -225,7 +229,7 @@ Create a Slack slash command named `/rca` pointing to:
 POST /api/integrations/slack/commands
 ```
 
-Set `SLACK_SIGNING_SECRET` from the Slack app. Optionally map Slack workspaces to tenants with `CAUSEHOUND_SLACK_TEAM_TENANTS`, for example `{"T0123":"acme"}`. Without a mapping the configured default tenant is used.
+Set `SLACK_SIGNING_SECRET` from the Slack app. Optionally map Slack workspaces to tenants with `CAUSEHOUND_SLACK_TEAM_TENANTS`, for example `{"T0123":"acme"}`. Without a mapping the configured default tenant is used. When a non-empty map is configured, unmapped workspaces are rejected.
 
 Example command:
 

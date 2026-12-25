@@ -22,9 +22,15 @@ describe("ownership command isolation", () => {
 printf '%s\\n' "$*" >> '${calls}'
 env > '${capture}'
 repo=""
-if [ "$1" = "-C" ]; then repo="$2"; shift 2; fi
-if [ "$1" = "rev-parse" ]; then printf '%s\\n' "$repo"; exit 0; fi
-if [ "$1" = "blame" ]; then exit 0; fi
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -c) shift 2 ;;
+    -C) repo="$2"; shift 2 ;;
+    rev-parse) printf '%s\\n' "$repo"; exit 0 ;;
+    blame) exit 0 ;;
+    *) shift ;;
+  esac
+done
 exit 0
 `, { mode: 0o755 });
     const previousPath = process.env.PATH;

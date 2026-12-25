@@ -4,6 +4,7 @@ import { completeOidcLogin, discoverOidc, oidcConfigFromEnv } from "@/lib/auth/o
 import { createSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import { applyTeamMap, loadTeamMap } from "@/lib/auth/team-map";
 import { apiErrorResponse } from "@/lib/http/api-error";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     const rawIdentity = await completeOidcLogin({ code, verifier, nonce, discovery, config });
     const identity = applyTeamMap(rawIdentity, await loadTeamMap());
     const session = createSession({ sub: identity.sub, role: identity.role, tenant: identity.tenant });
-    const destination = next.startsWith("/") && !next.startsWith("//") ? next : "/inbox";
+    const destination = safeInternalPath(next);
     const response = NextResponse.redirect(new URL(destination, request.url));
     response.cookies.set(SESSION_COOKIE, session, { httpOnly: true, sameSite: "lax", secure: isProduction(), path: "/", maxAge: SESSION_TTL_SECONDS });
     for (const name of ["causehound_oidc_state", "causehound_oidc_verifier", "causehound_oidc_nonce", "causehound_oidc_next"]) response.cookies.set(name, "", { path: "/", maxAge: 0 });

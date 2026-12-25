@@ -107,16 +107,20 @@ export async function completeOidcLogin(input: { code: string; verifier: string;
   const token = await tokenResponse.json() as { access_token?: string; id_token?: string };
   if (!token.access_token) throw new Error("OIDC token response did not include an access token");
   if (!token.id_token) throw new Error("OIDC token response did not include an ID token");
-  await validateOidcIdToken({ idToken: token.id_token, discovery: input.discovery, config: input.config, nonce: input.nonce, fetchImpl, now: input.now });
+  const claims = await validateOidcIdToken({ idToken: token.id_token, discovery: input.discovery, config: input.config, nonce: input.nonce, fetchImpl, now: input.now });
   const userResponse = await fetchImpl(input.discovery.userinfo_endpoint, { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10_000) });
   if (!userResponse.ok) throw new Error(`OIDC userinfo returned ${userResponse.status}`);
-  return mapOidcUser(await userResponse.json() as Record<string, unknown>, input.config);
+  const identity = mapOidcUser(await userResponse.json() as Record<string, unknown>, input.config);
+  if (typeof claims.sub !== "string" || claims.sub !== identity.sub) throw new Error("OIDC userinfo subject does not match the ID token");
+  return identity;
 }
 
 export async function validateOidcIdToken(input: { idToken: string; discovery: OidcDiscovery; config: OidcConfig; nonce: string; fetchImpl?: typeof fetch; now?: number }): Promise<Record<string, unknown>> {
   if (!input.discovery.jwks_uri) throw new Error("OIDC discovery does not provide a JWKS endpoint");
-  const [headerPart, payloadPart, signaturePart, extra] = input.idToken.split(".");
-  if (!headerPart || !payloadPart || !signaturePart || extra) throw new Error("OIDC ID token is malformed");
+  const parts = input.idToken.split(".");
+  if (parts.length !== 3) throw new Error("OIDC ID token is malformed");
+  const [headerPart, payloadPart, signaturePart] = parts;
+  if (!headerPart || !payloadPart || !signaturePart) throw new Error("OIDC ID token is malformed");
   const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8")) as { alg?: string; kid?: string };
   const claims = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8")) as Record<string, unknown>;
   if (header.alg !== "RS256" && header.alg !== "ES256") throw new Error("OIDC ID token algorithm is not supported");

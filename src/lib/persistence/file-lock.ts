@@ -51,13 +51,19 @@ async function isStale(target: string, now: () => number, staleMs: number): Prom
     if (Number.isFinite(expiresAt)) return expiresAt <= now();
   }
   try { return now() - (await fs.stat(target)).mtimeMs >= staleMs; }
-  catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT"; }
+  catch { return false; }
 }
 
 async function reclaim(target: string, token: string): Promise<void> {
+  const current = await readLock(target);
   const moved = `${target}.stale.${token}`;
   try {
     await fs.rename(target, moved);
+    const movedLock = await readLock(moved);
+    if (current?.token && movedLock?.token && current.token !== movedLock.token) {
+      await fs.rename(moved, target).catch(() => undefined);
+      return;
+    }
     await fs.unlink(moved).catch(() => undefined);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

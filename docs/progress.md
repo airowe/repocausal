@@ -1806,3 +1806,133 @@ Verification on the final tree:
 | `pnpm test:e2e` | 29 passed |
 | `pnpm build:cli` | Passed, `dist/cli.js` 408.7 kb |
 | `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; RC-06 through RC-08 skipped for missing live cache |
+
+## Production-hardening swarm, December 24, 2026
+
+- Ran a six-slice production swarm against `7c9a41be78828620942f4dab3b552d7e35cc1c84`. Every slice recorded that SHA and returned ISSUES. No worker dropped.
+- Closed first-launch highs that could be fixed locally: session tokens with a trailing `.` no longer bypass revocation; `/api/analyze` and `/api/analyze/stream` require a responder or admin session in addition to loopback and `CAUSEHOUND_ROOT`; intake redaction is bounded before regex work; webhook, crash and Slack replay keys are forgotten after a failed delivery; Slack `repo:` / `service:` parsing treats whitespace as the delimiter; PostgreSQL decrypts customer-managed documents before schema validation and locks rows during key rotation; merged incidents keep `lastSeenAt` and recurrences follow `mergedInto`; Huse workers re-read pause state; documented placeholder secrets fail closed; invalid region JSON no longer crashes liveness; Helm writes team-map and tenant-policy files under the writable `.causehound` volume and recreates single-replica RWO pods; published offline replay now requires five full-context runs at 100% root-cause accuracy and patch applicability.
+- Also closed related mediums: credential-scoped intake rate limits, constant-time metrics bearer comparison, OIDC userinfo subject match, open-redirect hardening, air-gap `true`/`yes`/`on`, empty tenant webhook secrets, larger mobile source-map reads, Playwright `forbidOnly` in CI, CI on `v*` tags, and the Trivy action tag.
+- Left owner-gated or larger items open: execution sandboxing, live Savant, GitHub App, live IdP, device clouds, managed PITR, GHCR tag publication, and the remaining multi-tenant SSO team-map assignment policy.
+- Did not make live Savant calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 522 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |
+
+## Remaining production-hardening pass, December 24, 2026
+
+- Closed remaining locally fixable swarm highs that did not need credentials, live Savant or publication: isolated test checkouts no longer symlink host `node_modules`; test commands inherit `GIT_CEILING_DIRECTORIES`; crashed before-commands no longer count as a failing regression; `huse env run` applies the tenant provider allowlist; CODEOWNERS reads stay inside the repository; live Savant analysis and GitHub/GitLab publication fail closed in air-gapped mode; tenant-admin team maps no longer reassign users who already belong to another tenant; unmapped Slack workspaces are rejected when a team map is configured; GitHub App repository listing is tenant-scoped; SAML ACS requires a started login; file-store key rotation re-reads each incident under its lock; the runtime image includes `git`; the release workflow now verifies typecheck, lint, tests and build before publishing.
+- Left larger or owner-gated items open: a kernel sandbox for `env redgreen`, shipping the CLI and Huse worker in the runtime image, live Savant, a real GitHub App installation, a live IdP, device clouds, managed PITR, GHCR tag publication, and VoiceOver.
+- Did not make live Savant calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 528 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+
+## Continued production-hardening pass, December 24, 2026
+
+- Closed another batch of locally fixable swarm findings: ownership Git runs with system/global config disabled, fsmonitor and hooks off, and a worktree that must stay inside the authorized repository; isolated checkouts copy when `.causehound/environments` sits inside the source tree; OCI patch apply uses `GIT_CEILING_DIRECTORIES` and air-gapped mode forces container network `none` while skipping external provider probes; Huse reclaim stops at `maxAttempts` and dead-letters exhausted jobs; succeeded approval jobs survive retention prune; Huse workers keep polling after a thrown `runOnce`; file-store export, delete and key rotation page past the 10,000-incident list cap and rotation rewrites tenant archives; PostgreSQL encrypts assignee and related identity fields; quarantined artifacts encrypt when a customer-managed key is set; backup checksums stream and restore uses `--single-transaction`; missing regional PostgreSQL URLs fail closed and readiness probes them; login rate limits include a token hash; logout POST checks origin; debug-artifact listing is rate-limited; redaction covers GitHub OAuth tokens; generic webhook timestamps outside the replay window are rejected; the default replay TTL is 24 hours; cached model output is hash-bound when a hash is present; the VS Code extension requires an explicit CLI path; BrowserStack artifact downloads stay on allowlisted HTTPS hosts; Helm treats only a literal `true` as permission for multiple replicas; published replay writes `latest.json` only after the completeness gates; Huse `--analysis` accepts a directory of per-incident JSON files.
+- Left larger or owner-gated items open: a kernel sandbox for `env redgreen`, shipping the CLI and Huse worker in the runtime image, live Savant, a real GitHub App installation, a live IdP, device clouds, managed PITR, GHCR tag publication, and VoiceOver.
+- Did not make live Savant calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 533 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |
+
+## Model-agnostic analysis and critic, December 24, 2026
+
+- Diagnosis, directory reports and the optional independent patch critic now use one structured client that can call any OpenAI-compatible provider. `CAUSEHOUND_MODEL_API_KEY`, `CAUSEHOUND_MODEL_BASE_URL`, `CAUSEHOUND_MODEL` and `CAUSEHOUND_MODEL_API` select the provider. Blank generic values keep the SubQ Savant aliases and the default Responses transport.
+- A non-SubQ generic base URL uses chat completions unless `CAUSEHOUND_MODEL_API` forces Responses. Generic providers try strict JSON Schema first, then `json_object`, then prompt-only JSON. Responses and chat payloads are both parsed, including fenced JSON. Both model keys are redacted from packed text and kept out of provider/verifier child environments.
+- Quality gates after generation stay model-independent: citation verification, isolated patch apply, optional operator red/green, local autonomous review, optional independent critic, publication preview, and human approval.
+- Did not make live model calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 537 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+
+## Operator memory and analysis recall, December 24, 2026
+
+- Causehound now builds tenant-scoped operator memory from each local scan: lint rules, format and test conventions, package manager, and a codebase profile. Causal memory already stored prior incidents; analysis now recalls similar incidents and prior repair outcomes before a live request.
+- The recalled block is injected as untrusted `<OPERATOR_MEMORY>` into incident analysis, directory reports and the optional patch critic. After analysis and local review, the incident and verification outcome are written back so later repairs can use what passed and what failed. Cache keys include the current practice and codebase digests. Published benchmark replay leaves memory off so pinned keys stay stable.
+- Operators can refresh and inspect the store with `huse memory refresh` and `huse memory show`. MCP exposes `get_operator_memory`. Tenant export and deletion include the operator-memory records. This is an operational learning loop toward RSI, stored on the local filesystem beside causal memory.
+- Did not make live model calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 543 passed, 8 skipped |
+| `pnpm test:coverage` | Passed; 88.7% statements, 77.63% branches, 91.63% functions, 95.1% lines |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |
+
+## Tenant-scoped operator memory experiments, December 24, 2026
+
+- Prototyped the memory choices against local scans, lint and format files, lockfiles, source samples, demo analyses, isolated verification, local review records, and the published offline replay cache. Config-only extraction scored 39/60, sampled-source style scored 50/60, and the combination scored 58/60. The remaining misses were RC-05 test detection, because the scanner classifies `test/schema-contract-drift.test.ts` as schema, and a secret fixture whose quoted GitHub token disappeared after redaction.
+- A full memory dump was 2,092 characters and listed five similar incidents. A keyword slice stayed at 2,042 characters and still listed five incidents. A hybrid block that always keeps current-repo practices, the codebase profile and this-repo outcomes, then retrieves similar incidents, was 361 characters and kept style.
+- Including prior outcomes in the cache digest would change the key after analysis. Practice and codebase digests stayed stable after outcomes. Published replay with memory disabled hit 15/15. Memory-on offline replay missed the published RC-01 full-context cache.
+- Exact bug reports self-retrieved 5/5 with cosine, keyword overlap and `textSimilarity`. Paraphrases retrieved 4/5 with cosine and 5/5 with keyword overlap and `textSimilarity` when the stored record included the bug report. Stored title, summary and path alone dropped `textSimilarity` to 4/5 because the RC-02 paraphrase ranked RC-05.
+- Held-out demo scores with memory off were RC-01 0.888, RC-02 0.912, RC-03 0.914, RC-04 0.914 and RC-05 0.925, all with root-cause accuracy 1, applicable patches and passing red-to-green verification. Offline replay cannot change those scores with memory on, because the cached analysis is returned unchanged.
+- Tenant isolation kept acme on RC-01 and beta on RC-02. README and source secrets were stored and recalled as `[REDACTED]`. A failed verification changed the next lesson to the failed red-to-green result. A later local reject changed the next lesson to the reject. Injected config and README text stayed in the untrusted memory input and did not enter the analysis instructions.
+- Implemented the winning design: config plus sampled extraction with path-based test detection; hybrid recall; `textSimilarity` over redacted stored bug reports; cache digest from practice and codebase only; published replay with memory off; the same memory block for the patch critic. Left for a later decision: UI default, retention of rejected human reviews as negative examples, tenant-memory lifetime, operator preference overrides, and self-modifying prompts or code.
+- Did not make live model calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 545 passed, 8 skipped |
+| `pnpm test:coverage` | Passed; 88.69% statements, 77.6% branches, 91.64% functions, 95.1% lines |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |
+
+## Operator-memory swarm finalize, December 24, 2026
+
+- An independent six-slice swarm verified HEAD `7c9a41be78828620942f4dab3b552d7e35cc1c84` plus the uncommitted tree. Every slice returned `ISSUES`. Worker model `claude-sonnet-5-5` was unavailable, so the slices ran on Claude Sonnet 5.6. No workers dropped out.
+- Closed the proven memory-loop defects that were still present: published and CLI/web offline replay now fall back to the memory-off cache key; cache replay keeps stronger verification and reject lessons; red-to-green lessons require a true failing-before/passing-after result; `not-run` and `patch-invalid` have their own lessons; memory text cannot close `<OPERATOR_MEMORY>` or inject extra lines; web analyze routes use the session tenant; directory cache records are tenant-scoped; causal vectors and stored identifiers are redacted; CLI memory commands default to the process tenant; extraction no longer invents `npm`, reads YAML Prettier, `packageManager`, `uv.lock`, `poetry.lock`, JSONC configs, root format files, flake8 and `package.json` eslint/prettier keys, and detects test runners from scripts then imports; similar incidents are de-duplicated; outcomes survive an edit when the repository name is unique in the tenant; the 6,000-character cap keeps prior outcomes; a corrupt or unwritable memory store no longer drops a completed analysis or blocks offline replay; `huse review` and MCP `review_incident` write the local review back; file-lock reclaim no longer treats a missing lock as stale.
+- Left reserved product choices undecided: UI memory default, retention of rejected human reviews, tenant-memory TTL, operator preference overrides, and self-modifying prompts or code. Operator memory remains a filesystem store. Benchmark folders that all share the name `repo` still key outcomes by tree hash when more than one hash exists for that name.
+- Did not make live model calls, publish, open pull requests, or run GitHub Actions. The sanitized ledger remains 39 entries. Restored `data/benchmark-results/latest.json` after the published offline replay.
+
+Verification on the final tree:
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 551 passed, 8 skipped |
+| `pnpm test:coverage` | Passed; 88.71% statements, 77.87% branches, 91.76% functions, 95.15% lines |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |

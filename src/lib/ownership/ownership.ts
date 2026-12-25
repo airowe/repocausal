@@ -59,7 +59,8 @@ export async function collectOwnership(input: {
   if (!isPathInside(repository, target)) throw new Error("File is outside the repository");
   const stat = await fs.stat(target);
   if (!stat.isFile()) throw new Error("Target is not a regular file");
-  const root = (await git(repository, ["rev-parse", "--show-toplevel"])).trim();
+  const root = await fs.realpath((await git(repository, ["rev-parse", "--show-toplevel"])).trim());
+  if (root !== repository && !isPathInside(repository, root)) throw new Error("Git worktree is outside the authorized repository");
   const filePath = path.relative(root, target).split(path.sep).join("/");
   if (!filePath || filePath.startsWith("..")) throw new Error("File is outside the git worktree");
 
@@ -116,7 +117,13 @@ async function readCodeOwners(root: string): Promise<CodeOwnerEntry[]> {
   const candidates = ["CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"];
   for (const candidate of candidates) {
     let content = "";
-    try { content = await fs.readFile(path.join(root, candidate), "utf8"); } catch { continue; }
+    try {
+      const resolved = await fs.realpath(path.join(root, candidate));
+      if (!isPathInside(root, resolved)) continue;
+      const stat = await fs.stat(resolved);
+      if (!stat.isFile()) continue;
+      content = await fs.readFile(resolved, "utf8");
+    } catch { continue; }
     const rules: CodeOwnerEntry[] = [];
     content.split("\n").forEach((raw, index) => {
       const line = raw.replace(/#.*$/, "").trim();
@@ -181,7 +188,18 @@ function buildNotification(input: { incidentTitle?: string }, file: string, owne
 }
 
 async function git(cwd: string, args: string[]): Promise<string> {
-  const result = await nodeCommandRunner.run("git", ["-C", cwd, ...args], { cwd, timeoutMs: 20_000, maxBuffer: 8_000_000, env: { GIT_TERMINAL_PROMPT: "0" } });
+  const result = await nodeCommandRunner.run("git", ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", cwd, ...args], {
+    cwd,
+    timeoutMs: 20_000,
+    maxBuffer: 8_000_000,
+    env: {
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+      GIT_OPTIONAL_LOCKS: "0"
+    }
+  });
   if (result.exitCode !== 0) throw new Error(`git ${args[0] ?? ""} failed: ${result.stderr.slice(0, 500)}`);
   return result.stdout;
 }

@@ -67,6 +67,8 @@ describe("health routes", () => {
     const body = await response.json();
     expect(response.status).toBe(503);
     expect(body.checks.find((check: { name: string }) => check.name === "configuration").status).toBe("error");
+    expect((await GET()).status).toBe(200);
+    expect((await (await GET()).json()).region).toBe("invalid");
   });
 
   it("reports invalid webhook tenant secrets as a configuration error", async () => {

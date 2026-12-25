@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { StoredIncidentSchema, type IncidentSignal, type IncidentSource, type IncidentStatus, type StoredIncident } from "./types";
 import { DataCipher } from "@/lib/security/data-cipher";
@@ -142,8 +143,16 @@ export class IncidentInbox implements IncidentStore {
     const scopedExisting = await readIncident(path.join(incidentsDir, `${tenantId}.json`), this.cipher);
     const legacy = scopedExisting ? null : await readIncident(path.join(incidentsDir, `${incidentIdForDedupeKey(legacyDedupeKey)}.json`), this.cipher);
     const compatibleLegacy = legacy?.tenant === tenant ? legacy : null;
-    const dedupeKey = scopedExisting?.dedupeKey ?? compatibleLegacy?.dedupeKey ?? tenantDedupeKey;
-    const id = scopedExisting?.id ?? compatibleLegacy?.id ?? tenantId;
+    let existingMatch = scopedExisting ?? compatibleLegacy;
+    const seen = new Set<string>();
+    while (existingMatch?.mergedInto && seen.size < 8 && !seen.has(existingMatch.id)) {
+      seen.add(existingMatch.id);
+      const target = await readIncident(path.join(incidentsDir, `${existingMatch.mergedInto}.json`), this.cipher);
+      if (!target || target.tenant !== tenant) break;
+      existingMatch = target;
+    }
+    const dedupeKey = existingMatch?.dedupeKey ?? tenantDedupeKey;
+    const id = existingMatch?.id ?? tenantId;
     const file = path.join(incidentsDir, `${id}.json`);
     const release = await acquireFileLock(`${file}.lock`);
     try {
@@ -391,7 +400,7 @@ export class IncidentInbox implements IncidentStore {
   }
 
   async exportTenant(tenant: string): Promise<StoredIncident[]> {
-    return this.list(10_000, { includeMerged: true, tenant });
+    return this.listAll({ includeMerged: true, tenant });
   }
 
   async deleteTenant(tenant: string, actor: string): Promise<{ deleted: number; archivePath: string | null }> {
@@ -413,11 +422,41 @@ export class IncidentInbox implements IncidentStore {
 
   async rotateEncryption(tenant?: string): Promise<number> {
     if (!this.cipher) throw new Error("Customer-managed key is not configured");
-    const incidents = await this.list(10_000, { includeMerged: true, tenant });
+    const incidents = await this.listAll({ includeMerged: true, tenant });
+    let rotated = 0;
     for (const incident of incidents) {
-      await writePrivateJson(path.join(this.root, "incidents", `${incident.id}.json`), incident, this.cipher);
+      const file = path.join(this.root, "incidents", `${incident.id}.json`);
+      const release = await acquireFileLock(`${file}.lock`);
+      try {
+        const current = await readIncident(file, this.cipher);
+        if (!current || (tenant && current.tenant !== tenant)) continue;
+        await writePrivateJson(file, StoredIncidentSchema.parse(current), this.cipher);
+        rotated += 1;
+      } finally {
+        await release();
+      }
     }
-    return incidents.length;
+    const archiveDir = path.join(this.root, "tenant-archives");
+    for (const name of await fs.readdir(archiveDir).catch(() => [] as string[])) {
+      if (!name.endsWith(".json")) continue;
+      const target = path.join(archiveDir, name);
+      const release = await acquireFileLock(`${target}.lock`);
+      try {
+        const bundle = await this.readArchive(target);
+        if (tenant && bundle.tenant !== tenant) continue;
+        if (!bundle.tenant || !bundle.exportedAt || !Array.isArray(bundle.incidents)) continue;
+        await this.writeArchive(target, { tenant: bundle.tenant, exportedAt: bundle.exportedAt, incidents: bundle.incidents.map((incident) => StoredIncidentSchema.parse(incident)) });
+        rotated += 1;
+      } finally {
+        await release();
+      }
+    }
+    return rotated;
+  }
+
+  private async listAll(options: { includeMerged?: boolean; tenant?: string }): Promise<StoredIncident[]> {
+    const total = await this.count(options);
+    return total ? this.list(total, options) : [];
   }
 
   async listTenantArchives(tenant: string): Promise<TenantArchiveSummary[]> {
@@ -564,7 +603,7 @@ async function readIncident(file: string, cipher: DataCipher | null): Promise<St
 }
 
 async function writePrivateJson(file: string, value: unknown, cipher: DataCipher | null): Promise<void> {
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   const serialized = JSON.stringify(value, null, 2);
   const content = cipher ? cipher.encrypt(serialized, path.basename(file)) : serialized;
   await fs.writeFile(temp, `${content}\n`, { mode: 0o600 });

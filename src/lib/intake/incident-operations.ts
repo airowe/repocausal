@@ -141,6 +141,7 @@ export function mergeIncidents(target: StoredIncident, source: StoredIncident, a
       tags: { ...target.tags, ...source.tags },
       links: dedupeLinks([...target.links, ...source.links]),
       escalations: [...target.escalations, ...source.escalations].slice(-100),
+      lastSeenAt: [target.lastSeenAt, source.lastSeenAt, at].sort().at(-1) ?? at,
       statusHistory: [...target.statusHistory, { status: target.status, at, by: `${actor} merged ${source.id}` }]
     },
     source: {

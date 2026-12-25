@@ -31,5 +31,5 @@ export async function reserveRequest(root = process.cwd()) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
   }
-  throw Error(`Configured limit of ${ceiling} Savant attempts reached`);
+  throw Error(`Configured limit of ${ceiling} model attempts reached`);
 }

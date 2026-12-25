@@ -2,6 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { IncidentAnalysis } from "@/lib/contracts";
+import { redactSecrets } from "@/lib/ingestion/redact";
+import { textSimilarity } from "@/lib/benchmark/scoring";
 import { sha256 } from "@/lib/hash";
 import { PostgresCoordination } from "@/lib/persistence/postgres-coordination";
 import { authSettings, storageSettings } from "@/lib/runtime/settings";
@@ -15,6 +17,7 @@ const EntrySchema = z.object({
   title: z.string(),
   rootCausePath: z.string(),
   summary: z.string(),
+  bugReport: z.string().optional().default(""),
   evidencePaths: z.array(z.string()),
   vector: z.record(z.string(), z.number())
 });
@@ -39,12 +42,13 @@ export class CausalMemory {
       id,
       tenant,
       rememberedAt: new Date().toISOString(),
-      caseId: analysis.caseId,
-      title: analysis.title,
-      rootCausePath: analysis.rootCause.filePath,
-      summary: analysis.summary,
-      evidencePaths: [...new Set(analysis.evidence.map((item) => item.filePath))],
-      vector: vector([analysis.title, analysis.summary, analysis.rootCause.title, analysis.rootCause.explanation, ...analysis.evidence.map((item) => item.claim)].join(" "))
+      caseId: analysis.caseId ? redactSecrets(analysis.caseId).content : null,
+      title: redactSecrets(analysis.title).content,
+      rootCausePath: redactSecrets(analysis.rootCause.filePath).content,
+      summary: redactSecrets(analysis.summary).content,
+      bugReport: redactSecrets(analysis.bugReport).content,
+      evidencePaths: [...new Set(analysis.evidence.map((item) => redactSecrets(item.filePath).content))],
+      vector: vector(redactSecrets([analysis.title, analysis.summary, analysis.rootCause.title, analysis.rootCause.explanation, analysis.bugReport, ...analysis.evidence.map((item) => item.claim)].join(" ")).content)
     };
     const postgres = await this.postgres();
     if (postgres) {
@@ -75,9 +79,8 @@ export class CausalMemory {
   }
 
   async search(input: { tenant: string; query: string; limit?: number }): Promise<CausalMemoryMatch[]> {
-    const query = vector(input.query);
     return (await this.tenantEntries(input.tenant))
-      .map((entry) => ({ ...entry, score: cosine(query, entry.vector) }))
+      .map((entry) => ({ ...entry, score: textSimilarity(input.query, storedIncidentText(entry)) }))
       .filter((entry) => entry.score > 0)
       .sort((left, right) => right.score - left.score || right.rememberedAt.localeCompare(left.rememberedAt))
       .slice(0, Math.max(1, Math.min(50, input.limit ?? 8)));
@@ -137,6 +140,10 @@ export class CausalMemory {
   }
 }
 
+export function storedIncidentText(entry: Pick<CausalMemoryEntry, "title" | "summary" | "bugReport" | "rootCausePath">): string {
+  return [entry.title, entry.summary, entry.bugReport ?? "", entry.rootCausePath].join(" ");
+}
+
 function vector(text: string): Record<string, number> {
   const stop = new Set(["the", "and", "that", "this", "with", "from", "when", "then", "into", "have", "for", "but", "not", "are", "was", "were", "its", "our", "their"]);
   const values: Record<string, number> = {};
@@ -144,16 +151,4 @@ function vector(text: string): Record<string, number> {
     if (!stop.has(token)) values[token] = (values[token] ?? 0) + 1;
   }
   return values;
-}
-
-function cosine(left: Record<string, number>, right: Record<string, number>): number {
-  let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-  for (const [key, value] of Object.entries(left)) {
-    leftNorm += value * value;
-    if (right[key]) dot += value * right[key];
-  }
-  for (const value of Object.values(right)) rightNorm += value * value;
-  return leftNorm && rightNorm ? dot / Math.sqrt(leftNorm * rightNorm) : 0;
 }

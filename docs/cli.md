@@ -37,7 +37,7 @@ The `huse` command group is also available as the compatibility alias `commander
 | Command | Purpose |
 | --- | --- |
 | `huse run <incidentId> --analysis <file> [--tenant <tenant>]` | Start and advance a durable Huse investigation. |
-| `huse worker --analysis <file> [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. |
+| `huse worker --analysis <file-or-dir> [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. A directory loads `<incidentId>.json` for each job. |
 | `huse approve <incidentId> [--tenant <tenant>]` | Approve a job waiting at the publication gate. |
 
 The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication. Administrators can also queue jobs from `/admin` or from an inbox incident with **Start Huse**. The web action enqueues the job; run the worker separately (`huse worker --analysis <file>`) to process it.
@@ -55,11 +55,14 @@ The worker uses the tenant policy’s concurrency cap and requires an explicit a
 | `huse audit export [--tenant <tenant>] [--json] [--out <file>]` | Export incident status, retention deletion and ledger records. |
 | `huse audit prune --days <count>` | Remove the oldest contiguous evidence-ledger prefix older than the retention window and write a verifying checkpoint. |
 | `huse memory remember/search ...` | Manage tenant-scoped causal memory. |
+| `huse memory refresh <repository>` | Store lint rules, coding practices and codebase memory from a local scan. |
+| `huse memory show` | Print tenant-scoped practice, codebase and repair-outcome memory. |
 | `huse postgres backup/restore/prune` | Back up, restore or prune optional PostgreSQL state. |
 | `huse mobile ...` | Run native symbolication and quarantine maintenance. |
 
 ## Boundaries
 
-- Live analysis sends repository context to SubQ and requires `--authorize` unless replayed from cache. Never place `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
-- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox.
+- Live analysis sends repository context and, unless memory is disabled programmatically, the tenant's operator-memory block to the configured model provider and requires `--authorize` unless replayed from cache. Offline replay first tries the memory-on cache key, then the published memory-off key. Never place `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
+- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox. The isolated checkout does not receive a host `node_modules` link; put the runner on `PATH` or use an absolute command.
+- `huse env run` applies the tenant provider allowlist. `--tenant` selects the tenant; the process tenant is used when it is omitted.
 - `audit prune` removes a leading prefix of the hash chain and records the last pruned sequence and hash in a checkpoint. It refuses to prune an invalid chain so the remaining suffix remains verifiable.

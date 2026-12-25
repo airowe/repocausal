@@ -69,7 +69,7 @@ describe("worker kill recovery", () => {
   it("reclaims an abandoned lease after a worker is killed with SIGKILL", async () => {
     const root = await tempRoot("causehound-chaos-kill-");
     const queue = new FileJobQueue(root);
-    const result = await runWorkerKill({ queue, backend: "file", target: root, tenant: "acme", leaseMs: 400 });
+    const result = await runWorkerKill({ queue, backend: "file", target: root, tenant: "acme", leaseMs: 1_500 });
     expect(result.victimSignal).toBe("SIGKILL");
     expect(result.claimBlockedBeforeExpiry).toBe(true);
     expect(result.attemptsAfterReclaim).toBe(2);

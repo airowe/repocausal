@@ -55,8 +55,8 @@
       "properties": {
         "causehound.cliPath": {
           "type": "string",
-          "default": "dist/cli.js",
-          "description": "Path to the built Causehound CLI (dist/cli.js). Relative paths resolve from the first workspace folder."
+          "default": "",
+          "description": "Absolute path to the built Causehound CLI (dist/cli.js). Required; relative paths resolve from the first workspace folder."
         },
         "causehound.serverUrl": {
           "type": "string",

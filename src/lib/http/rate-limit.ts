@@ -58,11 +58,23 @@ class PostgresRateLimiter implements RateLimiter {
   }
 }
 
-export async function enforceRateLimit(request: Request, scope: string): Promise<Response | null> {
+export function intakeCredentialBucket(request: Request): string {
+  const material = [
+    request.headers.get("authorization"),
+    request.headers.get("x-hub-signature-256"),
+    request.headers.get("sentry-hook-signature"),
+    request.headers.get("x-causehound-signature"),
+    request.headers.get("x-causehound-secret"),
+    request.headers.get("x-slack-signature")
+  ].filter(Boolean).join("|") || "anonymous";
+  return sha256(material).slice(0, 16);
+}
+
+export async function enforceRateLimit(request: Request, scope: string, bucket?: string): Promise<Response | null> {
   let result: RateLimitResult;
   try {
     const limit = resolvedRateLimitPerMinute();
-    result = await checkRateLimit(`${scope}:${clientAddress(request)}`, limit, 60_000);
+    result = await checkRateLimit(`${scope}:${clientAddress(request)}${bucket ? `:${bucket}` : ""}`, limit, 60_000);
   } catch {
     return rateLimitUnavailable();
   }

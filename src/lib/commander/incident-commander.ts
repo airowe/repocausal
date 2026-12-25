@@ -68,7 +68,7 @@ export class IncidentCommander {
   async approve(incidentId: string, actor: string, tenant: string): Promise<JobRecord | null> {
     const jobs = await this.queue.listByIncident({ tenant, incidentId });
     const existing = jobs.find((job) => {
-      try { const payload = PayloadSchema.parse(job.payload); return payload.stage === "publishing" && ["queued", "running"].includes(job.status); }
+      try { const payload = PayloadSchema.parse(job.payload); return payload.stage === "publishing" && job.status !== "dead"; }
       catch { return false; }
     });
     if (existing) return existing;

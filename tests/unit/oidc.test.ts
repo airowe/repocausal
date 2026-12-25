@@ -68,6 +68,11 @@ describe("OIDC SSO", () => {
     expect(identity).toMatchObject({ sub: "u1", role: "admin", tenant: "acme" });
     const jwksFetch = fetchImpl;
     await expect(validateOidcIdToken({ idToken: signedIdToken("wrong"), discovery, config, nonce: "nonce", fetchImpl: jwksFetch })).rejects.toThrow("nonce");
+    const mismatched = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url) === discovery.userinfo_endpoint) return Response.json({ sub: "other", groups: ["causehound-admins"], organization: "acme" });
+      return fetchImpl(url, init);
+    }) as unknown as typeof fetch;
+    await expect(completeOidcLogin({ code: "code", verifier: "verifier", nonce: "nonce", discovery, config, fetchImpl: mismatched })).rejects.toThrow("subject");
     await expect(validateOidcIdToken({ idToken: signedIdToken("nonce", { aud: "other" }), discovery, config, nonce: "nonce", fetchImpl: jwksFetch })).rejects.toThrow("audience");
   });
 });

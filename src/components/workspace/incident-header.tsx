@@ -89,7 +89,7 @@ function ProvenanceBadge({ analysis }: { analysis: IncidentAnalysis }) {
     return <Badge variant="amber" className="shrink-0"><AlertTriangle className="size-2.5" /> synthetic fixture</Badge>;
   }
   if (analysis.provenance.mode === "cached") {
-    return <Badge variant="cyan" className="shrink-0"><CheckCircle2 className="size-2.5" /> cached Savant</Badge>;
+    return <Badge variant="cyan" className="shrink-0"><CheckCircle2 className="size-2.5" /> cached analysis</Badge>;
   }
-  return <Badge variant="green" className="shrink-0"><CheckCircle2 className="size-2.5" /> live Savant</Badge>;
+  return <Badge variant="green" className="shrink-0"><CheckCircle2 className="size-2.5" /> live analysis</Badge>;
 }

@@ -44,7 +44,7 @@ export function runtimeConfig(env: RuntimeEnvironment = runtimeEnvironment()): R
     postgresUrl: nonEmpty(env.CAUSEHOUND_POSTGRES_URL),
     inboxDir: nonEmpty(env.CAUSEHOUND_INBOX_DIR),
     analysisCacheDir: nonEmpty(env.CAUSEHOUND_ANALYSIS_CACHE_DIR),
-    airGapped: env.CAUSEHOUND_AIR_GAPPED === "1",
+    airGapped: isEnabledFlag(env.CAUSEHOUND_AIR_GAPPED),
     hostname: nonEmpty(env.HOSTNAME) ?? "local",
     postgres: {
       poolSize: positiveSetting(env.CAUSEHOUND_POSTGRES_POOL_SIZE, 10),
@@ -66,4 +66,8 @@ function parseJson(value: string | undefined, fallback: unknown): unknown {
 function nonEmpty(value: string | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+export function isEnabledFlag(value: string | undefined): boolean {
+  return ["1", "true", "yes", "on"].includes((value ?? "").trim().toLowerCase());
 }

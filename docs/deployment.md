@@ -6,7 +6,8 @@ The first supported launch profile is **single replica, self-hosted, token authe
 
 - Configure `CAUSEHOUND_INBOX_TOKEN` for admin access and optionally `CAUSEHOUND_VIEWER_TOKEN` for read-only access.
 - Keep `CAUSEHOUND_SESSION_SECRET` at least 24 characters and inject it from a secret manager.
-- Filesystem mode stores state under `/app/.causehound`. Optional PostgreSQL is enabled with `CAUSEHOUND_POSTGRES_URL`.
+- Filesystem mode stores state under `/app/.causehound`, including tenant policies and the team map. Optional PostgreSQL is enabled with `CAUSEHOUND_POSTGRES_URL`.
+- Local `/api/analyze` and `/api/analyze/stream` require loopback, `CAUSEHOUND_ROOT`, and a responder or admin session.
 - OIDC/SAML, multiple replicas, autoscaling and shared CLI test-environment state are post-launch capabilities and are not first-launch claims.
 - Keep the Helm replica guard enabled. Do not set `replicaSafety.allowUnsafeMultiReplica=true` for the supported first-launch profile.
 
@@ -24,7 +25,7 @@ docker run --rm -p 3000:3000 \
   causehound:local
 ```
 
-The container runs as non-root UID/GID `1000:1000` (`node`). Mount persistent storage at `/app/.causehound` for inbox records, evidence and quarantine.
+The container runs as non-root UID/GID `1000:1000` (`node`). The runtime image includes `git` for ownership, patch apply and local checkouts. Mount persistent storage at `/app/.causehound` for inbox records, evidence and quarantine.
 
 For a read-only root filesystem, writable tmpfs mounts must be owned by UID/GID 1000 or readiness fails:
 
@@ -47,9 +48,9 @@ Create the runtime Secret outside the chart so credentials never enter values or
 
 ```bash
 kubectl create secret generic causehound-secrets \
-  --from-literal=CAUSEHOUND_INBOX_TOKEN='replace-me' \
-  --from-literal=CAUSEHOUND_SESSION_SECRET='replace-with-at-least-24-random-characters' \
-  --from-literal=CAUSEHOUND_WEBHOOK_SECRET='replace-me'
+  --from-literal=CAUSEHOUND_INBOX_TOKEN="$(openssl rand -hex 24)" \
+  --from-literal=CAUSEHOUND_SESSION_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=CAUSEHOUND_WEBHOOK_SECRET="$(openssl rand -hex 24)"
 ```
 
 Install with the default hardened security context and persistent state.
@@ -71,7 +72,7 @@ Then open `http://localhost:3000` and sign in through `/login`.
 
 ### Air-gapped mode
 
-Set `CAUSEHOUND_AIR_GAPPED=1` to disable external execution providers and notification sinks.
+Set `CAUSEHOUND_AIR_GAPPED=1` to disable external execution providers, notification sinks, live model analysis, and GitHub App repository listing. Cached and offline replay remain available.
 
 ```bash
 helm upgrade --install causehound deploy/helm/causehound \
@@ -83,7 +84,7 @@ Local checkout and local container providers remain available. A container image
 
 ### High availability
 
-The chart defaults to one replica, which is the supported first-launch topology. When `CAUSEHOUND_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the Savant request budget use PostgreSQL. CLI-only test environments still use the mounted filesystem.
+The chart defaults to one replica, which is the supported first-launch topology. When `CAUSEHOUND_POSTGRES_URL` is configured, incidents, Huse jobs, revoked sessions, rate-limit windows, webhook replay keys, queue control, the evidence ledger, causal memory, SAML request state, team mapping, tenant policy, the analysis cache, quarantined artifacts and the model request budget use PostgreSQL. Operator memory stays on the filesystem at `.causehound/memory/operator-memory.json` unless `CAUSEHOUND_OPERATOR_MEMORY_FILE` overrides it, so multi-replica deployments need a shared volume for that file. CLI-only test environments still use the mounted filesystem.
 
 Do not raise `replicaCount` or enable autoscaling until every shared-state component is backed by a multi-instance-safe service, or the volume is a real shared POSIX filesystem and that deployment has been tested. The default ReadWriteOnce volume cannot support zone-spread replicas safely, and independent `emptyDir` volumes would split session revocation, replay protection and rate limits per pod.
 
@@ -215,7 +216,7 @@ The live PostgreSQL tests are opt-in through `CAUSEHOUND_TEST_POSTGRES_URL`. Fak
 
 ## Tenant data controls
 
-Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, attributable ledger entries, team mapping, tenant policy, Huse jobs, queue control and tenant-attributed analysis cache records. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator runs `huse audit prune --days <count>` under its audit-retention policy. Legacy analysis cache records without tenant attribution are left untouched rather than guessed.
+Administrators can export a per-store tenant bundle from `/admin`. Deletion requires typing the exact tenant name. The bundle covers incidents, quarantined artifacts, causal memory, operator memory, attributable ledger entries, team mapping, tenant policy, Huse jobs, queue control and tenant-attributed analysis cache records. Deletion archives incidents first, removes attributable stores, and reports retained security or audit records with a reason. Session revocations expire with the signed session, rate and replay records expire with their short windows, SAML state expires after validation, and the hash-chained evidence ledger remains until the operator runs `huse audit prune --days <count>` under its audit-retention policy. Legacy analysis cache records without tenant attribution are left untouched rather than guessed.
 
 ## Regional tenant routing
 

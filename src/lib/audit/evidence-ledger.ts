@@ -191,11 +191,16 @@ export class EvidenceLedger {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
       throw error;
     });
-    const entries = content.split("\n").filter(Boolean).map((line, index) => {
-      try { return EvidenceLedgerEntrySchema.parse(JSON.parse(line)); }
-      catch { throw new Error(`Evidence ledger line ${index + 1} is invalid`); }
-    }).filter((entry) => entry.sequence > checkpoint.prunedThroughSequence);
-    return { entries, checkpoint };
+    const lines = content.split("\n").filter(Boolean);
+    const entries: EvidenceLedgerEntry[] = [];
+    for (const [index, line] of lines.entries()) {
+      try { entries.push(EvidenceLedgerEntrySchema.parse(JSON.parse(line))); }
+      catch {
+        if (index === lines.length - 1) break;
+        throw new Error(`Evidence ledger line ${index + 1} is invalid`);
+      }
+    }
+    return { entries: entries.filter((entry) => entry.sequence > checkpoint.prunedThroughSequence), checkpoint };
   }
 
   private async lock(): Promise<() => Promise<void>> {

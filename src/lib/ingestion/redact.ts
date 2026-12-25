@@ -1,5 +1,3 @@
-import { savantSettings } from "@/lib/runtime/settings";
-
 const REDACTION = "[REDACTED]";
 
 interface RedactionRule {
@@ -18,7 +16,7 @@ const RULES: RedactionRule[] = [
   },
   {
     name: "common-api-key",
-    pattern: /\b(?:sk|rk|pk|subq|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{16,}\b/g
+    pattern: /\b(?:sk|rk|pk|subq|ghp|gho|ghs|ghu|ghr|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{16,}\b/g
   },
   {
     name: "aws-access-key",
@@ -34,14 +32,17 @@ const RULES: RedactionRule[] = [
   }
 ];
 
+const MAX_REDACTION_CHARS = 200_000;
+
 export function redactSecrets(input: string): { content: string; redactions: number } {
-  let content = input;
+  let content = input.length > MAX_REDACTION_CHARS ? input.slice(0, MAX_REDACTION_CHARS) : input;
   let redactions = 0;
-  const providerKey = savantSettings().apiKey;
-  if (providerKey && content.includes(providerKey)) {
-    const parts = content.split(providerKey);
-    redactions += parts.length - 1;
-    content = parts.join(REDACTION);
+  for (const providerKey of configuredModelKeys()) {
+    if (content.includes(providerKey)) {
+      const parts = content.split(providerKey);
+      redactions += parts.length - 1;
+      content = parts.join(REDACTION);
+    }
   }
   for (const rule of RULES) {
     content = content.replace(rule.pattern, (...args) => {
@@ -53,6 +54,10 @@ export function redactSecrets(input: string): { content: string; redactions: num
     });
   }
   return { content, redactions };
+}
+
+function configuredModelKeys(): string[] {
+  return [...new Set([process.env.CAUSEHOUND_MODEL_API_KEY, process.env.SUBQ_API_KEY].map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
 }
 
 export function looksLikeSecretPath(path: string): boolean {
