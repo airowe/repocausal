@@ -92,8 +92,13 @@ test("investigation workspace renders a verified causal replay", async ({ page }
   await expect(page.getByText("Documentation and ADR surfaces")).toBeVisible();
   await page.goto("/?case=RC-02&tab=context");
   await expect(page.getByText("Counterfactual explorer")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Exclude src/services/user-service.ts" }).check();
-  await expect(page.getByText("The root-cause file is excluded from the projected manifest.")).toBeVisible();
+  // A click before hydration changes the box but not the page, so click again until both agree.
+  const exclude = page.getByRole("checkbox", { name: "Exclude src/services/user-service.ts" });
+  await expect(async () => {
+    await exclude.uncheck();
+    await exclude.check();
+    await expect(page.getByText("The root-cause file is excluded from the projected manifest.")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   const budget = page.getByRole("slider", { name: "Context budget percentage" });
   await expect(budget).toBeVisible();
   await budget.evaluate((element) => {

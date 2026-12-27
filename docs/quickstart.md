@@ -60,11 +60,12 @@ node dist/cli.js review incident.json
 node dist/cli.js patch export incident.json --out fix.patch
 node dist/cli.js env redgreen ./my-project \
   --patch fix.patch \
+  --setup-command 'pnpm install --frozen-lockfile' \
   --test-command 'pnpm test' \
   --cleanup
 ```
 
-Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox. The checkout does not inherit a host `node_modules` link.
+Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox. The checkout does not inherit a host `node_modules` link, so `--setup-command` installs dependencies once before the baseline. If setup fails, no test evidence is recorded. Both commands run with a minimal `PATH`; if `pnpm` is reported as not found, use its full path.
 
 The same loop can run as one command:
 
@@ -75,11 +76,12 @@ node dist/cli.js investigate ./my-project \
   --out incident.json \
   --patch-out fix.patch \
   --run-tests \
+  --setup-command 'pnpm install --frozen-lockfile' \
   --test-command 'pnpm test' \
   --cleanup
 ```
 
-`--run-tests` requires `--test-command`, and `--test-command` requires `--run-tests`. The analysis step remains an explicit operator decision. Inspect evidence and alternatives before trusting the patch.
+`--run-tests` requires `--test-command`. `--test-command` and `--setup-command` require `--run-tests`. The analysis step remains an explicit operator decision. Inspect evidence and alternatives before trusting the patch.
 
 3. Open a saved `incident.json` in the workspace with **Open JSON**. The browser reads the file locally and does not upload it. Cached analyses can also be discovered by agents with the read-only MCP `list_analyses` and `get_analysis` tools.
 4. **Start Huse** on `/admin` or the inbox queues the job. The application worker claims it when an analysis path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, or a matching cached analysis is available. Set `CAUSEHOUND_HUSE_WORKER=0` and run `huse worker --analysis incident.json` only when you want a separate process.

@@ -1996,3 +1996,21 @@ Verification on the final tree:
 | `pnpm test:coverage` | 563 passed, 8 skipped; lines 95.23% |
 | `pnpm build` | Passed |
 | `pnpm test:e2e` | 29 passed |
+
+## Dependency setup for red/green runs, December 27, 2026
+
+- `huse env redgreen` and `huse investigate --run-tests` copy a repository without `node_modules`, so a project whose tests need dependencies failed before and after the patch, and the first failure was recorded as a reproduced regression.
+- Added `--setup-command` and `--setup-timeout`. The setup command runs once in the checkout before the baseline. If it fails, the analysis is kept with verification `not-run` and no test evidence.
+- Without a setup command, a project that has dependencies and no `node_modules` now gets a hint. A crashed baseline (134, 137 or 139) no longer counts as a failing regression.
+- A timeout now stops everything the command started, output above 512 KB no longer fails a passing command, stored output is redacted, and pnpm stays inside the checkout when a workspace encloses it.
+- Removed a stray `>` from four command samples on the marketing pages. The live site changes only after a deploy.
+
+| Command | Result |
+| --- | --- |
+| `tsc --noEmit` | Passed |
+| `eslint .` | Passed |
+| `vitest run --coverage` | 583 passed, 8 skipped; lines 95.25% |
+| `pnpm marketing:check` script | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
+| `pnpm build`, `pnpm test:e2e` | Not run locally, left to CI |
+
+The first CI run passed every step up to the browser tests, where 28 passed and 1 failed. The failing step clicks a checkbox before the page is hydrated, and had also failed and then passed on retry on December 27 before this change. The test now clicks again until the page responds; the assertion is unchanged.

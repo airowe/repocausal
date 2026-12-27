@@ -79,7 +79,7 @@
             <div class="receipt-divider"></div>
             <p class="receipt-label" style="margin-bottom: 6px;">src/services/user-service.ts · lines 12–15</p>
             <div class="receipt-code">
-              <div><span class="line-no">12</span>export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {</div>
+              <div><span class="line-no">12</span>export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;): UserRecord | undefined {</div>
               <span class="hl"><span class="line-no">13</span>  const updated = userStore.update(id, patch);</span>
               <span class="hl"><span class="line-no">14</span>  return updated;</span>
               <div><span class="line-no">15</span>}</div>
@@ -177,7 +177,7 @@
                 <span class="wb-panel-status">Lines 12–15 resolve</span>
               </div>
               <p><code>updateUser</code> writes to <code>userStore</code> only. A checked citation proves the location exists. It is not, by itself, proof that the code causes the failure.</p>
-              <pre><code>12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+              <pre><code>12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;): UserRecord | undefined {
 13    const updated = userStore.update(id, patch);
 14    return updated;
 15  }</code></pre>

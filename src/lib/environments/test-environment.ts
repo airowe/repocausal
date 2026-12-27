@@ -1,10 +1,11 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import os from "node:os";
 import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
-import { looksLikeSecretPath } from "@/lib/ingestion/redact";
+import { looksLikeSecretPath, redactSecrets } from "@/lib/ingestion/redact";
 import { isSafeRelativePath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
 import { storageSettings } from "@/lib/runtime/settings";
 
@@ -21,6 +22,8 @@ export interface EnvironmentEvidence {
   recordedAt: string;
 }
 
+export type CommandEvidence = Omit<EnvironmentEvidence, "phase">;
+
 export interface TestEnvironmentRecord {
   id: string;
   createdAt: string;
@@ -30,13 +33,36 @@ export interface TestEnvironmentRecord {
   patchHash: string | null;
   testCommand: string;
   status: "created" | "running" | "verified" | "failed";
+  /** The setup command's result. It is never red/green evidence. */
+  setup?: CommandEvidence;
   evidence: EnvironmentEvidence[];
+  hint?: string;
 }
+
+export class EnvironmentSetupError extends Error {
+  constructor(readonly environmentId: string, setup: CommandEvidence) {
+    // Package managers split the reason between both streams.
+    const output = [setup.stdout, setup.stderr].map((text) => text.trim().slice(-1_000)).filter(Boolean).join("\n");
+    super(`Setup command failed (exit ${setup.exitCode})${output ? `: ${output}` : ""}`);
+    this.name = "EnvironmentSetupError";
+  }
+}
+
+const TEST_TIMEOUT_MS = 120_000;
+export const SETUP_TIMEOUT_MS = 600_000;
 
 export class TestEnvironmentManager {
   constructor(private readonly root = storageSettings().environmentDir) {}
 
-  async redGreen(input: { repositoryPath: string; patch: string; testCommand: string; timeoutMs?: number }): Promise<TestEnvironmentRecord> {
+  async redGreen(input: {
+    repositoryPath: string;
+    patch: string;
+    testCommand: string;
+    timeoutMs?: number;
+    /** Trusted command that runs once in the checkout before the baseline, such as a dependency install. */
+    setupCommand?: string;
+    setupTimeoutMs?: number;
+  }): Promise<TestEnvironmentRecord> {
     const repository = await fs.realpath(input.repositoryPath);
     const diffPaths = parseDiffPaths(input.patch);
     if (!diffPaths.length || diffPaths.some((item) => !isSafeRelativePath(item))) throw new Error("Patch has missing or unsafe paths");
@@ -63,7 +89,17 @@ export class TestEnvironmentManager {
     record.status = "running";
     await this.write(record);
 
-    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? 120_000);
+    if (input.setupCommand?.trim()) {
+      record.setup = await runCommand(input.setupCommand, checkout, environmentRoot, input.setupTimeoutMs ?? SETUP_TIMEOUT_MS);
+      if (!record.setup.passed) {
+        record.status = "failed";
+        await this.write(record);
+        throw new EnvironmentSetupError(id, record.setup);
+      }
+      await this.write(record);
+    }
+
+    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
     record.evidence.push({ phase: "before", ...before });
     await this.write(record);
 
@@ -80,9 +116,12 @@ export class TestEnvironmentManager {
       throw new Error(`Patch does not apply: ${truncate(error.stderr?.trim() || "git apply failed")}`);
     });
 
-    const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? 120_000);
+    const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
     record.evidence.push({ phase: "after", ...after });
     record.status = isTestFailure(before) && after.passed ? "verified" : "failed";
+    if (!after.passed && !record.setup && await lacksDependencies(checkout)) {
+      record.hint = "The checkout has no node_modules, so the test command may not have run. Install dependencies with --setup-command.";
+    }
     await this.write(record);
     return record;
   }
@@ -111,7 +150,7 @@ export class TestEnvironmentManager {
     if (!/^[0-9TZ\-]+-[a-f0-9]{6}$/.test(id)) return false;
     const target = path.join(this.root, id);
     if (!(await exists(target))) return false;
-    await fs.rm(target, { recursive: true, force: true });
+    await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
     return true;
   }
 
@@ -127,24 +166,62 @@ export class TestEnvironmentManager {
 
 const COMMAND_DID_NOT_RUN = new Set([124, 126, 127, 134, 137, 139]);
 
-function isTestFailure(result: { passed: boolean; exitCode: number }): boolean {
+/** False for a pass and for exit codes that mean the command crashed, timed out or never started. */
+export function isTestFailure(result: { passed: boolean; exitCode: number }): boolean {
   return !result.passed && !COMMAND_DID_NOT_RUN.has(result.exitCode);
 }
 
-async function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number): Promise<Omit<EnvironmentEvidence, "phase">> {
+function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number): Promise<CommandEvidence> {
   const started = Date.now();
-  try {
-    const result = await execute("/bin/sh", ["-c", command], {
-      cwd,
-      timeout: timeoutMs,
-      maxBuffer: 512_000,
-      env: restrictedEnv(environmentRoot)
+  return new Promise((resolve) => {
+    // A process group of its own, so that a timeout also stops what the command started.
+    const child = spawn("/bin/sh", ["-c", command], { cwd, env: restrictedEnv(environmentRoot), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const killGroup = () => {
+      try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
+    };
+    // Ctrl+C no longer reaches the command, because it left this process group.
+    const onSignal = (signal: NodeJS.Signals) => {
+      killGroup();
+      if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+    };
+    process.once("SIGINT", onSignal).once("SIGTERM", onSignal);
+
+    const stdout = captureOutput(child.stdout);
+    const stderr = captureOutput(child.stderr);
+    let timedOut = false;
+    let startError = "";
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup();
+      // A process that left the group can hold the pipes open.
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, timeoutMs);
+    child.on("error", (error) => { startError = error.message; });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      process.off("SIGINT", onSignal).off("SIGTERM", onSignal);
+      const exitCode = timedOut ? 124 : startError ? 127 : code ?? 128 + (signal ? os.constants.signals[signal] : 0);
+      resolve({ command, passed: exitCode === 0, exitCode, stdout: stdout(), stderr: startError || stderr(), durationMs: Date.now() - started, recordedAt: new Date().toISOString() });
     });
-    return { command, passed: true, exitCode: 0, stdout: truncate(result.stdout), stderr: truncate(result.stderr), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
-  } catch (error) {
-    const failure = error as { code?: number; killed?: boolean; stdout?: string; stderr?: string };
-    return { command, passed: false, exitCode: typeof failure.code === "number" ? failure.code : failure.killed ? 124 : 1, stdout: truncate(failure.stdout ?? ""), stderr: truncate(failure.stderr ?? ""), durationMs: Date.now() - started, recordedAt: new Date().toISOString() };
-  }
+  });
+}
+
+const OUTPUT_LIMIT = 24_000;
+
+/** Keeps the start and the end of a long output, because the reason for a failure is usually last. */
+function captureOutput(stream: NodeJS.ReadableStream): () => string {
+  let head = "";
+  let tail = "";
+  let length = 0;
+  stream.setEncoding("utf8");
+  stream.on("data", (chunk: string) => {
+    length += chunk.length;
+    const room = OUTPUT_LIMIT / 2 - head.length;
+    head += chunk.slice(0, room);
+    tail = (tail + chunk.slice(room)).slice(-OUTPUT_LIMIT / 2);
+  });
+  return () => redactSecrets(length > OUTPUT_LIMIT ? `${head}\n[truncated]\n${tail}` : head + tail).content;
 }
 
 function restrictedEnv(home: string): NodeJS.ProcessEnv {
@@ -156,7 +233,9 @@ function restrictedEnv(home: string): NodeJS.ProcessEnv {
     NODE_ENV: "test",
     TZ: "America/New_York",
     CAUSEHOUND_PROJECT_ROOT: process.cwd(),
-    GIT_CEILING_DIRECTORIES: home
+    GIT_CEILING_DIRECTORIES: home,
+    // Without this, pnpm adopts a workspace above the checkout and installs into it.
+    NPM_CONFIG_WORKSPACE_DIR: path.join(home, "repo")
   };
 }
 
@@ -171,6 +250,16 @@ async function copyRepository(source: string, destination: string, skipRoot: str
     const stat = await fs.lstat(from);
     if (stat.isDirectory()) await copyRepository(from, to, skipRoot);
     else if (stat.isFile()) await fs.copyFile(from, to);
+  }
+}
+
+async function lacksDependencies(checkout: string): Promise<boolean> {
+  if (await exists(path.join(checkout, "node_modules"))) return false;
+  try {
+    const manifest = JSON.parse(await fs.readFile(path.join(checkout, "package.json"), "utf8")) as Record<string, object | undefined> | null;
+    return [manifest?.dependencies, manifest?.devDependencies].some((group) => Object.keys(group ?? {}).length > 0);
+  } catch {
+    return false;
   }
 }
 
