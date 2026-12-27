@@ -1982,3 +1982,17 @@ Verification on the final tree:
 - Deployed the Forensic marketing site to Cloudflare Worker `causehound-site`, version `ae695860-c588-40fd-98a5-f1638dd2bb4d`.
 - `https://causehound.com/`, `/how-it-works.html`, `/quickstart.html`, `/docs.html`, `/styles.css` and `/fonts/SpaceGrotesk.ttf` returned `200`. `https://www.causehound.com/` returned `301` to `https://causehound.com/`.
 - Browser checks on the live landing and quickstart pages showed the Forensic layout, RC-02 receipt, and the approved first-launch claims. Pages still contain zero `<script>` tags.
+
+## CI coverage restore, December 26, 2026
+
+- Pull request https://github.com/airowe/repocausal/pull/3 failed the re-enabled CI job because line coverage was 94.7%, below the 95% gate. The first CI run after the Huse worker landed left `embedded-worker.ts` at 0% lines and `offline-handlers.ts` at 76.59% lines.
+- Added tests for the in-process worker, paused-tenant skip, analysis-directory lookup, tenant-owned cache hits, missing analysis, and a missing publish base branch. Huse analysis paths now `realpath` before the `CAUSEHOUND_ROOT` containment check so a macOS `/var` versus `/private/var` root still resolves.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test:coverage` (563 passed, 8 skipped; 88.86% statements, 78.19% branches, 91.8% functions, 95.23% lines), `pnpm build`, `pnpm test:e2e` (29 passed).
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test:coverage` | 563 passed, 8 skipped; lines 95.23% |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |

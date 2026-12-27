@@ -97,4 +97,31 @@ describe("repair publication", () => {
     expect(result.commitSha).toMatch(/^[a-f0-9]{40}$/);
     expect(result.pushed).toBe(false);
   }, 30_000);
+
+  it("fails when the requested base branch is missing from the clone", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-publish-missing-base-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await execute("git", ["init", "-b", "main", source]);
+    await execute("git", ["-C", source, "config", "user.name", "Test"]);
+    await execute("git", ["-C", source, "config", "user.email", "test@example.com"]);
+    await fs.mkdir(path.join(source, "src"), { recursive: true });
+    await fs.writeFile(path.join(source, "src", "a.ts"), "export const value = 1;\n");
+    await execute("git", ["-C", source, "add", "."]);
+    await execute("git", ["-C", source, "commit", "-m", "base"]);
+
+    const base = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));
+    const diff = "--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-export const value = 1;\n+export const value = 2;\n";
+    const analysis: IncidentAnalysis = {
+      ...base,
+      rootCause: { ...base.rootCause, filePath: "src/a.ts", startLine: 1, endLine: 1 },
+      evidence: [{ ...base.evidence[0], filePath: "src/a.ts", startLine: 1, endLine: 1, excerpt: "    1 │ export const value = 1;", verified: true }],
+      patch: { ...base.patch, diff, touchedFiles: ["src/a.ts"] },
+      verification: base.verification ? { ...base.verification, status: "passed", patchApplied: true, failingBefore: true, passingAfter: true } : null
+    };
+    const runner: CommandRunner = {
+      run: (executable, args, options) => nodeCommandRunner.run(executable, args, { ...options, env: { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com" } })
+    };
+    await expect(publishRepair({ repositoryPath: source, baseBranch: "release", branchName: "causehound/fix", repository: "acme/repo", analysis, codeHost: new FakeCodeHost(), publish: false, runner })).rejects.toThrow("Base branch release was not found in the clone");
+  }, 30_000);
 });
