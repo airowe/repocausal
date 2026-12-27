@@ -5,6 +5,7 @@ import path from "node:path";
 import { runInvestigation } from "@/lib/analysis/investigate";
 import { FileAnalysisCache } from "@/lib/persistence/file-store";
 import { TestEnvironmentManager } from "@/lib/environments/test-environment";
+import { OperatorMemory } from "@/lib/memory/operator-memory";
 import type { ModelAnalysis } from "@/lib/contracts";
 
 const tempDirs: string[] = [];
@@ -111,5 +112,102 @@ describe("investigation workflow", () => {
       .rejects.toThrow("--run-tests requires --test-command");
     await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), testCommand: "true" }))
       .rejects.toThrow("--test-command requires --run-tests");
+  });
+
+  const savantReply = async () => ({
+    analysis: modelAnalysis(),
+    usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+    latencyMs: 12,
+    responseHashInput: JSON.stringify(modelAnalysis()),
+    requestId: "resp_setup"
+  });
+
+  it("installs dependencies with the setup command before verification", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      runTests: true,
+      setupCommand: "touch installed",
+      testCommand: "test -f installed && grep -q 'a + b' src/math.ts",
+      savant: savantReply
+    });
+    expect(result.incident.verification).toMatchObject({ status: "passed", failingBefore: true, passingAfter: true });
+  }, 30_000);
+
+  it("keeps the analysis and claims no test evidence when the setup command fails", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      setupCommand: "echo 'no lockfile' >&2; exit 1",
+      testCommand: "true",
+      savant: savantReply
+    });
+    expect(result.incident.rootCause.filePath).toBe("src/math.ts");
+    expect(result.incident.verification).toMatchObject({
+      status: "not-run",
+      patchApplied: false,
+      testsRun: false,
+      failingBefore: null,
+      passingAfter: null,
+      stderr: "Setup command failed (exit 1): no lockfile"
+    });
+    expect(result.review.decision).not.toBe("accept");
+    expect(await new TestEnvironmentManager(environmentRoot).list()).toEqual([]);
+  }, 30_000);
+
+  it("keeps the earlier lesson when a later setup command fails", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const operatorMemory = new OperatorMemory(path.join(path.dirname(repo), "operator-memory.json"));
+    const lessonAfter = async (setupCommand: string) => {
+      await runInvestigation({
+        repositoryPath: repo,
+        bugReport: "add(2, 3) returns -1 instead of 5",
+        authorizeRemoteAnalysis: true,
+        tenant: "setup-lesson",
+        cache,
+        environmentRoot,
+        operatorMemory,
+        runTests: true,
+        setupCommand,
+        testCommand: "false",
+        savant: savantReply
+      });
+      const { outcomes } = await operatorMemory.list("setup-lesson");
+      return outcomes.map((item) => [item.verificationStatus, item.lesson]);
+    };
+    const lesson = [["failed", "A previous repair applied, but red-to-green verification did not pass."]];
+    expect(await lessonAfter("true")).toEqual(lesson);
+    expect(await lessonAfter("false")).toEqual(lesson);
+  }, 30_000);
+
+  it("does not call a crashed baseline a failing regression", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      runTests: true,
+      testCommand: "grep -q 'a + b' src/math.ts || exit 139",
+      savant: savantReply
+    });
+    expect(result.incident.verification).toMatchObject({ status: "failed", failingBefore: false });
+  }, 30_000);
+
+  it("requires --run-tests for a setup command", async () => {
+    const { repo, cache } = await fixture();
+    await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), setupCommand: "true" }))
+      .rejects.toThrow("--setup-command requires --run-tests");
   });
 });

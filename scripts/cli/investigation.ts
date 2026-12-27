@@ -17,6 +17,7 @@ import { rememberSafely } from "../../src/lib/memory/recall";
 import { authSettings } from "../../src/lib/runtime/settings";
 import { GitHubCodeHost } from "../../src/lib/codehost/github";
 import { GitLabCodeHost } from "../../src/lib/codehost/gitlab";
+import { parseTimeout } from "./timeout";
 
 export function registerInvestigationCommands(program: Command): void {
 program
@@ -144,6 +145,8 @@ program
   .option("--run-tests", "run the supplied trusted test command in an isolated checkout")
   .option("--test-command <command>", "trusted test command for --run-tests")
   .option("--verify-timeout <ms>", "test command timeout in milliseconds", "120000")
+  .option("--setup-command <command>", "trusted command to run once in the checkout first, such as a dependency install")
+  .option("--setup-timeout <ms>", "setup command timeout in milliseconds", "600000")
   .option("--cleanup", "destroy the isolated test environment after verification")
   .option("--json", "print the complete result as JSON")
   .action(async (repository: string, options: {
@@ -157,11 +160,13 @@ program
     runTests?: boolean;
     testCommand?: string;
     verifyTimeout: string;
+    setupCommand?: string;
+    setupTimeout: string;
     cleanup?: boolean;
     json?: boolean;
   }) => {
-    const verifyTimeoutMs = Number(options.verifyTimeout);
-    if (!Number.isFinite(verifyTimeoutMs) || verifyTimeoutMs < 1) throw Error("--verify-timeout must be a positive number");
+    const verifyTimeoutMs = parseTimeout("--verify-timeout", options.verifyTimeout);
+    const setupTimeoutMs = parseTimeout("--setup-timeout", options.setupTimeout);
     const result = await runInvestigation({
       repositoryPath: repository,
       bugReport: options.bug,
@@ -172,6 +177,8 @@ program
       runTests: Boolean(options.runTests),
       testCommand: options.testCommand,
       verifyTimeoutMs,
+      setupCommand: options.setupCommand,
+      setupTimeoutMs,
       cleanup: Boolean(options.cleanup)
     });
     if (options.patchOut) {
@@ -194,7 +201,9 @@ program
       console.log(`Review: ${result.review.decision.toUpperCase()} · risk ${result.review.riskScore}/100 · confidence ${(result.review.confidence * 100).toFixed(0)}%`);
       if (options.patchOut) console.log(`Patch: ${options.patchOut}`);
       if (result.incident.verification) console.log(`Verification: ${result.incident.verification.status}`);
+      if (result.incident.verification?.status === "not-run") console.error(result.incident.verification.stderr);
       if (result.environment) console.log(`Environment: ${result.environment.id} (${result.environment.status})${options.cleanup ? " · cleaned up" : ""}`);
+      if (result.environment?.hint) console.error(result.environment.hint);
     }
     if (result.review.decision === "reject" || (result.incident.verification && result.incident.verification.status !== "passed")) process.exitCode = 1;
   });

@@ -23,7 +23,7 @@ The `huse` command group is also available as the compatibility alias `commander
 | `huse scan <repository> [--json]` | Scan a repository and print the context receipt. |
 | `huse analyze <repository> --bug <report> [--authorize] [--offline] [--out <file>]` | Run one full-context, retrieval or counterfactual analysis and optionally write the incident JSON. |
 | `huse analyze-dir <dir> [--ask <question>]... [--authorize] [--json] [--brief] [--out <file>]` | Produce a ten-section, evidence-grounded directory report. |
-| `huse investigate <repository> --bug <report> [--authorize] [--offline] [--out <file>] [--patch-out <file>] [--run-tests --test-command <command>] [--cleanup]` | Compose analysis, local review, optional patch export and optional trusted isolated red/green verification. |
+| `huse investigate <repository> --bug <report> [--authorize] [--offline] [--out <file>] [--patch-out <file>] [--run-tests --test-command <command> [--setup-command <command>]] [--cleanup]` | Compose analysis, local review, optional patch export and optional trusted isolated red/green verification. |
 | `huse patch export <analysis.json> --out <file>` | Extract the proposed unified diff from an incident analysis JSON. |
 | `huse verify <repository> --patch <file> [--test-command <command>]` | Apply a patch in a disposable checkout. Tests run only for reviewed benchmark snapshots. |
 | `huse ownership <repository> --analysis <file>` | Resolve blame owners, CODEOWNERS matches, rollback candidates and a notification draft. |
@@ -63,6 +63,6 @@ The worker uses the tenant policy’s concurrency cap and requires an explicit a
 ## Boundaries
 
 - Live analysis sends repository context and, unless memory is disabled programmatically, the tenant's operator-memory block to the configured model provider and requires `--authorize` unless replayed from cache. Offline replay first tries the memory-on cache key, then the published memory-off key. Never place `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
-- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox. The isolated checkout does not receive a host `node_modules` link; put the runner on `PATH` or use an absolute command.
+- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox. The isolated checkout does not receive a host `node_modules` link; install dependencies with `--setup-command`, put the runner on `PATH` or use an absolute command. The setup command is trusted like the test command, runs once before the baseline and is not repeated after the patch, has its own `--setup-timeout` (10 minutes by default), and must exit 0: otherwise the run stops with no red/green evidence.
 - `huse env run` applies the tenant provider allowlist. `--tenant` selects the tenant; the process tenant is used when it is omitted.
 - `audit prune` removes a leading prefix of the hash chain and records the last pruned sequence and hash in a checkpoint. It refuses to prune an invalid chain so the remaining suffix remains verifiable.

@@ -24,8 +24,8 @@ export function VerificationTimeline({ analysis }: { analysis: IncidentAnalysis 
     },
     {
       title: "Patch applied in isolation",
-      detail: verification.patchApplied ? `Unified diff applied cleanly in ${verification.isolatedPath}.` : "The diff did not apply cleanly.",
-      state: verification.patchApplied ? "pass" : "fail",
+      detail: verification.patchApplied ? `Unified diff applied cleanly in ${verification.isolatedPath}.` : verification.status === "not-run" ? "The diff was not tried, because an earlier step failed." : "The diff did not apply cleanly.",
+      state: verification.patchApplied ? "pass" : verification.status === "not-run" ? "neutral" : "fail",
       icon: FileCheck2
     },
     {

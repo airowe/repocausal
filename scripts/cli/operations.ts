@@ -10,7 +10,7 @@ import { packRepositoryContext } from "../../src/lib/ingestion/pack-context";
 import { getJobQueue } from "../../src/lib/jobs/queue-factory";
 import { auditToMarkdown, collectAuditEntries } from "../../src/lib/audit/export";
 import { EvidenceLedger } from "../../src/lib/audit/evidence-ledger";
-import { TestEnvironmentManager } from "../../src/lib/environments/test-environment";
+import { EnvironmentSetupError, TestEnvironmentManager } from "../../src/lib/environments/test-environment";
 import { serveMcp } from "../../src/lib/mcp/server";
 import { symbolicateAppleAddresses } from "../../src/lib/mobile/apple-symbolication";
 import { symbolicateFlutterStack } from "../../src/lib/mobile/flutter-symbolication";
@@ -22,6 +22,7 @@ import { PostgresCoordination } from "../../src/lib/persistence/postgres-coordin
 import { pruneExpiredSecurityRecords } from "../../src/lib/maintenance/security-retention";
 import { getTenantPolicy } from "../../src/lib/tenants/policy";
 import { authSettings } from "../../src/lib/runtime/settings";
+import { parseTimeout } from "./timeout";
 
 export function registerOperationsCommands(program: Command): void {
 const mcp = program.command("mcp").description("Model Context Protocol integration");
@@ -256,15 +257,24 @@ environment
   .requiredOption("--patch <file>", "unified diff to test")
   .requiredOption("--test-command <command>", "trusted test command")
   .option("--timeout <ms>", "test timeout in milliseconds", "120000")
+  .option("--setup-command <command>", "trusted command to run once in the checkout first, such as a dependency install")
+  .option("--setup-timeout <ms>", "setup command timeout in milliseconds", "600000")
   .option("--cleanup", "destroy the environment after recording evidence")
   .option("--json", "print machine-readable output")
-  .action(async (repository: string, options: { patch: string; testCommand: string; timeout: string; cleanup?: boolean; json?: boolean }) => {
+  .action(async (repository: string, options: { patch: string; testCommand: string; timeout: string; setupCommand?: string; setupTimeout: string; cleanup?: boolean; json?: boolean }) => {
+    const timeoutMs = parseTimeout("--timeout", options.timeout);
+    const setupTimeoutMs = parseTimeout("--setup-timeout", options.setupTimeout);
     const manager = new TestEnvironmentManager();
     const record = await manager.redGreen({
       repositoryPath: repository,
       patch: await fs.readFile(options.patch, "utf8"),
       testCommand: options.testCommand,
-      timeoutMs: Number(options.timeout)
+      timeoutMs,
+      setupCommand: options.setupCommand,
+      setupTimeoutMs
+    }).catch(async (error: unknown) => {
+      if (options.cleanup && error instanceof EnvironmentSetupError) await manager.destroy(error.environmentId);
+      throw error;
     });
     if (options.json) {
       console.log(JSON.stringify(record, null, 2));
@@ -273,6 +283,7 @@ environment
       console.log(`Checkout: ${record.checkoutPath}`);
       console.log(`Repository hash: ${record.repositoryHash}`);
       for (const evidence of record.evidence) console.log(`- ${evidence.phase}: ${evidence.passed ? "pass" : "fail"} (exit ${evidence.exitCode}, ${evidence.durationMs}ms)`);
+      if (record.hint) console.error(record.hint);
     }
     if (options.cleanup) await manager.destroy(record.id);
     if (record.status !== "verified") process.exitCode = 1;
