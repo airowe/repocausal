@@ -2012,3 +2012,5 @@ Verification on the final tree:
 | `vitest run --coverage` | 583 passed, 8 skipped; lines 95.25% |
 | `pnpm marketing:check` script | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
 | `pnpm build`, `pnpm test:e2e` | Not run locally, left to CI |
+
+The first CI run passed every step up to the browser tests, where 28 passed and 1 failed. The failing step clicks a checkbox before the page is hydrated, and had also failed and then passed on retry on December 27 before this change. The test now clicks again until the page responds; the assertion is unchanged.
