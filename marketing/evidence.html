@@ -116,7 +116,7 @@
  9    return record;
 10  }
 11
-12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;): UserRecord | undefined {
 13    const updated = userStore.update(id, patch);
 14    return updated;
 15  }</code></pre>
@@ -128,7 +128,7 @@
 +++ b/src/services/user-service.ts
 @@ -12,5 +12,6 @@ export function getUser(id: string): UserRecord | undefined {
  
- export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+ export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;): UserRecord | undefined {
    const updated = userStore.update(id, patch);
 +  if (updated) userCache.delete(id);
    return updated;
