@@ -14,6 +14,7 @@ service:
 existingSecret: causehound-secrets
 env:
   CAUSEHOUND_INBOX_DIR: /app/.causehound/inbox
+  CAUSEHOUND_HUSE_WORKER: "1"
   CAUSEHOUND_AIR_GAPPED: "0"
   NEXT_TELEMETRY_DISABLED: "1"
 extraEnv: []

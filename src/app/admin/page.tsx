@@ -23,6 +23,7 @@ import { EvidenceLedger } from "@/lib/audit/evidence-ledger";
 import { SetupChecklist } from "@/components/admin/setup-checklist";
 import { HuseStart } from "@/components/admin/huse-start";
 import { buildSetupChecks } from "@/lib/runtime/setup-checks";
+import { huseWorkerEnabled } from "@/lib/commander/huse-worker";
 import { authSettings, metricsSettings, securitySettings, storageSettings, webhookSettings } from "@/lib/runtime/settings";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,8 @@ export default async function AdminPage() {
     retentionDays: retention,
     metricsToken: Boolean(metricsToken),
     readyProviders,
-    totalProviders: providers.length
+    totalProviders: providers.length,
+    huseWorker: huseWorkerEnabled()
   });
 
   return (
@@ -128,7 +130,7 @@ export default async function AdminPage() {
 
         <TenantPolicyEditor tenant={session.tenant} initial={tenantPolicy} />
 
-        <HuseStart tenant={session.tenant} />
+        <HuseStart tenant={session.tenant} huseWorker={huseWorkerEnabled()} />
 
         <HuseControl initial={queueControl} />
 

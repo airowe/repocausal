@@ -43,7 +43,8 @@ export async function publishRepair(input: PublishRepairInput): Promise<PublishR
   const result: PublishRepairResult = { branch: input.branchName, commitSha: null, pushed: false, pullRequest: null, comments: [], check: null, errors: [] };
   try {
     await must(runner, "git", ["clone", "--no-hardlinks", path.resolve(input.repositoryPath), checkout], scratch);
-    await must(runner, "git", ["checkout", "-B", input.branchName, input.baseBranch], checkout);
+    const baseRef = await resolveBaseRef(runner, checkout, input.baseBranch);
+    await must(runner, "git", ["checkout", "-B", input.branchName, baseRef], checkout);
     await fs.writeFile(patchFile, input.analysis.patch.diff.endsWith("\n") ? input.analysis.patch.diff : `${input.analysis.patch.diff}\n`, { mode: 0o600 });
     await must(runner, "git", ["apply", "--recount", patchFile], checkout);
     await must(runner, "git", ["add", "-A"], checkout);
@@ -99,6 +100,17 @@ export async function publishRepair(input: PublishRepairInput): Promise<PublishR
 
 function assertRef(value: string): void {
   if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(value) || value.includes("..") || value.includes("//") || value.endsWith("/") || value.endsWith(".lock")) throw new Error(`Invalid git ref: ${value}`);
+}
+
+async function resolveBaseRef(runner: CommandRunner, checkout: string, baseBranch: string): Promise<string> {
+  if (await refExists(runner, checkout, `refs/heads/${baseBranch}`)) return baseBranch;
+  if (await refExists(runner, checkout, `refs/remotes/origin/${baseBranch}`)) return `origin/${baseBranch}`;
+  throw new Error(`Base branch ${baseBranch} was not found in the clone`);
+}
+
+async function refExists(runner: CommandRunner, checkout: string, ref: string): Promise<boolean> {
+  const result = await runner.run("git", ["rev-parse", "--verify", "--quiet", ref], { cwd: checkout, timeoutMs: 120_000 });
+  return result.exitCode === 0;
 }
 
 async function must(runner: CommandRunner, executable: string, args: string[], cwd: string): Promise<{ stdout: string; stderr: string }> {

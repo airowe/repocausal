@@ -23,6 +23,7 @@ export interface SetupPosture {
   metricsToken: boolean;
   readyProviders: number;
   totalProviders: number;
+  huseWorker: boolean;
 }
 
 const DOCS = "https://github.com/airowe/repocausal/blob/main/docs";
@@ -114,12 +115,16 @@ export function buildSetupChecks(posture: SetupPosture): SetupCheck[] {
     },
     {
       label: "Huse worker",
-      detail: "Queued investigations stay idle until a worker claims them. The web Start Huse action only enqueues work.",
-      status: "recommended",
-      action: {
+      detail: posture.huseWorker
+        ? "The application worker claims queued Huse jobs. Disable it with CAUSEHOUND_HUSE_WORKER=0 and run a separate worker if needed."
+        : "Queued investigations stay idle until a worker claims them. Enable the application worker or run huse worker.",
+      status: posture.huseWorker ? "ready" : "recommended",
+      action: posture.huseWorker ? undefined : {
+        env: "CAUSEHOUND_HUSE_WORKER",
+        example: "1",
         command: "huse worker --analysis <incident.json>",
-        docLabel: "Huse CLI",
-        docHref: `${DOCS}/cli.md`
+        docLabel: "Huse worker",
+        docHref: `${DOCS}/deployment.md`
       }
     },
     {

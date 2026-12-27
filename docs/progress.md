@@ -1936,3 +1936,43 @@ Verification on the final tree:
 | `pnpm build` | Passed |
 | `pnpm test:e2e` | 29 passed |
 | `pnpm benchmark:offline --published --verify-patches` | 15 cached runs; full-context accuracy and patch applicability gates passed; RC-06 through RC-08 skipped for missing live cache |
+
+## Marketing Forensic redesign, December 26, 2026
+
+- Restyled the static Causehound marketing site to the Stitch Forensic system: carbon `#111317`, lime actions, amber labels, and self-hosted Space Grotesk, Geist and JetBrains Mono. The site remains static HTML and CSS with no JavaScript, analytics or tracking. CSP still uses `script-src 'none'`.
+- Mapped the Split Workbench and mobile screens onto `index.html`, the RC-02 investigation screen onto `evidence.html`, and the documentation screen onto `docs.html`. The landing workbench uses CSS radio stages. Investigation excerpts, packed-file token counts, hashes and the regression test name come from the recorded RC-02 fixture and cached receipt.
+- Added `marketing/fonts/` and taught `scripts/serve-marketing.ts` to serve `.ttf`. Did not deploy the redesigned site.
+- Verification: local preview at `http://127.0.0.1:4173` covered landing, docs, evidence, how-it-works, skip-link focus, the RC-02 stage switch, and 320px reflow. Fonts loaded from `/fonts/*.ttf`. Pages still contain zero `<script>` tags.
+
+## Marketing Forensic full-site pass, December 26, 2026
+
+- Extended the Forensic split-hero and receipt layout to every marketing page: `how-it-works.html`, `quickstart.html`, `security.html`, `docs.html`, `evidence.html` and `404.html`. Pipeline stages now use the workbench rail treatment. The landing deployment section uses the two-card Stitch layout while keeping the launch-profile, stack-fit and audience claims.
+- Removed the unused Stitch HTML source dumps from `screens/`. Self-hosted fonts in `marketing/fonts/` remain because the live stylesheet loads them.
+- Verification: local preview at `http://127.0.0.1:4173` covered every page at desktop width, 320px reflow screenshots, quickstart in-page navigation, the security audit jump, docs-to-evidence RC-02 navigation, and the landing stage-3 workbench switch. Overflow checks at 320, 640 and 1280 found no horizontal overflow. Did not deploy.
+
+| Command | Result |
+| --- | --- |
+| `pnpm marketing:check` | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 551 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+
+## Release-blocker fixes, December 26, 2026
+
+- Repair publication now checks out `baseBranch` from a local branch or `origin/<baseBranch>` after clone. The integration fixture initializes `main`, and a second case covers a remote-only base. The publish-repair tests also pass with `GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null`.
+- The application process now claims queued Huse jobs unless `CAUSEHOUND_HUSE_WORKER=0`. Jobs resolve analysis from the start-form path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, a worker `--analysis` path, or a cached analysis whose id matches the incident. Inbox **Start Huse** still fails at analyzing when none of those sources exist; the failure is recorded on the job instead of leaving it queued.
+- Left GitHub Actions CI disabled. Current `main` still has the Ubuntu publish-repair failure, and these fixes are uncommitted. Re-enable CI after the fix is on `main`. Did not tag, publish GHCR, deploy, or submit the competition entry.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (555 passed, 8 skipped), `pnpm build`, `pnpm test:e2e` (29 passed), `pnpm marketing:check`. Production image `causehound:local` (`sha256:e77e1d16ceea3a0172e8436789a6d6e18e6c8d58e02c36bfecf458550a57a35c`) ran read-only as UID/GID 1000; health, readiness, workspace and login returned 200, and a started Huse job with `data/demo/RC-02.json` reached `awaiting-approval`. Trivy HIGH/CRITICAL scan reported 0 findings. Helm lint/render/kubeconform passed. Disposable kind install was `1/1` ready with 0 restarts and a bound PVC; the same Huse job reached `awaiting-approval`. Browser checks on `http://127.0.0.1:3211` covered inbox Start Huse, admin Start Huse with an analysis path, approval listing, and approval through publishing. Removed the kind cluster afterward.
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 555 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm marketing:check` | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
+| Production image `causehound:local` | Built, `sha256:e77e1d16ceea3a0172e8436789a6d6e18e6c8d58e02c36bfecf458550a57a35c` |
+| kind Helm install | 1/1 ready, 0 restarts, PVC bound, Huse job reached awaiting-approval |

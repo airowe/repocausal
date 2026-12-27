@@ -34,15 +34,15 @@ function registerHuseCommands(target: Command): void {
   target
     .command("worker")
     .description("Run the durable Huse worker loop")
-    .requiredOption("--analysis <file>", "incident analysis JSON for offline handlers")
+    .option("--analysis <file>", "optional incident analysis JSON or directory; jobs can also carry analysisPath")
     .option("--tenant <tenant>", "tenant", "default")
     .option("--max-jobs <count>", "maximum jobs to process", "20")
     .option("--poll-ms <ms>", "idle poll interval", "1000")
     .option("--concurrency <count>", "parallel workers", "1")
     .option("--drain-timeout-ms <ms>", "maximum shutdown drain time", "30000")
-    .action(async (options: { analysis: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string; drainTimeoutMs: string }) => {
+    .action(async (options: { analysis?: string; tenant: string; maxJobs: string; pollMs: string; concurrency: string; drainTimeoutMs: string }) => {
       const queue = await getJobQueue();
-      const agent = new IncidentCommander(queue, createOfflineCommanderHandlers({ analysisPath: options.analysis }));
+      const agent = new IncidentCommander(queue, createOfflineCommanderHandlers(options.analysis ? { analysisPath: options.analysis } : {}));
       const maxJobs = Number(options.maxJobs);
       const pollMs = Number(options.pollMs);
       const [control, tenantPolicy] = await Promise.all([getQueueControl(options.tenant), getTenantPolicy(options.tenant)]);

@@ -74,7 +74,7 @@ test("marketing pages keep structural accessibility and a working skip link", as
 });
 
 test("the static server serves every page, stylesheet and favicon", async ({ request }) => {
-  for (const route of ["/", "/how-it-works.html", "/evidence.html", "/quickstart.html", "/security.html", "/docs.html", "/styles.css", "/favicon.svg"]) {
+  for (const route of ["/", "/how-it-works.html", "/evidence.html", "/quickstart.html", "/security.html", "/docs.html", "/styles.css", "/favicon.svg", "/fonts/SpaceGrotesk.ttf", "/fonts/Geist-Regular.ttf", "/fonts/JetBrainsMono-Regular.ttf"]) {
     const response = await request.get(`${BASE}${route}`);
     expect(response.status(), route).toBe(200);
   }

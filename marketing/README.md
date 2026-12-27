@@ -5,13 +5,14 @@ The scope and claim rules live in [docs/marketing-site.md](../docs/marketing-sit
 
 ## Pages
 
-- `index.html` — landing page: headline, proof points, RC-02 example, launch profile.
-- `how-it-works.html` — the seven-stage deterministic pipeline and trust boundaries.
-- `evidence.html` — five-case comparison, the 750,300-token Zod replay and the eight benchmark fixtures.
-- `quickstart.html` — the 15-minute offline RC-02 path and which commands execute code.
-- `security.html` — supported launch profile, controls, accepted limitations and external gaps.
-- `docs.html` — links to architecture, quickstart, benchmarks, audit, provider gateway, MCP and DPA.
-- `404.html` — static not-found page.
+- `index.html` — landing page: split hero with RC-02 receipt, proof points, investigation stages, launch profile.
+- `how-it-works.html` — split hero with pipeline receipt, the seven-stage deterministic pipeline and trust boundaries.
+- `evidence.html` — split hero with recorded-run receipt, RC-02 investigation workbench, five-case comparison, the 750,300-token Zod replay and the eight benchmark fixtures.
+- `fonts/` — self-hosted Space Grotesk, Geist and JetBrains Mono files used by the Forensic layout.
+- `quickstart.html` — split hero with offline-command receipt, the 15-minute RC-02 path and which commands execute code.
+- `security.html` — split hero with launch-profile receipt, controls, accepted limitations and external gaps.
+- `docs.html` — split hero with start-here document receipt and links to architecture, quickstart, benchmarks, audit, provider gateway, MCP and DPA.
+- `404.html` — static not-found page with the included-page receipt.
 - `robots.txt` and `sitemap.xml` — crawler metadata for `https://causehound.com`.
 
 ## Preview and checks
@@ -39,5 +40,5 @@ The `causehound.com` and `www.causehound.com` custom domains are attached in the
 - Headers: `_headers` sets CSP, HSTS, frame denial, `nosniff`, referrer policy and a restricted permissions policy.
 - `.assetsignore` keeps this README out of the deployed assets.
 
-The site has no analytics, cookies or tracking scripts.
+The site has no analytics, cookies, JavaScript or tracking scripts. Fonts are served from `marketing/fonts/`.
 Do not add credentials, tenant data or generated logs to this directory.

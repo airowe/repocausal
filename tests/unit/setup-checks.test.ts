@@ -10,7 +10,8 @@ const missing = {
   retentionDays: 0,
   metricsToken: false,
   readyProviders: 0,
-  totalProviders: 3
+  totalProviders: 3,
+  huseWorker: false
 };
 
 describe("first-run setup checks", () => {
@@ -44,10 +45,11 @@ describe("first-run setup checks", () => {
       retentionDays: 30,
       metricsToken: true,
       readyProviders: 2,
-      totalProviders: 3
+      totalProviders: 3,
+      huseWorker: true
     });
-    expect(checks.filter((check) => check.status === "ready")).toHaveLength(8);
-    expect(checks.find((check) => check.label === "Huse worker")?.status).toBe("recommended");
+    expect(checks.filter((check) => check.status === "ready")).toHaveLength(9);
+    expect(checks.find((check) => check.label === "Huse worker")?.status).toBe("ready");
     expect(checks.find((check) => check.label === "Replica posture")?.status).toBe("recommended");
     expect(checks.find((check) => check.label === "Execution provider")?.detail).toBe("2 of 3 provider(s) report available.");
   });

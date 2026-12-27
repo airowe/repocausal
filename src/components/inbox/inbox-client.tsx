@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { incidentTimeline, priorityClass, severityVariant } from "@/lib/inbox/inbox-view";
 
-export function InboxClient({ incidents, total: initialTotal, initialId, role, actor }: { incidents: StoredIncident[]; total: number; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string }) {
+export function InboxClient({ incidents, total: initialTotal, initialId, role, actor, huseWorker }: { incidents: StoredIncident[]; total: number; initialId?: string; role: "viewer" | "responder" | "admin"; actor: string; huseWorker: boolean }) {
   const router = useRouter();
   const [items, setItems] = useState(incidents);
   const [total, setTotal] = useState(initialTotal);
@@ -97,7 +97,9 @@ export function InboxClient({ incidents, total: initialTotal, initialId, role, a
       });
       const payload = await response.json() as { job?: { id: string }; error?: string };
       if (!response.ok || !payload.job) throw new Error(payload.error ?? `Start failed with ${response.status}`);
-      setHuseMessage(`Huse job ${payload.job.id.slice(0, 12)} queued. Run huse worker --analysis <file> so a worker can claim it.`);
+      setHuseMessage(huseWorker
+        ? `Huse job ${payload.job.id.slice(0, 12)} queued. The application worker will claim it.`
+        : `Huse job ${payload.job.id.slice(0, 12)} queued. Run huse worker --analysis <file> so a worker can claim it.`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
     }
