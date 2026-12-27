@@ -58,7 +58,10 @@ async function resolveAnalysis(context: StageContext, defaultPath?: string): Pro
 
 async function containedJobPath(value: string): Promise<string> {
   const root = storageSettings().root ?? process.cwd();
-  return resolveContainedPath(root, value, "Analysis path");
+  const absolute = path.isAbsolute(value) ? value : path.resolve(root, value);
+  let candidate = absolute;
+  try { candidate = await fs.realpath(/* turbopackIgnore: true */ absolute); } catch { /* Missing files fail later with the original path. */ }
+  return resolveContainedPath(root, candidate, "Analysis path");
 }
 
 async function analysisFromCache(incidentId: string, tenant: string): Promise<IncidentAnalysis | null> {

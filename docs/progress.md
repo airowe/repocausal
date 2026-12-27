@@ -1963,7 +1963,7 @@ Verification on the final tree:
 
 - Repair publication now checks out `baseBranch` from a local branch or `origin/<baseBranch>` after clone. The integration fixture initializes `main`, and a second case covers a remote-only base. The publish-repair tests also pass with `GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null`.
 - The application process now claims queued Huse jobs unless `CAUSEHOUND_HUSE_WORKER=0`. Jobs resolve analysis from the start-form path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, a worker `--analysis` path, or a cached analysis whose id matches the incident. Inbox **Start Huse** still fails at analyzing when none of those sources exist; the failure is recorded on the job instead of leaving it queued.
-- Left GitHub Actions CI disabled. Current `main` still has the Ubuntu publish-repair failure, and these fixes are uncommitted. Re-enable CI after the fix is on `main`. Did not tag, publish GHCR, deploy, or submit the competition entry.
+- Merged as `5c6cc61` via https://github.com/airowe/repocausal/pull/2. Re-enabled the GitHub Actions CI workflow after the Ubuntu publish-repair fix landed on `main`. Did not tag, publish GHCR, or submit the competition entry.
 - Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (555 passed, 8 skipped), `pnpm build`, `pnpm test:e2e` (29 passed), `pnpm marketing:check`. Production image `causehound:local` (`sha256:e77e1d16ceea3a0172e8436789a6d6e18e6c8d58e02c36bfecf458550a57a35c`) ran read-only as UID/GID 1000; health, readiness, workspace and login returned 200, and a started Huse job with `data/demo/RC-02.json` reached `awaiting-approval`. Trivy HIGH/CRITICAL scan reported 0 findings. Helm lint/render/kubeconform passed. Disposable kind install was `1/1` ready with 0 restarts and a bound PVC; the same Huse job reached `awaiting-approval`. Browser checks on `http://127.0.0.1:3211` covered inbox Start Huse, admin Start Huse with an analysis path, approval listing, and approval through publishing. Removed the kind cluster afterward.
 
 | Command | Result |
@@ -1976,3 +1976,23 @@ Verification on the final tree:
 | `pnpm marketing:check` | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
 | Production image `causehound:local` | Built, `sha256:e77e1d16ceea3a0172e8436789a6d6e18e6c8d58e02c36bfecf458550a57a35c` |
 | kind Helm install | 1/1 ready, 0 restarts, PVC bound, Huse job reached awaiting-approval |
+
+## Marketing Forensic deploy, December 26, 2026
+
+- Deployed the Forensic marketing site to Cloudflare Worker `causehound-site`, version `ae695860-c588-40fd-98a5-f1638dd2bb4d`.
+- `https://causehound.com/`, `/how-it-works.html`, `/quickstart.html`, `/docs.html`, `/styles.css` and `/fonts/SpaceGrotesk.ttf` returned `200`. `https://www.causehound.com/` returned `301` to `https://causehound.com/`.
+- Browser checks on the live landing and quickstart pages showed the Forensic layout, RC-02 receipt, and the approved first-launch claims. Pages still contain zero `<script>` tags.
+
+## CI coverage restore, December 26, 2026
+
+- Pull request https://github.com/airowe/repocausal/pull/3 failed the re-enabled CI job because line coverage was 94.7%, below the 95% gate. The first CI run after the Huse worker landed left `embedded-worker.ts` at 0% lines and `offline-handlers.ts` at 76.59% lines.
+- Added tests for the in-process worker, paused-tenant skip, analysis-directory lookup, tenant-owned cache hits, missing analysis, and a missing publish base branch. Huse analysis paths now `realpath` before the `CAUSEHOUND_ROOT` containment check so a macOS `/var` versus `/private/var` root still resolves.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test:coverage` (563 passed, 8 skipped; 88.86% statements, 78.19% branches, 91.8% functions, 95.23% lines), `pnpm build`, `pnpm test:e2e` (29 passed).
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test:coverage` | 563 passed, 8 skipped; lines 95.23% |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
