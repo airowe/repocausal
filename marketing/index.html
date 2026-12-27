@@ -9,7 +9,7 @@
   <meta property="og:description" content="Causehound gives SubQ Savant a deterministic package of your repository, verifies every cited path and line range, and checks eligible repairs in isolated scratch checkouts.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://causehound.com/">
-  <meta name="theme-color" content="#07090c">
+  <meta name="theme-color" content="#111317">
   <link rel="canonical" href="https://causehound.com/">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -51,24 +51,29 @@
             <a class="button primary" href="./quickstart.html">Run the offline investigation</a>
             <a class="button secondary" href="./security.html#audit">Read the audit and architecture</a>
           </div>
+          <div class="hero-stats">
+            <div><strong>0</strong><span>External requests in offline replay</span></div>
+            <div><strong>100%</strong><span>Cited paths and lines resolved</span></div>
+            <div><strong>SHA-256</strong><span>Manifest and repo receipt</span></div>
+          </div>
           <p class="hero-note">The offline replay needs no Savant key and makes no external request. First launch is single-replica, self-hosted, with token authentication, filesystem storage by default and optional PostgreSQL.</p>
         </div>
 
         <aside class="receipt" aria-label="Example context receipt for benchmark RC-02">
           <div class="receipt-head">
             <span class="receipt-title">Context receipt · RC-02</span>
-            <span class="receipt-badge">cached replay</span>
+            <span class="receipt-badge">cached</span>
+            <span class="receipt-status">verified</span>
           </div>
           <div class="receipt-body">
             <div class="receipt-rows">
               <div class="receipt-row"><span class="receipt-label">mode</span><span class="receipt-value">full-context</span></div>
               <div class="receipt-row"><span class="receipt-label">model</span><span class="receipt-value">subq-savant-1.4</span></div>
               <div class="receipt-row"><span class="receipt-label">files included</span><span class="receipt-value">8</span></div>
-              <div class="receipt-row"><span class="receipt-label">estimated tokens</span><span class="receipt-value">1,041</span></div>
-              <div class="receipt-row"><span class="receipt-label">provider input</span><span class="receipt-value">1,509</span></div>
+              <div class="receipt-row"><span class="receipt-label">tokens / input</span><span class="receipt-value">1,041 / 1,509</span></div>
               <div class="receipt-row"><span class="receipt-label">redactions</span><span class="receipt-value">0</span></div>
-              <div class="receipt-row"><span class="receipt-label">repository hash</span><span class="receipt-value">0b91498f61dd6f88</span></div>
-              <div class="receipt-row"><span class="receipt-label">manifest sha256</span><span class="receipt-value">ba06b2517010ba98</span></div>
+              <div class="receipt-row"><span class="receipt-label">repo hash</span><span class="receipt-value hash">0b91498f61dd6f88</span></div>
+              <div class="receipt-row"><span class="receipt-label">manifest sha256</span><span class="receipt-value hash">ba06b2517010ba98</span></div>
               <div class="receipt-row"><span class="receipt-label">citation check</span><span class="receipt-value ok">path + lines resolve</span></div>
             </div>
             <div class="receipt-divider"></div>
@@ -122,21 +127,76 @@
         <div class="section-head">
           <p class="section-kicker">Worked example · RC-02</p>
           <h2 class="section-title" id="rc02-title">A successful update, then a stale profile read.</h2>
+          <p class="section-intro">Select a stage to inspect the evidence and isolated repair. This is the offline demo case. It runs without a Savant key and makes no external request.</p>
         </div>
-        <div class="story-panel">
-          <div>
-            <p><strong>The report:</strong> updating a user&rsquo;s email succeeds and the write is visible in the database, but the next profile read still returns the old email. The issue is intermittent and disappears after a process restart, which suggests a second data source retaining stale state.</p>
-            <p><strong>The diagnosis:</strong> <code>getUser</code> is cache-first. <code>updateUser</code> writes only to <code>userStore</code> and never deletes or refreshes the corresponding <code>userCache</code> entry, so later reads keep serving the stale record until the process restarts.</p>
-            <p>This is the offline demo case. It runs without a Savant key and makes no external request.</p>
+        <div class="workbench">
+          <div class="wb-rail" role="radiogroup" aria-label="RC-02 investigation stages">
+            <input class="wb-radio" type="radio" name="rc02-stage" id="rc02-stage-1" checked>
+            <label class="wb-step" for="rc02-stage-1">
+              <span class="story-step-num" aria-hidden="true">01</span>
+              <span>
+                <span class="wb-step-title">Symptom and mechanism</span>
+                <span class="wb-step-detail">Profile read returns the old email after a successful update. <code>getUser</code> serves cached records without consulting the store.</span>
+              </span>
+            </label>
+            <input class="wb-radio" type="radio" name="rc02-stage" id="rc02-stage-2">
+            <label class="wb-step" for="rc02-stage-2">
+              <span class="story-step-num" aria-hidden="true">02</span>
+              <span>
+                <span class="wb-step-title">Root cause and evidence</span>
+                <span class="wb-step-detail"><code>updateUser</code> writes to <code>userStore</code> only, leaving the module-level <code>userCache</code> entry untouched. <code>src/services/user-service.ts:12–15</code> resolves in the packed source.</span>
+              </span>
+            </label>
+            <input class="wb-radio" type="radio" name="rc02-stage" id="rc02-stage-3">
+            <label class="wb-step" for="rc02-stage-3">
+              <span class="story-step-num" aria-hidden="true">03</span>
+              <span>
+                <span class="wb-step-title">Isolated repair and export</span>
+                <span class="wb-step-detail">The minimal diff invalidates the cache entry on update. The failing test passes after the patch, and fails before it, in an isolated checkout. The investigation exports as Markdown or JSON.</span>
+              </span>
+            </label>
           </div>
-          <ol class="story-steps">
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">1</span><div><h4>Symptom</h4><p>Profile read returns the old email after a successful update.</p></div></li>
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">2</span><div><h4>Mechanism</h4><p><code>getUser</code> serves cached records without consulting the store.</p></div></li>
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">3</span><div><h4>Root cause</h4><p><code>updateUser</code> writes to <code>userStore</code> only, leaving the module-level <code>userCache</code> entry untouched.</p></div></li>
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">4</span><div><h4>Evidence</h4><p><code>src/services/user-service.ts:12–15</code> resolves in the packed source and is attached to a verified citation.</p></div></li>
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">5</span><div><h4>Repair</h4><p>The minimal diff invalidates the cache entry on update. The failing test passes after the patch, and fails before it, in an isolated checkout.</p></div></li>
-            <li class="story-step"><span class="story-step-num" aria-hidden="true">6</span><div><h4>Review and export</h4><p>Autonomous review reports risk and test impact. The investigation, context receipt and verification record export as Markdown or JSON.</p></div></li>
-          </ol>
+          <div class="wb-panels">
+            <article class="wb-panel" id="rc02-panel-1">
+              <div class="wb-panel-head">
+                <span>Stage 01 · observed failure</span>
+                <span class="wb-panel-status warn">Stale cache hit</span>
+              </div>
+              <p>Updating a user&rsquo;s email succeeds and the write is visible in the store, but <code>getUser</code> returns the cached record until process restart.</p>
+              <pre><code> 4  export function getUser(id: string): UserRecord | undefined {
+ 5    const cached = userCache.get(id);
+ 6    if (cached) return cached;
+ 7    const record = userStore.find(id);
+ 8    if (record) userCache.set(id, record);
+ 9    return record;
+10  }</code></pre>
+            </article>
+            <article class="wb-panel" id="rc02-panel-2">
+              <div class="wb-panel-head">
+                <span>Stage 02 · verified citation</span>
+                <span class="wb-panel-status">Lines 12–15 resolve</span>
+              </div>
+              <p><code>updateUser</code> writes to <code>userStore</code> only. A checked citation proves the location exists. It is not, by itself, proof that the code causes the failure.</p>
+              <pre><code>12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+13    const updated = userStore.update(id, patch);
+14    return updated;
+15  }</code></pre>
+            </article>
+            <article class="wb-panel" id="rc02-panel-3">
+              <div class="wb-panel-head">
+                <span>Stage 03 · minimal diff and test</span>
+                <span class="wb-panel-status">Pass after patch</span>
+              </div>
+              <p>Autonomous review reports risk and test impact. The investigation, context receipt and verification record export as Markdown or JSON. Publication always needs human approval.</p>
+              <pre><code>--- a/src/services/user-service.ts
++++ b/src/services/user-service.ts
+@@ -12,5 +12,6 @@
+   const updated = userStore.update(id, patch);
++  if (updated) userCache.delete(id);
+   return updated;</code></pre>
+              <p class="step-evidence"><a href="./evidence.html#rc02-investigation">Inspect the full RC-02 investigation</a></p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -147,29 +207,28 @@
           <p class="section-kicker">Deployment profile</p>
           <h2 class="section-title" id="profile-title">First-launch deployment profile</h2>
         </div>
-        <div class="callout">
-          <p class="callout-title">Single replica, self-hosted, token auth</p>
-          <p>Single replica, self-hosted, token authentication, filesystem storage by default, optional PostgreSQL. Air-gapped execution policy and offline Judge Mode are available.</p>
-          <p>OIDC/SAML, multi-replica high availability, managed PostgreSQL point-in-time recovery and live device-cloud execution are not first-launch claims. See <a href="./security.html">Security and deployment</a> for the full limitation list.</p>
+        <div class="not-grid">
+          <article class="proof-card">
+            <p class="section-kicker">First-launch profile</p>
+            <h3>Single replica, self-hosted, token auth</h3>
+            <p>Filesystem storage by default, optional PostgreSQL, air-gapped execution policy and offline Judge Mode. OIDC/SAML, multi-replica high availability, managed PostgreSQL point-in-time recovery and live device-cloud execution are not first-launch claims.</p>
+            <a class="evidence-link" href="./security.html">Security and deployment</a>
+          </article>
+          <article class="proof-card">
+            <p class="section-kicker">Stack fit</p>
+            <h3>Auditable verification layer</h3>
+            <p>Causehound is an auditable investigation and repair-verification layer. It sits alongside observability, incident-response and code-review tools, and does not claim to replace them. Tenant-bound webhook intake accepts normalized signals from existing alert sources.</p>
+            <a class="evidence-link" href="./docs.html">Docs and project links</a>
+          </article>
         </div>
 
-        <div class="not-grid" style="margin-top: 18px;">
-          <div class="callout neutral">
-            <p class="callout-title">Built for engineers who need an explainable record</p>
-            <ul class="not-list">
-              <li>Staff, platform, backend and mobile engineers debugging failures that span files and services.</li>
-              <li>Small engineering teams and consultancies that need an exportable investigation trail.</li>
-              <li>Self-hosted and air-gapped organizations that cannot send repository context to a broad SaaS platform.</li>
-            </ul>
-          </div>
-          <div class="callout neutral">
-            <p class="callout-title">How it fits your stack</p>
-            <ul class="not-list">
-              <li>Causehound is an auditable investigation and repair-verification layer.</li>
-              <li>It sits alongside observability, incident-response and code-review tools, and does not claim to replace them.</li>
-              <li>Tenant-bound webhook intake accepts normalized signals from existing alert sources.</li>
-            </ul>
-          </div>
+        <div class="callout" style="margin-top: 20px;">
+          <p class="callout-title">Built for engineers who need an explainable record</p>
+          <ul class="not-list">
+            <li>Staff, platform, backend and mobile engineers debugging failures that span files and services.</li>
+            <li>Small engineering teams and consultancies that need an exportable investigation trail.</li>
+            <li>Self-hosted and air-gapped organizations that cannot send repository context to a broad SaaS platform.</li>
+          </ul>
         </div>
 
         <div class="actions" style="margin-top: 26px;">

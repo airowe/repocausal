@@ -9,7 +9,7 @@
   <meta property="og:description" content="Causehound's supported first-launch profile, security controls, accepted limitations and external verification gaps.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://causehound.com/security.html">
-  <meta name="theme-color" content="#07090c">
+  <meta name="theme-color" content="#111317">
   <link rel="canonical" href="https://causehound.com/security.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -42,16 +42,43 @@
 
   <main id="main-content" tabindex="-1">
     <section class="page-hero" aria-labelledby="page-title">
-      <div class="wrap">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Security and deployment</p>
-        <h1 id="page-title">What is verified, what is limited, and what is not claimed.</h1>
-        <p class="lede">Causehound is deployed as a single-replica self-hosted service. This page lists the supported launch profile, the controls in place, and the gaps that remain external or accepted for the first launch.</p>
-        <p class="page-hero-nav">
-          <span class="pill">single replica</span>
-          <span class="pill">token authentication</span>
-          <span class="pill">filesystem default</span>
-          <span class="pill">optional PostgreSQL</span>
-        </p>
+      <div class="wrap page-hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Security and deployment</p>
+          <h1 id="page-title">What is verified, what is limited, and what is not claimed.</h1>
+          <p class="lede">Causehound is deployed as a single-replica self-hosted service. This page lists the supported launch profile, the controls in place, and the gaps that remain external or accepted for the first launch.</p>
+          <div class="actions">
+            <a class="button primary" href="#audit">Read the audit findings</a>
+            <a class="button secondary" href="./docs.html">Read the primary documents</a>
+          </div>
+          <div class="hero-stats">
+            <div><strong>1</strong><span>Supported replica</span></div>
+            <div><strong>Token</strong><span>Launch authentication</span></div>
+            <div><strong>8h</strong><span>Session expiry</span></div>
+          </div>
+        </div>
+        <aside class="receipt" aria-label="Supported first-launch deployment receipt">
+          <div class="receipt-head">
+            <span class="receipt-title">Launch profile</span>
+            <span class="receipt-badge">supported</span>
+            <span class="receipt-status">single replica</span>
+          </div>
+          <div class="receipt-body">
+            <div class="receipt-rows">
+              <div class="receipt-row"><span class="receipt-label">replicas</span><span class="receipt-value">1</span></div>
+              <div class="receipt-row"><span class="receipt-label">auth</span><span class="receipt-value">token sessions</span></div>
+              <div class="receipt-row"><span class="receipt-label">storage</span><span class="receipt-value">filesystem default</span></div>
+              <div class="receipt-row"><span class="receipt-label">database</span><span class="receipt-value">optional PostgreSQL</span></div>
+              <div class="receipt-row"><span class="receipt-label">air-gapped</span><span class="receipt-value ok">CAUSEHOUND_AIR_GAPPED</span></div>
+              <div class="receipt-row"><span class="receipt-label">OIDC/SAML</span><span class="receipt-value hash">not a launch claim</span></div>
+              <div class="receipt-row"><span class="receipt-label">multi-replica HA</span><span class="receipt-value hash">not supported</span></div>
+            </div>
+          </div>
+          <div class="receipt-foot">
+            <span>Helm guard fails extra replicas</span>
+            <span>See accepted limitations</span>
+          </div>
+        </aside>
       </div>
     </section>
 

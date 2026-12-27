@@ -9,7 +9,7 @@
   <meta property="og:description" content="The five-case Savant comparison, the 750,300-token seeded Zod replay and the fixture-validated local-app benchmarks behind Causehound's claims.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://causehound.com/evidence.html">
-  <meta name="theme-color" content="#07090c">
+  <meta name="theme-color" content="#111317">
   <link rel="canonical" href="https://causehound.com/evidence.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -42,16 +42,143 @@
 
   <main id="main-content" tabindex="-1">
     <section class="page-hero" aria-labelledby="page-title">
+      <div class="wrap page-hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Evidence and benchmarks</p>
+          <h1 id="page-title">Claims you can check against recorded runs.</h1>
+          <p class="lede">Every benchmark puts the ground truth outside the repository packed for the model. Scores come from deterministic scoring against recorded outputs, including misses.</p>
+          <div class="actions">
+            <a class="button primary" href="#rc02-investigation">Inspect the RC-02 investigation</a>
+            <a class="button secondary" href="./quickstart.html">Run the offline investigation</a>
+          </div>
+          <div class="hero-stats">
+            <div><strong>5/5</strong><span>Full-context root causes</span></div>
+            <div><strong>15/15</strong><span>Valid structured outputs</span></div>
+            <div><strong>8</strong><span>Benchmark fixtures</span></div>
+          </div>
+        </div>
+        <aside class="receipt" aria-label="Recorded five-case comparison receipt">
+          <div class="receipt-head">
+            <span class="receipt-title">Recorded runs · five-case</span>
+            <span class="receipt-badge">cached</span>
+            <span class="receipt-status">directional</span>
+          </div>
+          <div class="receipt-body">
+            <div class="receipt-rows">
+              <div class="receipt-row"><span class="receipt-label">model</span><span class="receipt-value">subq-savant-1.4</span></div>
+              <div class="receipt-row"><span class="receipt-label">runs per cell</span><span class="receipt-value">1</span></div>
+              <div class="receipt-row"><span class="receipt-label">full context</span><span class="receipt-value ok">5/5 root causes</span></div>
+              <div class="receipt-row"><span class="receipt-label">retrieval, 2 files</span><span class="receipt-value">3/5 root causes</span></div>
+              <div class="receipt-row"><span class="receipt-label">counterfactual</span><span class="receipt-value">0/5 root causes</span></div>
+              <div class="receipt-row"><span class="receipt-label">scale replay</span><span class="receipt-value">750,300 tokens</span></div>
+              <div class="receipt-row"><span class="receipt-label">RC-06 to RC-08</span><span class="receipt-value hash">fixture-validated only</span></div>
+            </div>
+          </div>
+          <div class="receipt-foot">
+            <span>Ground truth stays outside the packed repo</span>
+            <span>Misses are preserved</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="rc02-investigation" aria-labelledby="investigation-title">
       <div class="wrap">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Evidence and benchmarks</p>
-        <h1 id="page-title">Claims you can check against recorded runs.</h1>
-        <p class="lede">Every benchmark puts the ground truth outside the repository packed for the model. Scores come from deterministic scoring against recorded outputs, including misses.</p>
-        <p class="page-hero-nav">
-          <span class="pill">5 designed cases</span>
-          <span class="pill">1 Savant run per case and mode</span>
-          <span class="pill">8 benchmark fixtures</span>
-          <span class="pill">750,300-token Zod replay</span>
-        </p>
+        <div class="section-head">
+          <p class="section-kicker">Investigation · RC-02</p>
+          <h2 class="section-title" id="investigation-title">Stale userCache after updateUser write</h2>
+          <p class="section-intro">Offline deterministic replay of benchmark fixture RC-02. Every cited file path and line range is resolved against the packed repository manifest before rendering. This is a cached Savant analysis, not a live model result.</p>
+          <p class="page-hero-nav">
+            <span class="pill">cached replay</span>
+            <span class="pill">citations resolved</span>
+            <span class="pill">scratch checkout verified</span>
+          </p>
+        </div>
+        <div class="investigation">
+          <div class="investigation-main">
+            <article class="diagnosis-card">
+              <p class="section-kicker">Root cause summary</p>
+              <p><code>getUser</code> is cache-first. <code>updateUser</code> persists the updated record to <code>userStore</code> but never invalidates the module-level <code>userCache</code>. Subsequent calls to <code>getUser</code> return the stale cached entry until process restart.</p>
+              <div class="diagnosis-meta">
+                <div><span>Primary fault</span><strong>user-service.ts:12–15</strong></div>
+                <div><span>Cache read</span><strong>user-service.ts:4–10</strong></div>
+                <div><span>Regression test</span><strong>cache-invalidation.test.ts:14</strong></div>
+              </div>
+            </article>
+            <article class="evidence-block">
+              <h3>Cited source</h3>
+              <p class="step-evidence">src/services/user-service.ts · lines 4–15 resolved</p>
+              <pre><code> 4  export function getUser(id: string): UserRecord | undefined {
+ 5    const cached = userCache.get(id);
+ 6    if (cached) return cached;
+ 7    const record = userStore.find(id);
+ 8    if (record) userCache.set(id, record);
+ 9    return record;
+10  }
+11
+12  export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+13    const updated = userStore.update(id, patch);
+14    return updated;
+15  }</code></pre>
+            </article>
+            <article class="evidence-block">
+              <h3>Proposed diff</h3>
+              <p class="step-evidence">Applied in a disposable scratch checkout</p>
+              <pre><code>--- a/src/services/user-service.ts
++++ b/src/services/user-service.ts
+@@ -12,5 +12,6 @@ export function getUser(id: string): UserRecord | undefined {
+ 
+ export function updateUser(id: string, patch: Partial&lt;Omit&lt;UserRecord, "id"&gt;&gt;&gt;): UserRecord | undefined {
+   const updated = userStore.update(id, patch);
++  if (updated) userCache.delete(id);
+   return updated;
+ }</code></pre>
+            </article>
+            <article class="evidence-block">
+              <h3>Scratch test log</h3>
+              <p class="step-evidence">Reviewed snapshot · isolated checkout</p>
+              <pre><code>[scratch] baseline: FAIL "does not return a stale cached user after a mutation"
+[scratch] applied:  fix.patch (1 file, +1 insertion)
+[scratch] PASS test/cache-invalidation.test.ts
+  ✓ does not return a stale cached user after a mutation</code></pre>
+            </article>
+          </div>
+          <div class="investigation-side">
+            <aside class="receipt" aria-label="Example context receipt for benchmark RC-02">
+              <div class="receipt-head">
+                <span class="receipt-title">Receipt · RC-02</span>
+                <span class="receipt-badge">cached</span>
+                <span class="receipt-status">verified</span>
+              </div>
+              <div class="receipt-body">
+                <div class="receipt-rows">
+                  <div class="receipt-row"><span class="receipt-label">mode</span><span class="receipt-value">full-context</span></div>
+                  <div class="receipt-row"><span class="receipt-label">model</span><span class="receipt-value">subq-savant-1.4</span></div>
+                  <div class="receipt-row"><span class="receipt-label">files included</span><span class="receipt-value">8</span></div>
+                  <div class="receipt-row"><span class="receipt-label">tokens / input</span><span class="receipt-value">1,041 / 1,509</span></div>
+                  <div class="receipt-row"><span class="receipt-label">redactions</span><span class="receipt-value">0</span></div>
+                  <div class="receipt-row"><span class="receipt-label">repo hash</span><span class="receipt-value hash">0b91498f61dd6f88</span></div>
+                  <div class="receipt-row"><span class="receipt-label">manifest sha256</span><span class="receipt-value hash">ba06b2517010ba98</span></div>
+                  <div class="receipt-row"><span class="receipt-label">citation check</span><span class="receipt-value ok">path + lines resolve</span></div>
+                </div>
+              </div>
+            </aside>
+            <aside class="packed-files">
+              <h3>Packed files (8)</h3>
+              <p>Recorded receipt · 1,041 estimated tokens</p>
+              <ul>
+                <li><span>src/services/user-service.ts</span><span>134 tok</span></li>
+                <li><span>src/cache/user-cache.ts</span><span>120 tok</span></li>
+                <li><span>src/store/user-store.ts</span><span>166 tok</span></li>
+                <li><span>test/cache-invalidation.test.ts</span><span>174 tok</span></li>
+                <li><span>src/observability/cache-metrics.ts</span><span>38 tok</span></li>
+                <li><span>bug-report.md</span><span>65 tok</span></li>
+                <li><span>README.md</span><span>20 tok</span></li>
+                <li><span>package.json</span><span>18 tok</span></li>
+              </ul>
+            </aside>
+          </div>
+        </div>
       </div>
     </section>
 

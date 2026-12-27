@@ -248,13 +248,15 @@ Only `GET` and `HEAD` are redirected. Health checks and Next.js assets are exclu
 
 ## Huse worker
 
-The web **Start Huse** action on `/admin` and the inbox only enqueues a durable job. Claim and advance that job with a separate worker process:
+The production server claims queued Huse jobs in-process. **Start Huse** on `/admin` and the inbox enqueues work, and the application worker advances it until human approval. Provide the analysis with the start form, `CAUSEHOUND_HUSE_ANALYSIS_DIR/<incidentId>.json`, or a cached analysis whose id matches the incident.
+
+Set `CAUSEHOUND_HUSE_WORKER=0` to disable the application worker. Then claim jobs with a separate process:
 
 ```bash
 huse worker --analysis /path/to/incident.json
 ```
 
-Queue control reports `accepting` or `paused`. That status does not prove a worker process is alive.
+Queue control reports `accepting` or `paused`. Pause stops new claims.
 
 ## Live PostgreSQL contract test
 

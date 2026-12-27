@@ -148,7 +148,7 @@ A static site exists with the six sections above, every claim is traceable to a 
 
 ## Implementation (2026-12-22)
 
-The site is implemented as dependency-free static HTML and CSS in [marketing/](../marketing/README.md): `index.html`, `how-it-works.html`, `evidence.html`, `quickstart.html`, `security.html`, `docs.html` and `404.html`, plus `styles.css`, `favicon.svg`, `robots.txt` and `sitemap.xml`. It has no analytics, cookies, JavaScript or build step.
+The site is implemented as dependency-free static HTML and CSS in [marketing/](../marketing/README.md): `index.html`, `how-it-works.html`, `evidence.html`, `quickstart.html`, `security.html`, `docs.html` and `404.html`, plus `styles.css`, `favicon.svg`, self-hosted fonts in `fonts/`, `robots.txt` and `sitemap.xml`. The visual system follows the Causehound Forensic redesign on every page: carbon background, lime actions, Space Grotesk / Geist / JetBrains Mono, split heroes with inspectable receipts, and card-based stages. It has no analytics, cookies, JavaScript or build step. CSP keeps `script-src 'none'`. Stitch HTML source dumps are not part of the deployed site.
 
 - `pnpm marketing:serve` serves the site at `http://127.0.0.1:4173`.
 - `pnpm marketing:check` validates every page, local link, in-page anchor, heading and `aria-labelledby` target. Add `--check-external` to also check external links.

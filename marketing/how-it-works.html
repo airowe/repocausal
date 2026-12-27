@@ -9,7 +9,7 @@
   <meta property="og:description" content="How Causehound scans a repository, packs deterministic context with a receipt, asks SubQ Savant for a causal analysis, verifies every citation and checks repairs in isolated checkouts.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://causehound.com/how-it-works.html">
-  <meta name="theme-color" content="#07090c">
+  <meta name="theme-color" content="#111317">
   <link rel="canonical" href="https://causehound.com/how-it-works.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -42,16 +42,43 @@
 
   <main id="main-content" tabindex="-1">
     <section class="page-hero" aria-labelledby="page-title">
-      <div class="wrap">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>How it works</p>
-        <h1 id="page-title">From untrusted repository text to an inspectable repair.</h1>
-        <p class="lede">Seven deterministic stages turn a repository and a bug report into a causal explanation, verified citations, a minimal patch and a provenance record.</p>
-        <p class="page-hero-nav">
-          <span class="pill">one Savant request</span>
-          <span class="pill">post-model evidence checks</span>
-          <span class="pill">isolated verification</span>
-          <span class="pill">exportable provenance</span>
-        </p>
+      <div class="wrap page-hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>How it works</p>
+          <h1 id="page-title">From untrusted repository text to an inspectable repair.</h1>
+          <p class="lede">Seven deterministic stages turn a repository and a bug report into a causal explanation, verified citations, a minimal patch and a provenance record.</p>
+          <div class="actions">
+            <a class="button primary" href="./quickstart.html">Run the 15-minute quickstart</a>
+            <a class="button secondary" href="./evidence.html">See the evidence and benchmarks</a>
+          </div>
+          <div class="hero-stats">
+            <div><strong>7</strong><span>Deterministic stages</span></div>
+            <div><strong>1</strong><span>Savant request per incident</span></div>
+            <div><strong>0</strong><span>External requests in offline replay</span></div>
+          </div>
+        </div>
+        <aside class="receipt" aria-label="Causehound pipeline receipt">
+          <div class="receipt-head">
+            <span class="receipt-title">Pipeline · incident flow</span>
+            <span class="receipt-badge">deterministic</span>
+            <span class="receipt-status">inspectable</span>
+          </div>
+          <div class="receipt-body">
+            <div class="receipt-rows">
+              <div class="receipt-row"><span class="receipt-label">scan</span><span class="receipt-value">filter and redact</span></div>
+              <div class="receipt-row"><span class="receipt-label">pack</span><span class="receipt-value">receipt + hashes</span></div>
+              <div class="receipt-row"><span class="receipt-label">model</span><span class="receipt-value">subq-savant-1.4</span></div>
+              <div class="receipt-row"><span class="receipt-label">citations</span><span class="receipt-value ok">path + lines resolve</span></div>
+              <div class="receipt-row"><span class="receipt-label">patch</span><span class="receipt-value">scratch checkout</span></div>
+              <div class="receipt-row"><span class="receipt-label">tests</span><span class="receipt-value">reviewed snapshots</span></div>
+              <div class="receipt-row"><span class="receipt-label">export</span><span class="receipt-value">Markdown or JSON</span></div>
+            </div>
+          </div>
+          <div class="receipt-foot">
+            <span>Repository text is untrusted data</span>
+            <span>Model output is validated</span>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -65,7 +92,7 @@
 
         <ol class="steps">
           <li class="step">
-            <span class="step-index" aria-hidden="true">1</span>
+            <span class="step-index" aria-hidden="true">01</span>
             <div class="step-body">
               <p class="step-title">Scan and filter the repository</p>
               <p class="step-detail">Causehound walks the repository, excludes ignored, generated, binary, oversized and secret-like paths, redacts common credentials, and records every excluded path and reason.</p>
@@ -74,7 +101,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">2</span>
+            <span class="step-index" aria-hidden="true">02</span>
             <div class="step-body">
               <p class="step-title">Package context with a receipt and hashes</p>
               <p class="step-detail">A deterministic priority packer builds the package sent to the model. The context receipt records the repository hash, manifest SHA-256, included files with digests, excluded files, redactions, token estimate, utilization and window size.</p>
@@ -83,7 +110,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">3</span>
+            <span class="step-index" aria-hidden="true">03</span>
             <div class="step-body">
               <p class="step-title">Ask Savant for structured causal analysis</p>
               <p class="step-detail">One server-side SubQ Responses request gives <code>subq-savant-1.4</code> the incident and the repository package. It must return a strict JSON schema: summary, causal chain, evidence, alternative hypotheses, a unified diff, regression tests and unknowns.</p>
@@ -92,7 +119,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">4</span>
+            <span class="step-index" aria-hidden="true">04</span>
             <div class="step-body">
               <p class="step-title">Verify every citation against included source</p>
               <p class="step-detail">Each cited path and line range is resolved against the actual files in the packed context before it is shown as verified. Root-cause citations, evidence, causal nodes, regression-test paths and patch paths are validated. Unsafe patch paths are stripped and recorded as unknowns.</p>
@@ -101,7 +128,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">5</span>
+            <span class="step-index" aria-hidden="true">05</span>
             <div class="step-body">
               <p class="step-title">Propose a minimal patch</p>
               <p class="step-detail">The model returns a unified diff, touched files, rationale and risk. Causehound applies it in a disposable scratch checkout to check applicability and shows publication readiness, autonomous review and an independent patch critique separately.</p>
@@ -109,7 +136,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">6</span>
+            <span class="step-index" aria-hidden="true">06</span>
             <div class="step-body">
               <p class="step-title">Verify only in an isolated checkout with reviewed execution rules</p>
               <p class="step-detail">Patch verification never touches your working tree. Host test execution is restricted to reviewed benchmark snapshots identified by tree digests. The separate <code>env</code> command runs a trusted command you supply inside <code>.causehound/environments/&lt;id&gt;/repo</code>, as your own OS user. It is a private checkout, not a sandbox.</p>
@@ -117,7 +144,7 @@
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">7</span>
+            <span class="step-index" aria-hidden="true">07</span>
             <div class="step-body">
               <p class="step-title">Export the evidence and provenance</p>
               <p class="step-detail">Every incident records whether it is live, cached or a curated fixture, the prompt and schema version, usage, response hash and cache key. Markdown and JSON exports include the review, context comparison and context receipt.</p>

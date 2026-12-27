@@ -9,7 +9,7 @@
   <meta property="og:description" content="Run the offline RC-02 investigation in under 20 minutes without a Savant key, then inspect evidence, repair verification and exports.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://causehound.com/quickstart.html">
-  <meta name="theme-color" content="#07090c">
+  <meta name="theme-color" content="#111317">
   <link rel="canonical" href="https://causehound.com/quickstart.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -42,15 +42,47 @@
 
   <main id="main-content" tabindex="-1">
     <section class="page-hero" aria-labelledby="page-title">
-      <div class="wrap">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>15-minute quickstart</p>
-        <h1 id="page-title">First useful result in 15 minutes, without a Savant key.</h1>
-        <p class="lede">This path uses the offline RC-02 replay. It makes no external request. You need Node 22.13 or newer, pnpm and Git.</p>
-        <p class="page-hero-nav">
-          <span class="pill">no API key</span>
-          <span class="pill">no external request</span>
-          <span class="pill">offline replay</span>
-        </p>
+      <div class="wrap page-hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>15-minute quickstart</p>
+          <h1 id="page-title">First useful result in 15 minutes, without a Savant key.</h1>
+          <p class="lede">This path uses the offline RC-02 replay. It makes no external request. You need Node 22.13 or newer, pnpm and Git.</p>
+          <div class="actions">
+            <a class="button primary" href="#start-title">See the two commands</a>
+            <a class="button secondary" href="./evidence.html#rc02-investigation">Inspect RC-02 offline replay</a>
+          </div>
+          <div class="hero-stats">
+            <div><strong>0</strong><span>Savant keys required</span></div>
+            <div><strong>0</strong><span>External requests</span></div>
+            <div><strong>15m</strong><span>First useful result</span></div>
+          </div>
+        </div>
+        <aside class="receipt" aria-label="Offline RC-02 quickstart receipt">
+          <div class="receipt-head">
+            <span class="receipt-title">Offline replay · RC-02</span>
+            <span class="receipt-badge">no key</span>
+            <span class="receipt-status">local</span>
+          </div>
+          <div class="receipt-body">
+            <div class="receipt-rows">
+              <div class="receipt-row"><span class="receipt-label">runtime</span><span class="receipt-value">Node 22.13+</span></div>
+              <div class="receipt-row"><span class="receipt-label">package manager</span><span class="receipt-value">pnpm</span></div>
+              <div class="receipt-row"><span class="receipt-label">case</span><span class="receipt-value">RC-02</span></div>
+              <div class="receipt-row"><span class="receipt-label">host</span><span class="receipt-value">127.0.0.1:3000</span></div>
+              <div class="receipt-row"><span class="receipt-label">working tree</span><span class="receipt-value ok">never patched</span></div>
+            </div>
+            <div class="receipt-divider"></div>
+            <p class="receipt-label" style="margin-bottom: 6px;">Install and start the offline demo</p>
+            <div class="receipt-code">
+              <div>pnpm install --frozen-lockfile</div>
+              <div>pnpm dev --hostname 127.0.0.1</div>
+            </div>
+          </div>
+          <div class="receipt-foot">
+            <span>Open the RC-02 causal graph</span>
+            <span>?case=RC-02&amp;tab=graph</span>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -84,7 +116,7 @@ pnpm dev --hostname 127.0.0.1</code></pre>
 
         <ol class="steps">
           <li class="step">
-            <span class="step-index" aria-hidden="true">1</span>
+            <span class="step-index" aria-hidden="true">01</span>
             <div class="step-body">
               <p class="step-title">2–5 minutes · reproduce the story</p>
               <p class="step-detail">Select the root-cause node, follow it into <strong>Source</strong>, and confirm that the cited file and line range exist in the repository sidebar.</p>
@@ -92,21 +124,21 @@ pnpm dev --hostname 127.0.0.1</code></pre>
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">2</span>
+            <span class="step-index" aria-hidden="true">02</span>
             <div class="step-body">
               <p class="step-title">5–8 minutes · inspect the context</p>
               <p class="step-detail">Open <strong>Context</strong> to review the manifest, token estimate, redactions and provenance hashes. Open <strong>Compare</strong> to see the full-context, retrieval and counterfactual replays. The counterfactual is a negative control.</p>
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">3</span>
+            <span class="step-index" aria-hidden="true">03</span>
             <div class="step-body">
               <p class="step-title">8–11 minutes · review the repair</p>
               <p class="step-detail">Open <strong>Patch</strong> and <strong>Verify</strong>. Read the diff, rationale, publication readiness and check-run preview. Treat the independent critic as a second opinion, not ground truth.</p>
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">4</span>
+            <span class="step-index" aria-hidden="true">04</span>
             <div class="step-body">
               <p class="step-title">11–15 minutes · verify red to green</p>
               <p class="step-detail">Run the isolation command below. The first should report a failing baseline and a passing repaired checkout. The second is a read-only review of the recorded incident.</p>
@@ -121,7 +153,7 @@ pnpm dev --hostname 127.0.0.1</code></pre>
             </div>
           </li>
           <li class="step">
-            <span class="step-index" aria-hidden="true">5</span>
+            <span class="step-index" aria-hidden="true">05</span>
             <div class="step-body">
               <p class="step-title">15–18 minutes · hand off</p>
               <p class="step-detail">Export Markdown or JSON from the workspace. Keep the context receipt and verification record with the patch. If a CodeHost is configured, start with a dry run and require human review before publication.</p>
@@ -172,12 +204,12 @@ pnpm dev --hostname 127.0.0.1</code></pre>
           <h2 class="section-title" id="real-bug-title">From webhook to reviewed repair</h2>
         </div>
         <ol class="steps">
-          <li class="step"><span class="step-index" aria-hidden="true">1</span><div class="step-body"><p class="step-title">Send or import the incident</p><p class="step-detail">Post a normalized signal to the authenticated webhook inbox, or open <strong>Investigate</strong> with a report.</p></div></li>
-          <li class="step"><span class="step-index" aria-hidden="true">2</span><div class="step-body"><p class="step-title">Confirm the repository root</p><p class="step-detail">The requested repository path must resolve inside <code>CAUSEHOUND_ROOT</code>.</p></div></li>
-          <li class="step"><span class="step-index" aria-hidden="true">3</span><div class="step-body"><p class="step-title">Authorize the remote analysis</p><p class="step-detail">Only after reviewing what will be sent to SubQ. Repository content is treated as untrusted data and fenced in the prompt.</p></div></li>
-          <li class="step"><span class="step-index" aria-hidden="true">4</span><div class="step-body"><p class="step-title">Inspect evidence and alternatives</p><p class="step-detail">Read the competing hypotheses and exact source excerpts before looking at the patch.</p></div></li>
-          <li class="step"><span class="step-index" aria-hidden="true">5</span><div class="step-body"><p class="step-title">Run the repair in isolation</p><p class="step-detail">Apply the patch only in a disposable checkout or a private environment, and run only trusted commands.</p></div></li>
-          <li class="step"><span class="step-index" aria-hidden="true">6</span><div class="step-body"><p class="step-title">Export and review</p><p class="step-detail">Export the investigation and review the branch or pull request. Publication always needs human approval.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">01</span><div class="step-body"><p class="step-title">Send or import the incident</p><p class="step-detail">Post a normalized signal to the authenticated webhook inbox, or open <strong>Investigate</strong> with a report.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">02</span><div class="step-body"><p class="step-title">Confirm the repository root</p><p class="step-detail">The requested repository path must resolve inside <code>CAUSEHOUND_ROOT</code>.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">03</span><div class="step-body"><p class="step-title">Authorize the remote analysis</p><p class="step-detail">Only after reviewing what will be sent to SubQ. Repository content is treated as untrusted data and fenced in the prompt.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">04</span><div class="step-body"><p class="step-title">Inspect evidence and alternatives</p><p class="step-detail">Read the competing hypotheses and exact source excerpts before looking at the patch.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">05</span><div class="step-body"><p class="step-title">Run the repair in isolation</p><p class="step-detail">Apply the patch only in a disposable checkout or a private environment, and run only trusted commands.</p></div></li>
+          <li class="step"><span class="step-index" aria-hidden="true">06</span><div class="step-body"><p class="step-title">Export and review</p><p class="step-detail">Export the investigation and review the branch or pull request. Publication always needs human approval.</p></div></li>
         </ol>
 
         <div class="actions" style="margin-top: 26px;">

@@ -21,7 +21,7 @@ Audited December 20, 2026 and updated December 23, 2026 against the roadmap and 
 - There is no multi-region or highly available control plane.
 - The tenant console exports and deletes attributable stores. Hash-chained audit records and short-lived security state follow operator retention. `huse audit prune --days <count>` removes an old ledger prefix with a verifying checkpoint.
 - The GitHub App picker is admin-only and does not yet create branches from the UI.
-- **Start Huse** on `/admin` and the inbox only enqueues a durable job. An operator still has to run `huse worker --analysis <file>` to claim and advance that job. Queue control reports `accepting` or `paused`; it does not prove that a worker process is alive.
+- **Start Huse** queues a durable job. The application process claims that job unless `CAUSEHOUND_HUSE_WORKER=0`. The job still needs an analysis path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, or a cached analysis whose id matches the incident. Queue control reports `accepting` or `paused`; a live worker heartbeat is not exposed as a separate health check.
 - The investigation graph is repository-scoped. Cross-repository exploration is a separate dependency view.
 - iOS `atos`, Hermes source-map and Flutter split-debug symbol paths are implemented but have not been validated with real device artifacts.
 - The live-analysis dialog reports elapsed time, cancellation and server progress events, not token-level model output.

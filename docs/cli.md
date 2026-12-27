@@ -37,10 +37,10 @@ The `huse` command group is also available as the compatibility alias `commander
 | Command | Purpose |
 | --- | --- |
 | `huse run <incidentId> --analysis <file> [--tenant <tenant>]` | Start and advance a durable Huse investigation. |
-| `huse worker --analysis <file-or-dir> [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. A directory loads `<incidentId>.json` for each job. |
+| `huse worker [--analysis <file-or-dir>] [--tenant <tenant>]` | Run the durable worker loop with retry, leasing and drain. Jobs can carry `analysisPath`, or a directory loads `<incidentId>.json` for each job. |
 | `huse approve <incidentId> [--tenant <tenant>]` | Approve a job waiting at the publication gate. |
 
-The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication. Administrators can also queue jobs from `/admin` or from an inbox incident with **Start Huse**. The web action enqueues the job; run the worker separately (`huse worker --analysis <file>`) to process it.
+The worker uses the tenant policy’s concurrency cap and requires an explicit approval before publication. Administrators can also queue jobs from `/admin` or from an inbox incident with **Start Huse**. The application server claims those jobs unless `CAUSEHOUND_HUSE_WORKER=0`. A separate `huse worker` process remains available for CLI-only hosts.
 
 ## Operations
 
