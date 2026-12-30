@@ -23,7 +23,7 @@ The `huse` command group is also available as the compatibility alias `commander
 | `huse scan <repository> [--json]` | Scan a repository and print the context receipt. |
 | `huse analyze <repository> --bug <report> [--authorize] [--offline] [--out <file>]` | Run one full-context, retrieval or counterfactual analysis and optionally write the incident JSON. |
 | `huse analyze-dir <dir> [--ask <question>]... [--authorize] [--json] [--brief] [--out <file>]` | Produce a ten-section, evidence-grounded directory report. |
-| `huse investigate <repository> --bug <report> [--authorize] [--offline] [--out <file>] [--patch-out <file>] [--run-tests --test-command <command>] [--cleanup]` | Compose analysis, local review, optional patch export and optional trusted isolated red/green verification. |
+| `huse investigate <repository> --bug <report> [--authorize] [--offline] [--out <file>] [--patch-out <file>] [--test-patch-out <file>] [--run-tests --test-command <command>] [--full-test-command <command>] [--cleanup]` | Understand the bug, propose failing tests and a source repair, review locally, and optionally prove the repair in an isolated environment. With `--run-tests`, Causehound applies the test patch, requires the trusted command to fail, applies the source patch, and requires that command to pass. `--full-test-command` runs the broader suite afterward. |
 | `huse patch export <analysis.json> --out <file>` | Extract the proposed unified diff from an incident analysis JSON. |
 | `huse verify <repository> --patch <file> [--test-command <command>]` | Apply a patch in a disposable checkout. Tests run only for reviewed benchmark snapshots. |
 | `huse ownership <repository> --analysis <file>` | Resolve blame owners, CODEOWNERS matches, rollback candidates and a notification draft. |
@@ -46,7 +46,7 @@ The worker uses the tenant policy’s concurrency cap and requires an explicit a
 
 | Command group | Purpose |
 | --- | --- |
-| `huse mcp serve` | Serve the local read-only MCP tools over stdio. |
+| `huse mcp serve` | Serve the local MCP tools over stdio, including `investigate` and `publication_preview`. |
 | `huse env ...` | Create and inspect isolated red/green test checkouts. The supplied test command runs as the current OS user. |
 | `huse jobs prune --days <count>` | Remove old completed or dead jobs. |
 | `huse security prune` | Remove expired revocations, rate-limit windows, replay keys and SAML state. |
@@ -62,7 +62,7 @@ The worker uses the tenant policy’s concurrency cap and requires an explicit a
 
 ## Boundaries
 
-- Live analysis sends repository context and, unless memory is disabled programmatically, the tenant's operator-memory block to the configured model provider and requires `--authorize` unless replayed from cache. Offline replay first tries the memory-on cache key, then the published memory-off key. Never place `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
-- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` runs the trusted command you provide and is not a sandbox. The isolated checkout does not receive a host `node_modules` link; put the runner on `PATH` or use an absolute command.
+- Live analysis sends repository context and, unless memory is disabled programmatically, the tenant's operator-memory block to the configured model provider and requires `--authorize` unless replayed from cache. The workspace repair loop and MCP `investigate` use the same authorization rule. Offline replay first tries the memory-on cache key, then the published memory-off key. Never place `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` in client code, logs, fixtures or committed files.
+- Patch verification and `env redgreen` never run in the user’s working tree. `verify` runs only the fixed benchmark test command for reviewed snapshots. `env redgreen` and `investigate --run-tests` run the trusted command you provide and are not a sandbox. The isolated checkout copies the source repository's own `node_modules` when present, including package `dist` files those tests need, and does not link Causehound's `node_modules`. Repository build directories outside `node_modules` stay excluded. Put the runner on `PATH` or use an absolute command.
 - `huse env run` applies the tenant provider allowlist. `--tenant` selects the tenant; the process tenant is used when it is omitted.
 - `audit prune` removes a leading prefix of the hash chain and records the last pruned sequence and hash in a checkpoint. It refuses to prune an invalid chain so the remaining suffix remains verifiable.

@@ -1,0 +1,31 @@
+{
+  "id": "RC-09",
+  "title": "Producer omits a focused input the presentation layer never receives",
+  "category": "missing producer observation",
+  "bugReport": "While a wrapped input has keyboard focus, snapshot omits the field that receives typing and focused=true matches nothing. The producer leaves the input out of the tree and reports the container as focused. Required: show the hidden input once under the right parent with focused=true, do not guess when focus and app ownership cannot be proven, and leave a normal screen unchanged with no extra device calls.",
+  "testCommand": "pnpm exec vitest run --config \"$PWD/vitest.benchmark.config.ts\" --root {repo} --reporter=dot",
+  "failingTestPath": "test/snapshot.test.ts",
+  "expectedRootCause": { "filePath": "src/device.ts", "startLine": 26, "endLine": 28 },
+  "expectedEvidence": [
+    { "filePath": "src/device.ts", "startLine": 26, "endLine": 28 },
+    { "filePath": "src/device.ts", "startLine": 10, "endLine": 16 },
+    { "filePath": "src/snapshot.ts", "startLine": 4, "endLine": 9 },
+    { "filePath": "src/presentation.ts", "startLine": 3, "endLine": 13 }
+  ],
+  "expectedCausalHops": [
+    "acquireTree returns the producer tree unchanged",
+    "the hidden focused input never enters that tree",
+    "snapshot publishes the presented producer tree",
+    "focused=true matches nothing because the field was never acquired"
+  ],
+  "knownGoodPatchPath": "fix.patch",
+  "distractorFiles": ["src/presentation.ts"],
+  "scoring": {
+    "rootCauseWeight": 0.35,
+    "evidencePrecisionWeight": 0.15,
+    "evidenceRecallWeight": 0.2,
+    "causalCoverageWeight": 0.15,
+    "patchWeight": 0.1,
+    "testsWeight": 0.05
+  }
+}

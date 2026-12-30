@@ -1,0 +1,27 @@
+diff --git a/src/device.ts b/src/device.ts
+--- a/src/device.ts
++++ b/src/device.ts
+@@ -24,5 +24,21 @@ export interface DeviceScreen {
+ export const RECOVERY_LIMIT = 8;
+ 
+ export function acquireTree(screen: DeviceScreen): SnapshotNode[] {
+-  return screen.nodes.map((node) => ({ ...node }));
++  const tree = screen.nodes.map((node) => ({ ...node }));
++  const hidden = screen.hiddenFocusedInput;
++  if (!hidden?.proven) return tree;
++  if (tree.some((node) => node.id === hidden.id)) return tree;
++  const parent = tree.find((node) => node.id === hidden.parentId);
++  if (!parent) return tree;
++  if (screen.extraDeviceCalls >= RECOVERY_LIMIT) return tree;
++  screen.extraDeviceCalls += 1;
++  parent.focused = false;
++  tree.push({
++    id: hidden.id,
++    parentId: hidden.parentId,
++    type: hidden.type,
++    label: hidden.label,
++    focused: true,
++    editable: true
++  });
++  return tree;
+ }

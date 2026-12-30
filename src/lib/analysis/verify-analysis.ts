@@ -17,6 +17,7 @@ export interface VerifiedAnalysis {
   evidence: Evidence[];
   hypotheses: Hypothesis[];
   patch: PatchProposal;
+  testPatch?: PatchProposal;
   regressionTests: RegressionTest[];
   unknowns: string[];
   stats: {
@@ -88,11 +89,8 @@ export function verifyModelAnalysis(model: ModelAnalysis, files: ScannedFile[]):
     };
   });
 
-  const diffPaths = parseDiffPaths(model.patch.diff);
-  const declaredPaths = [...model.patch.touchedFiles, ...diffPaths].map(normalizePath);
-  const unsafePatchPaths = declaredPaths.filter((candidate) => !isSafeRelativePath(candidate));
-  const safeTouchedFiles = [...new Set(declaredPaths.filter(isSafeRelativePath))].sort();
-  if (unsafePatchPaths.length > 0) issues.push("Patch contained unsafe path references and will not be applied.");
+  const sourcePatch = sanitizePatch(model.patch, issues, "Patch");
+  const testPatch = model.testPatch ? sanitizePatch(model.testPatch, issues, "Test patch") : undefined;
 
   const regressionTests = model.regressionTests.filter((test) => isSafeRelativePath(normalizePath(test.filePath)));
   if (regressionTests.length !== model.regressionTests.length) issues.push("Unsafe regression-test path was removed.");
@@ -103,15 +101,28 @@ export function verifyModelAnalysis(model: ModelAnalysis, files: ScannedFile[]):
     causalChain: { nodes, edges },
     evidence,
     hypotheses,
-    patch: { ...model.patch, touchedFiles: safeTouchedFiles },
+    patch: sourcePatch.patch,
+    ...(testPatch ? { testPatch: testPatch.patch } : {}),
     regressionTests,
     unknowns: [...model.unknowns, ...issues],
     stats: {
       evidenceTotal: model.evidence.length,
       evidenceVerified: evidence.length,
       rootCauseVerified: rootResolved.ok,
-      unsafePatchPaths
+      unsafePatchPaths: [...sourcePatch.unsafePatchPaths, ...(testPatch?.unsafePatchPaths ?? [])]
     }
+  };
+}
+
+function sanitizePatch(patch: PatchProposal, issues: string[], label: string): { patch: PatchProposal; unsafePatchPaths: string[] } {
+  const diffPaths = parseDiffPaths(patch.diff);
+  const declaredPaths = [...patch.touchedFiles, ...diffPaths].map(normalizePath);
+  const unsafePatchPaths = declaredPaths.filter((candidate) => !isSafeRelativePath(candidate));
+  const safeTouchedFiles = [...new Set(declaredPaths.filter(isSafeRelativePath))].sort();
+  if (unsafePatchPaths.length > 0) issues.push(`${label} contained unsafe path references and will not be applied.`);
+  return {
+    patch: { ...patch, touchedFiles: safeTouchedFiles },
+    unsafePatchPaths
   };
 }
 

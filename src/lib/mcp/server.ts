@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import { resolveContainedPath } from "@/lib/security/path-containment";
 import { authSettings, storageSettings } from "@/lib/runtime/settings";
 import readline from "node:readline";
-import { IncidentAnalysisSchema } from "@/lib/contracts";
+import { AnalysisModeSchema, IncidentAnalysisSchema } from "@/lib/contracts";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { buildAutonomousReview } from "@/lib/analysis/autonomous-review";
@@ -15,6 +15,8 @@ import { CausalMemory } from "@/lib/memory/causal-memory";
 import { OperatorMemory } from "@/lib/memory/operator-memory";
 import { rememberSafely } from "@/lib/memory/recall";
 import { blastRadius, buildCrossRepoGraph, findDependencyPath } from "@/lib/graph/cross-repo-graph";
+import { runInvestigation } from "@/lib/analysis/investigate";
+import { buildPublicationPreview } from "@/lib/codehost/publication-preview";
 
 interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 interface RpcResponse { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } }
@@ -30,7 +32,9 @@ const TOOLS = [
   { name: "get_operator_memory", description: "Read tenant-scoped coding practices, codebase memory and prior repair outcomes.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } },
   { name: "list_analyses", description: "List cached incident analyses for the configured tenant.", inputSchema: { type: "object", properties: { limit: { type: "number" } }, additionalProperties: false } },
-  { name: "get_analysis", description: "Read one cached incident analysis for the configured tenant.", inputSchema: { type: "object", properties: { cacheKey: { type: "string" } }, required: ["cacheKey"], additionalProperties: false } }
+  { name: "get_analysis", description: "Read one cached incident analysis for the configured tenant.", inputSchema: { type: "object", properties: { cacheKey: { type: "string" } }, required: ["cacheKey"], additionalProperties: false } },
+  { name: "investigate", description: "Run the same repair loop as huse investigate: understand the bug, optionally prove the proposed tests and source fix with an operator-supplied trusted command, and return the local review plus publication preview. Live model calls require authorizeRemoteAnalysis. Never publishes.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, bugReport: { type: "string" }, mode: { type: "string" }, omitPath: { type: "string" }, offline: { type: "boolean" }, authorizeRemoteAnalysis: { type: "boolean" }, runTests: { type: "boolean" }, testCommand: { type: "string" }, fullTestCommand: { type: "string" } }, required: ["repositoryPath", "bugReport"], additionalProperties: false } },
+  { name: "publication_preview", description: "Build the draft pull-request preview for a saved incident JSON. Does not publish.", inputSchema: { type: "object", properties: { analysisPath: { type: "string" } }, required: ["analysisPath"], additionalProperties: false } }
 ] as const;
 
 export async function handleMcpRequest(request: RpcRequest, root = storageSettings().root ?? process.cwd()): Promise<RpcResponse | null> {
@@ -140,6 +144,43 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
         provenanceLabel: record.incident!.provenance.label
       }))
     };
+  }
+  if (name === "investigate") {
+    const bugReport = requiredString(args, "bugReport");
+    if (bugReport.trim().length < 10) throw new Error("Bug report must be at least 10 characters.");
+    const offline = args.offline === true;
+    const authorizeRemoteAnalysis = args.authorizeRemoteAnalysis === true;
+    if (!offline && !authorizeRemoteAnalysis) {
+      throw new Error("Remote analysis requires explicit authorization to send repository context to the configured model provider.");
+    }
+    const repository = await authorizedRepository(requiredString(args, "repositoryPath"), root);
+    const mode = typeof args.mode === "string" ? AnalysisModeSchema.parse(args.mode) : "full-context";
+    const result = await runInvestigation({
+      repositoryPath: repository,
+      tenant: configuredTenant(),
+      bugReport,
+      mode,
+      omitPaths: typeof args.omitPath === "string" && args.omitPath.trim() ? [args.omitPath.trim()] : [],
+      offline,
+      authorizeRemoteAnalysis,
+      runTests: args.runTests === true,
+      testCommand: typeof args.testCommand === "string" ? args.testCommand : undefined,
+      fullTestCommand: typeof args.fullTestCommand === "string" ? args.fullTestCommand : undefined,
+      cleanup: true
+    });
+    const preview = buildPublicationPreview(result.incident);
+    return {
+      incident: result.incident,
+      review: { decision: result.review.decision, riskScore: result.review.riskScore, confidence: result.review.confidence, summary: result.review.summary },
+      cacheHit: result.cacheHit,
+      cacheKey: result.cacheKey,
+      publicationPreview: { ready: preview.ready, blockers: preview.blockers, title: preview.title, body: preview.body }
+    };
+  }
+  if (name === "publication_preview") {
+    const analysisPath = await resolveContainedPath(root, requiredString(args, "analysisPath"), "Path");
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile(analysisPath, "utf8")));
+    return buildPublicationPreview(analysis);
   }
   if (name === "get_analysis") {
     const cacheKey = requiredString(args, "cacheKey");

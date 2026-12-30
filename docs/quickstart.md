@@ -49,7 +49,7 @@ Export Markdown or JSON from the workspace. Keep the context receipt and verific
 ## Next step with a real bug
 
 1. Send or import the incident through the authenticated inbox.
-2. Sign in as a responder or admin, open **Investigate**, and confirm the repository path is inside `CAUSEHOUND_ROOT`, or run the CLI directly:
+2. Sign in as a responder or admin, open **New analysis**, confirm the repository path is inside `CAUSEHOUND_ROOT`, and optionally enable the repair loop with a trusted test command. Agents can call the same loop through MCP `investigate`. Or run the CLI directly:
 
 ```sh
 pnpm build:cli
@@ -64,7 +64,7 @@ node dist/cli.js env redgreen ./my-project \
   --cleanup
 ```
 
-Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox. The checkout does not inherit a host `node_modules` link.
+Use `--offline` in place of `--authorize` to replay a matching cache entry. `env redgreen` runs the trusted test command you provide in a private checkout and is not a sandbox. The checkout copies the source repository's own `node_modules` when present, including package `dist` files those tests need, and does not link Causehound's `node_modules`. Put the runner on `PATH` or use an absolute command.
 
 The same loop can run as one command:
 
@@ -75,11 +75,12 @@ node dist/cli.js investigate ./my-project \
   --out incident.json \
   --patch-out fix.patch \
   --run-tests \
-  --test-command 'pnpm test' \
+  --test-command 'pnpm test -- path/to/regression' \
+  --full-test-command 'pnpm test' \
   --cleanup
 ```
 
-`--run-tests` requires `--test-command`, and `--test-command` requires `--run-tests`. The analysis step remains an explicit operator decision. Inspect evidence and alternatives before trusting the patch.
+`--run-tests` requires `--test-command`, and `--test-command` requires `--run-tests`. Causehound first understands the bug, then expects a failing-test patch and a source repair. With `--run-tests`, it applies the tests in a disposable checkout, requires the trusted command to fail, applies the source fix, and requires that command to pass. `--full-test-command` then runs the broader suite in the same environment. The publication preview and draft pull request carry that red-to-green evidence. Publication still needs human approval. The analysis step remains an explicit operator decision in the workspace, CLI, or MCP `investigate` call. Inspect evidence and alternatives before trusting the patch.
 
 3. Open a saved `incident.json` in the workspace with **Open JSON**. The browser reads the file locally and does not upload it. Cached analyses can also be discovered by agents with the read-only MCP `list_analyses` and `get_analysis` tools.
 4. **Start Huse** on `/admin` or the inbox queues the job. The application worker claims it when an analysis path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, or a matching cached analysis is available. Set `CAUSEHOUND_HUSE_WORKER=0` and run `huse worker --analysis incident.json` only when you want a separate process.

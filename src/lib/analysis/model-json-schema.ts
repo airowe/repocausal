@@ -120,9 +120,21 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
       required: ["summary", "diff", "touchedFiles", "risk", "rationale"],
       additionalProperties: false
     },
+    testPatch: {
+      type: "object",
+      properties: {
+        summary: string,
+        diff: string,
+        touchedFiles: { type: "array", items: string },
+        risk,
+        rationale: string
+      },
+      required: ["summary", "diff", "touchedFiles", "risk", "rationale"],
+      additionalProperties: false
+    },
     regressionTests: { type: "array", items: regressionTest },
     unknowns: { type: "array", items: string }
   },
-  required: ["summary", "rootCause", "causalChain", "evidence", "hypotheses", "patch", "regressionTests", "unknowns"],
+  required: ["summary", "rootCause", "causalChain", "evidence", "hypotheses", "patch", "testPatch", "regressionTests", "unknowns"],
   additionalProperties: false
 } as const;

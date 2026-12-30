@@ -1,0 +1,12 @@
+diff --git a/src/presentation.ts b/src/presentation.ts
+--- a/src/presentation.ts
++++ b/src/presentation.ts
+@@ -4,7 +4,7 @@ import type { SnapshotNode } from "./device";
+   const suppressed = new Set<string>();
+   const presented = nodes.map((node) => ({ ...node }));
+   for (const node of presented) {
+-    if (node.focused || !node.label.trim()) continue;
++    if (!node.label.trim()) continue;
+     const parent = presented.find((candidate) => candidate.id === node.parentId);
+     if (!parent || parent.label.trim()) continue;
+     parent.label = node.label;

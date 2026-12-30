@@ -37,7 +37,7 @@ export interface ExecutionRequest {
 }
 
 export interface EvidenceStep {
-  phase: "provider" | "before" | "after" | "trigger" | "wait" | "artifact";
+  phase: "provider" | "before" | "after" | "full-suite" | "trigger" | "wait" | "artifact";
   command: string[];
   exitCode: number;
   durationMs: number;

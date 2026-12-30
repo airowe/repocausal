@@ -22,7 +22,7 @@ describe("Causehound MCP server", () => {
     const init = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" });
     expect(init?.result).toMatchObject({ protocolVersion: "2024-11-05", serverInfo: { name: "causehound" } });
     const list = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-    expect((list?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["scan_repository", "get_operator_memory"]));
+    expect((list?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["scan_repository", "get_operator_memory", "investigate", "publication_preview"]));
     const trace = (list?.result as { tools: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }> }).tools.find((tool) => tool.name === "trace_cross_repo_dependency");
     expect(trace?.inputSchema.properties).not.toHaveProperty("tenant");
   });
@@ -251,6 +251,39 @@ describe("Causehound MCP server", () => {
       expect(contentText(override)).not.toContain("beta-svc");
     } finally {
       if (previous === undefined) delete process.env.CAUSEHOUND_TENANT_ID; else process.env.CAUSEHOUND_TENANT_ID = previous;
+    }
+  });
+
+  it("runs the investigate repair loop and publication preview without publishing", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-mcp-investigate-"));
+    tempDirs.push(root);
+    await fs.mkdir(path.join(root, "repo", "src"), { recursive: true });
+    await fs.writeFile(path.join(root, "repo", "src", "a.ts"), "export const a = 1;\n");
+    const previousCache = process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR;
+    process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR = path.join(root, "cache");
+    try {
+      const unauthorized = await handleMcpRequest({ jsonrpc: "2.0", id: 35, method: "tools/call", params: { name: "investigate", arguments: { repositoryPath: "repo", bugReport: "add returns the wrong total" } } }, root);
+      expect(unauthorized?.result).toMatchObject({ isError: true });
+      expect(contentText(unauthorized)).toContain("explicit authorization");
+
+      const missingCommand = await handleMcpRequest({ jsonrpc: "2.0", id: 36, method: "tools/call", params: { name: "investigate", arguments: { repositoryPath: "repo", bugReport: "add returns the wrong total", offline: true, runTests: true } } }, root);
+      expect(missingCommand?.result).toMatchObject({ isError: true });
+      expect(contentText(missingCommand)).toContain("--run-tests requires --test-command");
+
+      const cacheMiss = await handleMcpRequest({ jsonrpc: "2.0", id: 38, method: "tools/call", params: { name: "investigate", arguments: { repositoryPath: "repo", bugReport: "add returns the wrong total", offline: true } } }, root);
+      expect(cacheMiss?.result).toMatchObject({ isError: true });
+      expect(contentText(cacheMiss)).toContain("No cached analysis matches");
+
+      const outside = await handleMcpRequest({ jsonrpc: "2.0", id: 39, method: "tools/call", params: { name: "investigate", arguments: { repositoryPath: "../../etc", bugReport: "add returns the wrong total", offline: true } } }, root);
+      expect(outside?.result).toMatchObject({ isError: true });
+      expect(contentText(outside)).toContain("outside CAUSEHOUND_ROOT");
+
+      await fs.copyFile(path.join(process.cwd(), "data/demo/RC-02.json"), path.join(root, "incident.json"));
+      const preview = await handleMcpRequest({ jsonrpc: "2.0", id: 37, method: "tools/call", params: { name: "publication_preview", arguments: { analysisPath: "incident.json" } } }, root);
+      expect(preview?.result).toMatchObject({ isError: false });
+      expect(JSON.parse(contentText(preview))).toMatchObject({ title: expect.stringContaining("Causehound repair:") });
+    } finally {
+      if (previousCache === undefined) delete process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR; else process.env.CAUSEHOUND_ANALYSIS_CACHE_DIR = previousCache;
     }
   });
 

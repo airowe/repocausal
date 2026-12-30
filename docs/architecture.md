@@ -121,9 +121,9 @@ Intake is a staging boundary. It never calls Savant or executes repository code 
 
 ### Test environments and execution gateway
 
-`src/lib/environments` runs a red/green check with a trusted command in a private checkout under `.causehound/environments`. Unlike `verifyPatch`, it runs whatever command the operator supplies, as the same OS user. It is not a sandbox.
+`src/lib/environments` runs a red/green check with a trusted command in a private checkout under `.causehound/environments`. Unlike `verifyPatch`, it runs whatever command the operator supplies, as the same OS user. It is not a sandbox. The checkout copies the source repository's own `node_modules` when present so that command can resolve the project's dependencies. `huse investigate --run-tests` understands the bug, applies the proposed failing tests, requires the trusted command to fail, applies the source repair, then accepts the fix only if that command and any full-suite command pass. Publication attaches that evidence to the draft pull request after human approval.
 
-`src/lib/execution` puts that behind a gateway with experimental container, CI and device-cloud adapters. Both are CLI only. See [provider gateway](provider-gateway.md) for what is built and what is planned.
+`src/lib/execution` puts that behind a gateway with experimental container, CI and device-cloud adapters. The workspace **New analysis** dialog and MCP `investigate` call the same `runInvestigation` path as `huse investigate`. Publication still needs human approval. See [provider gateway](provider-gateway.md) for what is built and what is planned.
 
 ### Presentation
 
