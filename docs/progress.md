@@ -2099,3 +2099,8 @@ The first CI run passed every step up to the browser tests, where 28 passed and 
 | `pnpm test` | 577 passed, 8 skipped |
 | `pnpm build` | Passed |
 | `pnpm test:e2e` | 29 passed |
+
+## Secret-scanning false positives, December 30, 2026
+
+- GitHub secret scanning opened four GoCardless live-token alerts on `data/api-call-ledger.jsonl` after `a72db71`. The matched strings were Causehound run IDs that began with `live-` and happened to be 40 characters long. They are not credentials. No GoCardless token is present, so nothing was rotated.
+- Those run IDs, plus the fifth `live-` ledger ID that was one character too short to alert, now begin with `authorized-`. The alerts should be closed as false positives after this lands. Git history still contains the old run IDs; that is expected for a false positive and does not require a history rewrite.
