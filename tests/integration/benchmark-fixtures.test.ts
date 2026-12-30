@@ -11,7 +11,7 @@ const root = process.cwd();
 describe("benchmark fixtures", () => {
   it("each case fails before the known-good patch and passes after it", async () => {
     const directories = (await fs.readdir(path.join(root, "benchmarks"))).filter((name) => name.startsWith("RC-")).sort();
-    expect(directories).toHaveLength(8);
+    expect(directories).toHaveLength(9);
     for (const directory of directories) {
       const caseDirectory = path.join(root, "benchmarks", directory);
       const manifest = BenchmarkCaseManifestSchema.parse(JSON.parse(await fs.readFile(path.join(caseDirectory, "case.json"), "utf8")));
@@ -41,6 +41,15 @@ describe("verification boundaries", () => {
       repositoryPath, diff: diff.replace("+  if (updated)", "+  if (true)"), testCommand: manifest.testCommand
     });
     expect(changed).toMatchObject({ patchApplied: true, status: "not-run", testsRun: false });
+    const missing = path.join(root, "benchmarks", "RC-09-missing-focused-input");
+    const distractor = await fs.readFile(path.join(missing, "distractor.patch"), "utf8");
+    const missed = await verifyPatch({
+      repositoryPath: path.join(missing, "repo"),
+      diff: distractor,
+      testCommand: JSON.parse(await fs.readFile(path.join(missing, "case.json"), "utf8")).testCommand
+    });
+    expect(missed.patchApplied).toBe(true);
+    expect(missed.passingAfter).not.toBe(true);
     const demo = await buildFixtureAnalysis(directory);
     expect(scoreIncident({ ...demo, verification: changed }, manifest).regressionTestPassRate).toBe(0);
     expect(scoreIncident({ ...demo, verification: { ...changed, testsRun: true, passingAfter: false } }, manifest).regressionTestPassRate).toBe(0);

@@ -2014,3 +2014,88 @@ Verification on the final tree:
 | `pnpm build`, `pnpm test:e2e` | Not run locally, left to CI |
 
 The first CI run passed every step up to the browser tests, where 28 passed and 1 failed. The failing step clicks a checkbox before the page is hydrated, and had also failed and then passed on retry on December 27 before this change. The test now clicks again until the page responds; the assertion is unchanged.
+
+## Live agent-device issue pass, December 27, 2026
+
+- Owner authorized a live Causehound pass for public `callstack/agent-device` issue `#6053` against `origin/main` `ab874eabd4`. The local checkout was 1,133 commits behind, so the analysis used a temporary worktree of current public main. The full repository packed to 3,935,003 tokens and was truncated at the 4,000,000-token window, so the live call used `packages/capture-kit` instead: 384 files, 656,134 tokens, not truncated.
+- Two `subq-savant-1.4` attempts with default max reasoning returned HTTP 200 `incomplete` because reasoning consumed the 32,000 output-token cap and left empty JSON. A third attempt with low reasoning produced live analysis `rc-97e7db5e8eb3c3`. Input tokens 677,043, output tokens 18,724, latency 67,745 ms. Root-cause citation `src/ios-snapshot-engine/rows.ts:27-64` resolved. Five evidence citations resolved. Local review returned `REVIEW`, risk 20/100. The proposed patch was not applied or tested.
+- Raised the process ceiling to `CAUSEHOUND_MAX_REQUESTS=60` for this pass because the sanitized ledger already had 39 entries and request slots 1–42 were reserved. The ledger now has 42 entries. Did not publish, open a pull request, or submit a competition entry.
+
+## Missing-observation engine training, December 27, 2026
+
+- The live `#6053` miss was a training failure, not a verified repair. Full `callstack/agent-device` packing truncated 4,911 files and dropped the iOS snapshot producer, including `RunnerTests+SnapshotAcquisition.swift`, `RunnerAXSnapshotBridge.m` and `packages/platform-apple/src/snapshot-source/tree.ts`. The live call then analyzed only `packages/capture-kit`, so the model could cite `rows.ts` and never see the acquisition path. Issue `#6053` already said the accessibility server leaves the input out of the tree. Closed PR `#4988` recovered that field in the runner. The proposed `rows.ts` guard assumed the omitted node was present.
+- Prompt `causehound.prompt.v2` now requires tracing a reported omission to the earliest producer, restoring the report's required behavior, and treating truncated or package-only context as incomplete. Truncated full-context packing ranks by the bug report. After that change, packing the same public `origin/main` tree with the `#6053` report kept the runner acquisition files, the AX bridge, the Apple tree parser, `rows.ts` and the snapshot router. Large packed contexts now default to low reasoning so a 32,000-token cap is not consumed by max reasoning. Local review rejects a later-filter diagnosis when the report says the producer omitted the observation.
+- Added RC-09, a synthetic missing-observation fixture. Ground truth stays outside `repo/`. The known-good producer recovery failed before the patch and passed after it. A presentation-only distractor patch still failed the regression. No live Savant score is claimed for RC-09. Published RC-01 through RC-05 offline replay still scored 15 prompt-v1 cache hits. No new model call, publication or competition submission.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (567 passed, 8 skipped), `pnpm build`, `pnpm test:e2e` (29 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached runs).
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 567 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached RC-01 through RC-05 runs; RC-06 through RC-09 skipped for missing live cache |
+
+## Live swipe historical-bug pass, December 28, 2026
+
+- Owner authorized a live Causehound pass on public `airowe/swipe`. The analyzed tree was a disposable export of `8191022^` plus the regression tests from `8191022`. The historical source fix was not present. Parent code plus those tests failed 10 of 82 `extract.spec.ts` cases. The full tree packed to 219 files and 430,778 tokens, not truncated. Repository hash `5d484ab60050b46e8808165aa695af12e2c9ccd7c94da1943f40b959a3d6fba2`.
+- `subq-savant-1.4` with prompt `causehound.prompt.v2` produced live analysis `rc-7ed6d98f8b65ca`. Input tokens 463,562, output tokens 12,368, reasoning tokens 9,703, latency 40,676 ms. Root-cause citation `packages/swipe/server/src/extract.ts:267-323` resolved. Three evidence citations resolved. Confidence 97%. The diagnosis named the default-export classifier treating tagged templates, ternaries and logical expressions as opaque non-components. Local review returned `REVIEW`, risk 20/100, because Causehound's isolated verifier does not run swipe's `bun test`.
+- The proposed patch touched only `packages/swipe/server/src/extract.ts`. Causehound applicability passed. In a disposable checkout, `bun test src/extract.spec.ts` failed 10 before the patch and passed 82 after it. The historical `8191022` source patch also passed 82. The model patch is not byte-identical to that commit: it accepts tagged templates and recurses into ternary and logical branches, while leaving those node types on the non-component list. Raised the process ceiling to `CAUSEHOUND_MAX_REQUESTS=60`. The ledger now has 43 entries. Did not modify the swipe working tree, publish, or submit a competition entry. Private `thelowpost` was not sent.
+
+## TDD investigation loop, December 28, 2026
+
+- The swipe live pass diagnosed the classifier bug, but Causehound itself never ran the failing tests. `analyze --verify-patch` only checks applicability. Isolated checkouts previously omitted `node_modules`, skipped package `dist` directories, and kept a restricted `PATH` that could not find `bun`. Local review therefore returned `REVIEW` at risk 20/100.
+- Isolated test checkouts now copy the source repository's own `node_modules`, including package `dist` files, and keep repository build directories outside `node_modules` excluded. The test process inherits the host `PATH` so an operator runner such as `bun` can execute. Causehound's own `node_modules` is still not linked in.
+- Replayed the existing swipe patch through that isolated path with no new model call. TDD baseline: `bun test src/extract.spec.ts` ran 82 tests, 72 pass and 10 fail. `env redgreen` then failed 10 before the patch and passed 82 after it. Attaching that verification to live analysis `rc-7ed6d98f8b65ca` changed local review from `REVIEW` risk 20/100 to `ACCEPT` risk 0/100. Ledger remains 43 entries.
+
+## Repair loop: tests, environment, pull-request evidence, December 28, 2026
+
+- The product loop is now: understand the bug, write failing tests that prove the required behavior, apply the source repair that makes those tests pass, run the repair in an isolated environment, and attach that evidence to the draft pull request. Prompt `causehound.prompt.v3` asks for a separate `testPatch` and source `patch`. Offline replay still reads prompt-v2 and prompt-v1 cache entries. No new live Savant score is claimed for test writing.
+- `huse investigate --run-tests --test-command` no longer refuses diagnosis when the current tree has no failing test. If a baseline run already fails, that output is attached to the bug report. After analysis, Causehound applies the test patch, requires the trusted command to fail, applies the source patch, and requires that command to pass. `--full-test-command` runs the broader suite in the same environment. Model output still cannot become the test command.
+- Publication preview and the draft pull-request body now include the proposed failing tests, red-to-green results, and full-suite evidence when present. Publication still requires human approval and `--publish`. The workspace Patch tab shows the test diff above the source diff.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (574 passed, 8 skipped), `pnpm build`, `pnpm test:e2e` (29 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached runs).
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 574 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached RC-01 through RC-05 runs; RC-06 through RC-09 skipped for missing live cache |
+| Swipe TDD baseline | 72 pass, 10 fail of 82 |
+| Swipe `env redgreen` of the existing model patch | Verified, 10 fail before and 82 pass after |
+| Local review after that verification | `ACCEPT`, risk 0/100 |
+
+## Live swipe repair loop, December 28, 2026
+
+- Owner asked to run the repair loop against one of their repos. The pass used public `airowe/swipe` in a disposable export of `8191022^`. The historical source fix and the regression tests added by `8191022` were both absent. Parent `extract.spec.ts` passed 69 of 69. The packed tree was 218 files and 430,063 tokens, not truncated. Repository hash `5ff22f25029b4039d5ecac0c84ff42cb27b3100d747de1308b94a9aeb498433e`. Private `thelowpost` was not sent. The swipe working tree was not modified.
+- `subq-savant-1.4` with prompt `causehound.prompt.v3` produced live analysis `rc-ec073cc80fe687`. Input tokens 462,747, output tokens 20,583, reasoning tokens 16,399, latency 60,256 ms. Root-cause citation `packages/swipe/server/src/extract.ts:289-323` resolved. Five evidence citations resolved. Confidence 90%.
+- The model wrote `packages/swipe/server/src/defaultExportContract.spec.ts` with six cases and a one-file source patch in `extract.ts`. After the test patch, `bun test` failed the three accept cases and passed the three reject cases: 637 pass, 3 fail of 640. After the source patch, all six new tests passed. Causehound's isolated environment recorded failing-before, passing-after, and a passing full `bun test` run. Local review returned `ACCEPT`, risk 0/100. The publication preview was ready. No pull request was opened.
+- The proposed source patch requires every ternary or logical branch to be component-capable. The analysis recorded that as an unknown, because the report only required rejecting all-non-component forms. Raised the process ceiling to `CAUSEHOUND_MAX_REQUESTS=60`. The ledger now has 44 entries. Did not publish or submit a competition entry.
+
+| Result | Value |
+| --- | --- |
+| Live analysis | `rc-ec073cc80fe687` |
+| Root cause | `packages/swipe/server/src/extract.ts:289-323` |
+| New tests after test patch | 3 fail, 3 pass |
+| New tests after source patch | 6 pass |
+| Isolated full `bun test` | Passed |
+| Review | `ACCEPT`, risk 0/100 |
+| Publication preview | Ready; PR not opened |
+
+## UI and agent repair loop, December 29, 2026
+
+- The workspace **New analysis** dialog and MCP `investigate` now call the same `runInvestigation` path as `huse investigate`. Enabling the repair loop requires an operator-supplied trusted test command. The stream reports `baseline` and `prove-repair`. Publication remains human-gated. MCP `publication_preview` builds the draft pull-request body and does not publish.
+- A live MCP or workspace call still requires explicit authorization. Offline replay uses a matching cache entry. Model output never becomes the test command.
+- No new live model call was made for this change. The saved swipe repair was not published onto current swipe `main`.
+- Browser check on `http://localhost:3210`: **New analysis** exposes the repair-loop fields, **Run repair loop** stays disabled until a path, authorization and trusted command are present, and the dialog footer remains visible on desktop and a 390×844 mobile viewport. The loop itself was not submitted from the browser.
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 577 passed, 8 skipped |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |

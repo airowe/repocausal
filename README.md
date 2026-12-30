@@ -78,7 +78,7 @@ The API key stays server-side. Repository content is fenced as untrusted data. S
 - GitHub App authentication with installation-token caching, an admin repository picker, a `CodeHost` seam, and an isolated branch-to-draft-PR publication workflow.
 - Ownership lookup from the CLI for git blame, CODEOWNERS, rollback candidates, and a notification draft.
 - Air-gapped execution policy, audit exports, and a hardened Helm chart for self-hosted deployment.
-- Local MCP stdio server exposing repository scan, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search, operator practice memory, cross-repository dependency tracing and cached-analysis discovery. See [Agent setup and prompt recipes](docs/agents.md).
+- Local MCP stdio server exposing repository scan, the investigate repair loop, publication preview, incident review, isolated patch verification, ownership, provider listing, audit export, tenant-scoped causal memory search, operator practice memory, cross-repository dependency tracing and cached-analysis discovery. See [Agent setup and prompt recipes](docs/agents.md).
 - Minimal VS Code extension that registers the local MCP server through VS Code's MCP provider API and opens the local investigation surfaces.
 
 ## Measured five-case comparison
@@ -122,18 +122,18 @@ pnpm cli analyze-dir ./my-project --ask "how does caching work?" --authorize --o
 
 `analyze-dir` produces a thorough report across Inventory, Architecture, Behavior, Data, Operations, Quality, Security, Documentation, Dependencies and Gaps. Every finding carries a certainty label and verifiable file, line, verbatim quote and check step. Add `--json` for the full structured report, `--brief` for a shortened view or `--ask` for natural-language questions. See [Directory analysis](docs/analyze-dir.md).
 
-Use `--offline` in place of `--authorize` for a cache-only run. For local browser analysis, launch with `CAUSEHOUND_ROOT` set to the directory containing authorized repositories and use a relative repository path. Leave that variable and credentials unset on a public demo. The verifier checks applicability in scratch space, and only reviewed benchmark tree pairs can run tests.
+Use `--offline` in place of `--authorize` for a cache-only run. For local browser analysis, launch with `CAUSEHOUND_ROOT` set to the directory containing authorized repositories and use a relative repository path. **New analysis** can run the same repair loop as `huse investigate` when the operator supplies a trusted test command. Leave that variable and credentials unset on a public demo. The applicability checker runs in scratch space, and only reviewed benchmark tree pairs can run the fixed benchmark tests.
 
 ### Connect a coding agent
 
-The local MCP server exposes repository scan, incident review, isolated patch verification, ownership, audit export, causal-memory search, operator practice memory, cached-analysis discovery, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
+The local MCP server exposes repository scan, the investigate repair loop, publication preview, incident review, isolated patch verification, ownership, audit export, causal-memory search, operator practice memory, cached-analysis discovery, provider listing and cross-repository dependency tracing. Build the CLI once and point your MCP client at the absolute path:
 
 ```sh
 pnpm build:cli
 node dist/cli.js mcp serve
 ```
 
-Client configurations for Claude Code, Codex, Cursor and VS Code/Copilot, plus copy-paste prompt recipes, are in [Agent setup and prompt recipes](docs/agents.md). The MCP surface does not start live analyses or send repository content to SubQ. Run `huse analyze ... --authorize --out ...` yourself before asking an agent to review or verify the result.
+Client configurations for Claude Code, Codex, Cursor and VS Code/Copilot, plus copy-paste prompt recipes, are in [Agent setup and prompt recipes](docs/agents.md). MCP `investigate` can start the CLI repair loop. A live call requires `authorizeRemoteAnalysis: true` and a server-side model key. Publication still needs human approval.
 
 ## Project map
 

@@ -18,9 +18,14 @@ export function packRepositoryContext(scan: RepositoryScan, options: PackOptions
 
   const available = scan.files.filter((file) => !omitPaths.has(file.path));
   const omittedByMode = scan.files.filter((file) => omitPaths.has(file.path));
+  const priorityRanked = [...available].sort((left, right) => right.priority - left.priority || left.path.localeCompare(right.path, "en-US"));
+  const wouldTruncate = mode !== "retrieval" && exceedsBudget(scan.name, priorityRanked, budget);
+  const incidentAware = wouldTruncate && Boolean(options.bugReport?.trim());
   const ranked = mode === "retrieval"
     ? rankForRetrieval(available, options.bugReport ?? "").slice(0, options.retrievalFileLimit ?? 12)
-    : [...available].sort((left, right) => right.priority - left.priority || left.path.localeCompare(right.path, "en-US"));
+    : incidentAware
+      ? rankForRetrieval(available, options.bugReport ?? "")
+      : priorityRanked;
   const rankedSet = new Set(ranked.map((file) => file.path));
 
   const included: ScannedFile[] = [];
@@ -74,7 +79,9 @@ export function packRepositoryContext(scan: RepositoryScan, options: PackOptions
         ? `deterministic lexical retrieval, ${included.length} files`
         : mode === "counterfactual"
           ? `full context with ${omittedByMode.length} decisive paths ablated`
-          : "single-request full repository context, deterministic priority packing",
+          : incidentAware
+            ? "single-request full repository context, incident-aware truncated packing"
+            : "single-request full repository context, deterministic priority packing",
       contextWindowTokens,
       estimatedTokens,
       utilization: Math.min(1, estimatedTokens / contextWindowTokens),
@@ -155,6 +162,15 @@ function countOccurrences(haystack: string, needle: string): number {
     index += needle.length;
   }
   return count;
+}
+
+function exceedsBudget(name: string, files: ScannedFile[], budget: number): boolean {
+  let usedTokens = estimateTokens(contextHeader(name, "pending")) + 80;
+  for (const file of files) {
+    usedTokens += estimateTokens(renderFileBlock(file) + "\n\n");
+    if (usedTokens > budget) return true;
+  }
+  return false;
 }
 
 function includedReason(file: ScannedFile, mode: string): string {

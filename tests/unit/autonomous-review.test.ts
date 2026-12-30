@@ -77,6 +77,21 @@ describe("autonomous review", () => {
     expect(review.checks.find((item) => item.id === "calibration")?.status).toBe("warn");
   });
 
+  it("flags a later filter blamed for a producer omission and an unrun falsification", async () => {
+    const analysis = await demo();
+    const review = buildAutonomousReview({
+      ...analysis,
+      bugReport: "The producer leaves the input out of the tree.",
+      rootCause: { ...analysis.rootCause, filePath: "src/presentation/rows.ts" },
+      hypotheses: analysis.hypotheses.map((hypothesis, index) => index === 0
+        ? { ...hypothesis, result: "The live capture was not supplied, so the check cannot be run." }
+        : hypothesis)
+    });
+    expect(review.decision).toBe("reject");
+    expect(review.findings.map((item) => item.id)).toEqual(expect.arrayContaining(["missing-observation", "falsification-open"]));
+    expect(review.checks.find((item) => item.id === "missing-observation")?.status).toBe("fail");
+  });
+
   it("maps the repair, evidence, and regression test into an impact surface", async () => {
     const impact = buildTestImpactMap(await demo());
     expect(impact.impactedFiles).toContain("src/services/user-service.ts");

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 export const SCHEMA_VERSION = "causehound.analysis.v1";
-export const PROMPT_VERSION = "causehound.prompt.v1";
+export const PROMPT_VERSION = "causehound.prompt.v3";
+export const PREVIOUS_PROMPT_VERSION = "causehound.prompt.v2";
+export const LEGACY_PROMPT_VERSIONS = ["causehound.prompt.v2", "causehound.prompt.v1"] as const;
 
 export const AnalysisModeSchema = z.enum(["full-context", "retrieval", "counterfactual"]);
 export type AnalysisMode = z.infer<typeof AnalysisModeSchema>;
@@ -174,7 +176,10 @@ export const VerificationResultSchema = z.object({
   stderr: z.string(),
   durationMs: z.number().int().nonnegative(),
   isolatedPath: z.string(),
-  checkedAt: z.string()
+  checkedAt: z.string(),
+  testPatchApplied: z.boolean().optional(),
+  fullSuiteCommand: z.string().nullable().optional(),
+  fullSuitePassed: z.boolean().nullable().optional()
 });
 export type VerificationResult = z.infer<typeof VerificationResultSchema>;
 
@@ -214,7 +219,7 @@ export const ModelRootCauseSchema = z.object({
 });
 
 export const AnalysisProgressStageSchema = z.enum([
-  "scan", "pack", "cache-check", "cache-hit", "savant-request", "validate", "evidence", "patch-verification", "cache-write", "complete"
+  "scan", "pack", "cache-check", "cache-hit", "savant-request", "validate", "evidence", "patch-verification", "baseline", "prove-repair", "cache-write", "complete"
 ]);
 export type AnalysisProgressStage = z.infer<typeof AnalysisProgressStageSchema>;
 export const AnalysisProgressSchema = z.object({ stage: AnalysisProgressStageSchema, message: z.string(), at: z.string() });
@@ -232,6 +237,7 @@ export const IncidentAnalysisSchema = z.object({
   evidence: z.array(EvidenceSchema),
   hypotheses: z.array(HypothesisSchema),
   patch: PatchProposalSchema,
+  testPatch: PatchProposalSchema.optional(),
   regressionTests: z.array(RegressionTestSchema),
   contextReceipt: ContextReceiptSchema,
   provenance: AnalysisProvenanceSchema,
@@ -302,6 +308,13 @@ export const ModelAnalysisSchema = z.object({
     risk: z.enum(["low", "medium", "high"]),
     rationale: z.string().min(1)
   }),
+  testPatch: z.object({
+    summary: z.string().min(1),
+    diff: z.string(),
+    touchedFiles: z.array(z.string()),
+    risk: z.enum(["low", "medium", "high"]),
+    rationale: z.string().min(1)
+  }).optional(),
   regressionTests: z.array(ModelRegressionTestSchema),
   unknowns: z.array(z.string())
 });
@@ -390,6 +403,8 @@ export const AnalysisRequestSchema = z.object({
   mode: AnalysisModeSchema.default("full-context"),
   authorizeRemoteAnalysis: z.boolean().default(false),
   testCommand: z.string().optional(),
+  fullTestCommand: z.string().optional(),
+  runTests: z.boolean().optional(),
   caseId: z.string().optional()
 });
 export type AnalysisRequest = z.infer<typeof AnalysisRequestSchema>;

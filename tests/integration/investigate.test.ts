@@ -49,6 +49,7 @@ function modelAnalysis(): ModelAnalysis {
 describe("investigation workflow", () => {
   it("composes analysis, isolated trusted verification, review and optional cleanup", async () => {
     const { repo, cache, environmentRoot } = await fixture();
+    const stages: string[] = [];
     const result = await runInvestigation({
       repositoryPath: repo,
       bugReport: "add(2, 3) returns -1 instead of 5",
@@ -58,6 +59,7 @@ describe("investigation workflow", () => {
       cleanup: true,
       runTests: true,
       testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      onProgress: (event) => stages.push(event.stage),
       savant: async () => ({
         analysis: modelAnalysis(),
         usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
@@ -78,6 +80,31 @@ describe("investigation workflow", () => {
     expect(await new TestEnvironmentManager(environmentRoot).get(result.environment!.id)).toBeNull();
   }, 30_000);
 
+  it("reports baseline and prove-repair progress for the repair loop", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const stages: string[] = [];
+    await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      onProgress: (event) => stages.push(event.stage),
+      savant: async () => ({
+        analysis: modelAnalysis(),
+        usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+        latencyMs: 12,
+        responseHashInput: JSON.stringify(modelAnalysis()),
+        requestId: "resp_investigate_progress"
+      })
+    });
+    expect(stages[0]).toBe("baseline");
+    expect(stages).toContain("prove-repair");
+  }, 30_000);
+
   it("records a patch-invalid lesson when the candidate diff does not apply", async () => {
     const { repo, cache, environmentRoot } = await fixture();
     const operatorFile = path.join(path.dirname(repo), "operator-memory.json");
@@ -91,7 +118,7 @@ describe("investigation workflow", () => {
       cache,
       environmentRoot,
       runTests: true,
-      testCommand: "true",
+      testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
       operatorMemory: new OperatorMemory(operatorFile),
       causalMemory: new CausalMemory(causalFile),
       savant: async () => ({
@@ -210,4 +237,84 @@ describe("investigation workflow", () => {
     await expect(runInvestigation({ repositoryPath: repo, bugReport: "wrong total", cache, savant: vi.fn(), setupCommand: "true" }))
       .rejects.toThrow("--setup-command requires --run-tests");
   });
+
+  it("still diagnoses when the current tree has no failing test, then requires the proposed tests to fail before the fix", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const result = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      testCommand: "node -e 'const fs=require(\"fs\"); if (!fs.existsSync(\"src/math.test.js\")) process.exit(1); process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      savant: async () => ({
+        analysis: {
+          ...modelAnalysis(),
+          testPatch: {
+            summary: "Prove addition.",
+            diff: "--- /dev/null\n+++ b/src/math.test.js\n@@ -0,0 +1,4 @@\n+import { add } from './math.ts';\n+if (add(2, 3) !== 5) {\n+  throw new Error('expected 5');\n+}\n",
+            touchedFiles: ["src/math.test.js"],
+            risk: "low",
+            rationale: "Locks the reported total."
+          }
+        },
+        usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+        latencyMs: 12,
+        responseHashInput: JSON.stringify(modelAnalysis()),
+        requestId: "resp_tdd_write"
+      })
+    });
+    expect(result.incident.testPatch?.touchedFiles).toContain("src/math.test.js");
+    expect(result.incident.verification).toMatchObject({
+      status: "passed",
+      failingBefore: true,
+      passingAfter: true
+    });
+  }, 30_000);
+
+  it("refuses to continue when the trusted test command never ran", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const savant = vi.fn();
+    await expect(runInvestigation({
+      repositoryPath: repo,
+      bugReport: "wrong total",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      testCommand: "causehound-missing-runner-xyz",
+      savant
+    })).rejects.toThrow("The trusted test command did not run");
+    expect(savant).not.toHaveBeenCalled();
+  });
+
+  it("sends the failing test output into analysis before proposing a repair", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    let seen = "";
+    await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      cleanup: true,
+      runTests: true,
+      testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      savant: async (request) => {
+        seen = request.bugReport;
+        return {
+          analysis: modelAnalysis(),
+          usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+          latencyMs: 12,
+          responseHashInput: JSON.stringify(modelAnalysis()),
+          requestId: "resp_tdd"
+        };
+      }
+    });
+    expect(seen).toContain("<FAILING_TEST>");
+    expect(seen).toContain("add(2, 3) returns -1 instead of 5");
+  }, 30_000);
 });

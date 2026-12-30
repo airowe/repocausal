@@ -27,7 +27,10 @@ export function PatchPanel({ analysis, critic }: { analysis: IncidentAnalysis; c
   }
   return (
     <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_280px] xl:grid-rows-1">
-      <DiffViewer diff={analysis.patch.diff || "(no patch proposed)"} className="m-3 min-h-0" />
+      <div className="m-3 flex min-h-0 flex-col gap-3 overflow-auto">
+        {analysis.testPatch?.diff.trim() ? <DiffViewer diff={analysis.testPatch.diff} className="min-h-0" /> : null}
+        <DiffViewer diff={analysis.patch.diff || "(no patch proposed)"} className="min-h-0" />
+      </div>
       <aside className="min-h-0 overflow-auto border-t border-line p-3 xl:border-l xl:border-t-0">
         <div className="flex items-center gap-2">
           <Wrench className="size-3.5 text-amber" />

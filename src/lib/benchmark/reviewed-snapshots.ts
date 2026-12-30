@@ -17,6 +17,8 @@ export const reviewedRepairs = new Map([
   ["9e1c2200820bd04962ce47bbfae3dc95027102027a978075084461bcd25910a4", "b1749d059583cd7cf09e9a91d83a522632080fcfe06e529ccd5eb049e43ab84c"],
   // RC-08-plan-cache-lifetime
   ["93c9166e07a7a6357c5dde96139839b42c6b308d3f025481699680b4651846cf", "7c32276c40e11986a55445bedd59f409ed95ec4fd16bfa70434532ad7cd61e80"],
+  // RC-09-missing-focused-input
+  ["dc0d7c79ab47da8d644b3a08a515591d717fe32efaca0b48076347f65850f69c", "b7592dcb08a1942eb3f56964726e5152962ecb15a3439f15904991523dc21994"],
 ]);
 
 // Reviewed alternatives from the competition runs. Each digest covers the
