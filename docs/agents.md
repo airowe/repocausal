@@ -4,7 +4,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 
 ## What the agent can do
 
-`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with eleven tools:
+`huse mcp serve` (or `node dist/cli.js mcp serve`) starts a local stdio MCP server with thirteen tools:
 
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
@@ -19,15 +19,18 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 | `trace_cross_repo_dependency` | `manifestPath`, `from`, optional `to` | Dependency path, reverse blast radius, cycles, node count and edge count for the configured tenant. |
 | `list_analyses` | optional `limit` | Cached incident analyses owned by the configured tenant, newest first. |
 | `get_analysis` | `cacheKey` | One complete cached incident analysis owned by the configured tenant. |
+| `investigate` | `repositoryPath`, `bugReport`, optional `offline`, `authorizeRemoteAnalysis`, `runTests`, `testCommand`, `fullTestCommand` | The same repair loop as `huse investigate`: analysis, local review, optional isolated red-to-green proof, and a publication preview. Live calls require `authorizeRemoteAnalysis: true`. |
+| `publication_preview` | `analysisPath` | Draft pull-request title, body, readiness and blockers. Does not publish. |
 
 ### Boundaries
 
 - Every path argument must resolve inside `CAUSEHOUND_ROOT`. If that variable is unset, the server uses its process working directory. Relative paths resolve against that root, not against the caller's current directory.
-- The `analysisPath` for `review_incident`, the `patchPath` for `verify_patch` and the `manifestPath` for `trace_cross_repo_dependency` must also be inside `CAUSEHOUND_ROOT`.
+- The `analysisPath` for `review_incident` and `publication_preview`, the `patchPath` for `verify_patch` and the `manifestPath` for `trace_cross_repo_dependency` must also be inside `CAUSEHOUND_ROOT`.
 - `audit_export`, `search_causal_memory`, `get_operator_memory`, `trace_cross_repo_dependency`, `list_analyses` and `get_analysis` use `CAUSEHOUND_TENANT_ID`. Caller-supplied tenant overrides are rejected. Legacy cache records without a tenant are visible only to the `default` tenant.
-- The MCP server does not call SubQ, start a new live analysis, generate a patch, publish to GitHub or GitLab, send Slack, Teams or PagerDuty notifications, mutate the inbox, or run or approve Huse jobs.
-- The MCP server does not accept arbitrary shell commands. `verify_patch` runs only the fixed benchmark Vitest command, and only when the before and after repository hashes match a reviewed benchmark snapshot.
-- Live analysis remains an explicit operator action in the web app or CLI. Use `huse analyze ... --authorize --out ...` or `huse investigate ... --out ...` yourself before asking an agent to review or verify the result. Saved `incident.json` files can also be opened locally in the workspace with **Open JSON**; the browser does not upload the file.
+- `investigate` is the agent path onto the CLI repair loop. A live call sends packed repository context to the configured model provider and requires `authorizeRemoteAnalysis: true`. `offline: true` replays a matching cache entry. `runTests: true` requires an operator-supplied `testCommand`. Model output never becomes that command.
+- The MCP server does not publish to GitHub or GitLab, send Slack, Teams or PagerDuty notifications, mutate the inbox, or run or approve Huse jobs. `publication_preview` only builds the draft pull-request body.
+- `verify_patch` still runs only the fixed benchmark Vitest command, and only when the before and after repository hashes match a reviewed benchmark snapshot. `investigate` runs the trusted command the caller supplies, in a disposable checkout, as the current OS user. That checkout is not a sandbox.
+- Saved `incident.json` files can also be opened locally in the workspace with **Open JSON**. The browser does not upload the file. The workspace **New analysis** dialog can run the same repair loop when the operator supplies a trusted test command.
 
 ## 1. Build the local server
 
@@ -56,7 +59,7 @@ printf '%s\n' \
   | node dist/cli.js mcp serve
 ```
 
-The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the eleven tools above.
+The first response identifies `causehound` version `0.1.0` with protocol version `2024-11-05`. The second lists the thirteen tools above.
 
 ## 2. Choose `CAUSEHOUND_ROOT`
 
@@ -258,7 +261,7 @@ If status is "not-run", explain that the patch applied but the repository is not
 Do not apply the patch to the working tree.
 ```
 
-`verify_patch` only runs tests for reviewed benchmark snapshots. To run your own trusted command for a trusted repository, use `huse env redgreen` from the CLI and remember that the private checkout is not a sandbox. See [docs/quickstart.md](quickstart.md).
+`verify_patch` only runs tests for reviewed benchmark snapshots. To run your own trusted command for a trusted repository, call `investigate` with `runTests: true` and an operator-supplied `testCommand`, or use `huse env redgreen` from the CLI. The private checkout is not a sandbox. See [docs/quickstart.md](quickstart.md).
 
 
 ### Discover a cached investigation
@@ -306,29 +309,47 @@ Call audit_export and summarize the entry count and the most recent entries.
 Do not modify the ledger.
 ```
 
+### Run the repair loop
+
+```text
+Call Causehound investigate:
+- repositoryPath: "my-app"
+- bugReport: "Profile returns the old email after a successful update"
+- authorizeRemoteAnalysis: true
+- runTests: true
+- testCommand: "pnpm test -- path/to/regression"
+Report the root cause, review decision, verification status, publication preview readiness and blockers.
+Do not publish. Do not invent a test command. Use only the trusted command supplied here.
+```
+
+Use `offline: true` instead of `authorizeRemoteAnalysis` to replay a matching cache entry. Live calls require a server-side model key.
+
 ## 5. Complete CLI-to-agent workflow
 
-The MCP server intentionally keeps live analysis out of reach of the model. Run the paid or external step yourself, then hand the result to the agent.
+An agent can start the same repair loop as `huse investigate` through MCP `investigate`. A live call still needs `authorizeRemoteAnalysis: true`. Publication remains a human-gated CLI or workspace action.
 
-Use the same `CAUSEHOUND_ROOT` in the MCP client configuration. Then run the human-authorized analysis step:
+Use the same `CAUSEHOUND_ROOT` in the MCP client configuration. The operator can also run the analysis first and hand the saved JSON to the agent:
 
 ```sh
 cd /absolute/path/to/repocausal
 
-# Optional, human-authorized live analysis. Requires CAUSEHOUND_MODEL_API_KEY or SUBQ_API_KEY.
-pnpm cli analyze /absolute/path/to/repositories/my-app \
+# Optional, human-authorized live repair loop. Requires CAUSEHOUND_MODEL_API_KEY or SUBQ_API_KEY.
+pnpm cli investigate /absolute/path/to/repositories/my-app \
   --bug "Profile returns the old email after a successful update" \
   --authorize \
-  --verify-patch \
-  --out /absolute/path/to/repositories/my-app/.causehound/incident.json
+  --run-tests \
+  --test-command "pnpm test -- path/to/regression" \
+  --out /absolute/path/to/repositories/my-app/.causehound/incident.json \
+  --cleanup
 ```
 
 Then prompt the agent:
 
 ```text
 Use Causehound review_incident on "my-app/.causehound/incident.json".
+Then call publication_preview on the same path.
 Read the rootCause file and line range from that JSON, then call ownership for it.
-Summarize the verified evidence, alternative hypotheses, proposed patch, verification status, review decision and rollback candidates.
+Summarize the verified evidence, alternative hypotheses, proposed patch, verification status, review decision, publication preview and rollback candidates.
 Do not publish anything or run the patch outside a disposable checkout.
 ```
 
@@ -341,7 +362,7 @@ If you save the proposed unified diff as `my-app/.causehound/fix.patch`, the age
 - **`Path is outside CAUSEHOUND_ROOT`.** Set `CAUSEHOUND_ROOT` to the common parent of every repository, incident JSON, patch and manifest the agent needs, then restart the MCP client.
 - **`verify_patch` returns `not-run`.** The patch applied in scratch space, but the repository and patch did not match a reviewed benchmark snapshot, or the Causehound installation does not include the benchmark test runtime. The fixed benchmark test command was not run.
 - **`verify_patch` is called from VS Code or another project.** The MCP server resolves `node_modules`, Vitest and `vitest.benchmark.config.ts` from the Causehound installation, so `CAUSEHOUND_ROOT` may point at the external project while the server cwd is that project.
-- **The agent cannot start a new analysis.** This is intentional. Use the web app or `huse analyze ... --authorize --out ...`, then call `review_incident` on the resulting JSON.
+- **A live `investigate` call is refused.** Pass `authorizeRemoteAnalysis: true` and make `CAUSEHOUND_MODEL_API_KEY` or `SUBQ_API_KEY` available to the MCP process. Use `offline: true` to replay a matching cache entry.
 - **A path resolves relative to the wrong directory.** Relative MCP paths resolve against `CAUSEHOUND_ROOT` when it is set, otherwise against the MCP server process working directory.
 
 ## Related documentation

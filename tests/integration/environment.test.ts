@@ -47,6 +47,28 @@ describe("test environments", () => {
     expect(record.status).toBe("verified");
   });
 
+  it("copies the source repository node_modules so a trusted test can resolve them", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-src-modules-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(path.join(source, "node_modules", "dep", "dist"), { recursive: true });
+    await fs.writeFile(path.join(source, "node_modules", "dep", "index.js"), "module.exports = 1;\n");
+    await fs.writeFile(path.join(source, "node_modules", "dep", "dist", "index.js"), "module.exports = 2;\n");
+    await fs.mkdir(path.join(source, "dist"), { recursive: true });
+    await fs.writeFile(path.join(source, "dist", "app.js"), "built\n");
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.redGreen({
+      repositoryPath: source,
+      patch: "--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\n+patched\n",
+      testCommand: "test -f node_modules/dep/dist/index.js && grep -q patched file.txt"
+    });
+    expect(record.status).toBe("verified");
+    expect(await fs.readFile(path.join(record.checkoutPath, "node_modules", "dep", "index.js"), "utf8")).toContain("module.exports = 1");
+    expect(await fs.readFile(path.join(record.checkoutPath, "node_modules", "dep", "dist", "index.js"), "utf8")).toContain("module.exports = 2");
+    await expect(fs.access(path.join(record.checkoutPath, "dist", "app.js"))).rejects.toThrow();
+  });
+
   it("does not treat a crashed before command as a failing regression", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-crash-"));
     tempDirs.push(root);
@@ -80,6 +102,44 @@ describe("test environments", () => {
     expect(record.status).toBe("verified");
     expect(record.evidence.map((item) => item.passed)).toEqual([false, true]);
     await expect(fs.access(path.join(record.checkoutPath, ".git"))).rejects.toThrow();
+  });
+
+  it("applies proposed tests first, then the source repair, and can run a full suite", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-prove-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.proveRepair({
+      repositoryPath: source,
+      testPatch: "--- /dev/null\n+++ b/file.test.txt\n@@ -0,0 +1 @@\n+patched\n",
+      sourcePatch: "--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\n+patched\n",
+      testCommand: "grep -q patched file.txt && grep -q patched file.test.txt",
+      fullTestCommand: "test -f file.test.txt && grep -q patched file.txt"
+    });
+    expect(record.status).toBe("verified");
+    expect(record.evidence.map((item) => item.phase)).toEqual(["before", "after", "full-suite"]);
+    expect(record.evidence.map((item) => item.passed)).toEqual([false, true, true]);
+  });
+
+  it("records a failing baseline without applying a patch", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-baseline-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.baseline({
+      repositoryPath: source,
+      testCommand: "grep -q patched file.txt"
+    });
+    expect(record.status).toBe("failed");
+    expect(record.patchHash).toBeNull();
+    expect(record.evidence).toHaveLength(1);
+    expect(record.evidence[0]?.phase).toBe("before");
+    expect(record.evidence[0]?.passed).toBe(false);
+    expect(await fs.readFile(path.join(record.checkoutPath, "file.txt"), "utf8")).toBe("old\n");
   });
 
   it("copies a repository when the environment directory sits inside the source tree", async () => {

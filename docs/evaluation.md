@@ -4,7 +4,7 @@ Run `pnpm tsx scripts/replay.ts` to restore portable analyses and independently 
 
 ## Cases and controls
 
-Each fixture has a bug report, source, distractors and a failing Vitest regression inside repo/. The adjacent case.json and fix.patch supply scoring and repair controls. They are never packed. RC-01 checks environment precedence, RC-02 checks stale reads after mutation, RC-03 checks civil dates in America/New_York, RC-04 combines checkout switches and RC-05 changes a persisted field.
+Each fixture has a bug report, source, distractors and a failing Vitest regression inside repo/. The adjacent case.json and fix.patch supply scoring and repair controls. They are never packed. RC-01 checks environment precedence, RC-02 checks stale reads after mutation, RC-03 checks civil dates in America/New_York, RC-04 combines checkout switches and RC-05 changes a persisted field. RC-09 checks a missing producer observation whose later presentation filter is only a distractor.
 
 The three conditions use the same model, schema and core instructions. A short instruction identifies which context was supplied. Full context includes all accepted files. Retrieval ranks files by deterministic lexical matches and retains two. Counterfactual removes the expected root file. Mode guidance differs, so the experiment does not isolate token count alone. The latter condition is a negative control for localization. A missing file cannot earn a verified citation. It can still be inferred or worked around.
 
@@ -73,3 +73,23 @@ Two retrieval attempts around the scale case failed schema validation, one for e
 - New requests stopped with a fifteen-minute buffer before the conservative midnight cutoff. No call was made after that point.
 - No further live requests were made during documentation and QA.
 - The promotion banner gave a free Savant cutoff of `2026-12-14T08:00:00Z`. Paid usage also qualifies. No paid usage was intentionally incurred.
+
+## Missing-observation training, December 27, 2026
+
+A live public-issue pass blamed a later iOS row filter after full-repository packing truncated away the snapshot producer, then a subdirectory pack hid that producer entirely. Prompt `causehound.prompt.v2` now requires tracing a reported omission to the earliest producer. Truncated full-context packing keeps incident-related files. RC-09 encodes the miss class: the known-good producer recovery fails before the patch and passes after it, and a presentation-only patch still fails. No new live Savant score is claimed for RC-09. Published RC-01 through RC-05 offline replay still reads the prompt-v1 cache entries.
+
+## Live swipe historical bug, December 28, 2026
+
+An authorized live pass on public `airowe/swipe` used the parent of `8191022` plus that commit's regression tests. Savant cited `packages/swipe/server/src/extract.ts:267-323` and proposed a one-file classifier repair. Disposable `bun test src/extract.spec.ts` failed 10 before the patch and passed 82 after it. This is one historical bug, not a scored RC fixture.
+
+## TDD verification, December 28, 2026
+
+Causehound treats an operator-supplied trusted command as the repair oracle for `investigate --run-tests`. Isolated checkouts copy the source repository's own `node_modules` so a real project test can resolve its dependencies.
+
+The existing swipe model patch was replayed through that path with no new Savant call. Baseline: 72 pass, 10 fail. Red/green: 10 fail before, 82 pass after. Local review of `rc-7ed6d98f8b65ca` moved from `REVIEW` 20/100 to `ACCEPT` 0/100 once that verification was attached. This measures execution of the existing repair. It is not a new live diagnosis.
+
+The investigation loop is: understand the bug, write failing tests that prove the required behavior, apply the source fix, run the focused command and optionally the full suite in an isolated environment, then attach that evidence to the draft pull request.
+
+## Live swipe repair loop, December 28, 2026
+
+A second authorized live pass on public `airowe/swipe` used the parent of `8191022` without that commit's regression tests. Savant cited `packages/swipe/server/src/extract.ts:289-323`, wrote six new tests, and proposed a one-file classifier repair. After the test patch, the three accept cases failed. After the source patch, all six new tests passed and Causehound's isolated full `bun test` run passed. This is one historical bug, not a scored RC fixture. No pull request was opened.

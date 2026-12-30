@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ fromEnvironment: vi.fn() }));
@@ -23,7 +24,11 @@ describe("shared request budget", () => {
     mocks.fromEnvironment.mockResolvedValue({ migrate, reserveRequest: reserve });
     expect(await reserveRequest()).toBe(40);
     expect(migrate).toHaveBeenCalledWith("postgres://db/app");
-    expect(reserve).toHaveBeenCalledWith(100, 39);
+    const ledger = await readFile("data/api-call-ledger.jsonl", "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
+    expect(reserve).toHaveBeenCalledWith(100, ledger.split("\n").filter(Boolean).length);
   });
 
   it("rejects invalid ceilings before touching a store", async () => {

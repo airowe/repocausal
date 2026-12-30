@@ -76,12 +76,26 @@ describe("analysis API public error boundary", () => {
     expect(known.status).toBe(200);
     expect(await known.text()).toContain("Counterfactual analysis requires an included repository-relative path");
 
+    const missingCommand = await analyzeStream(request({ repositoryPath: "repo", bugReport: bug, mode: "full-context", offline: true, runTests: true }));
+    expect(missingCommand.status).toBe(200);
+    expect(await missingCommand.text()).toContain("--run-tests requires --test-command");
+
     const unexpected = await analyzeStream(request({ repositoryPath: "not-a-repository.txt", bugReport: bug, mode: "full-context", authorizeRemoteAnalysis: true }));
     const line = await unexpected.text();
     expect(line).toContain('"type":"error"');
     expect(line).toContain("Analysis failed. Check the server log for details.");
     expect(line).not.toContain("not-a-repository.txt");
     expect(log).toHaveBeenCalledWith("[api] ANALYSIS_STREAM_FAILED: Error");
+  });
+
+  it("rejects a repair-loop request that has no trusted test command", async () => {
+    const response = await analyze(request({ repositoryPath: "repo", bugReport: bug, mode: "full-context", authorizeRemoteAnalysis: true, runTests: true }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "TEST_COMMAND_REQUIRED" });
+
+    const streamed = await analyzeStream(request({ repositoryPath: "repo", bugReport: bug, mode: "full-context", authorizeRemoteAnalysis: true, runTests: true }));
+    expect(streamed.status).toBe(200);
+    expect(await streamed.text()).toContain("--run-tests requires --test-command");
   });
 
   it("returns validation issues for malformed request JSON", async () => {

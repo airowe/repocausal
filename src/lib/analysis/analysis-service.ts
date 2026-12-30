@@ -1,6 +1,6 @@
 import { redactSecrets } from "@/lib/ingestion/redact";
 import { authSettings, savantSettings } from "@/lib/runtime/settings";
-import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
+import { ModelAnalysisSchema, IncidentAnalysisSchema, SCHEMA_VERSION, PROMPT_VERSION, LEGACY_PROMPT_VERSIONS, type AnalysisMode, type AnalysisProgress, type IncidentAnalysis, type RetrievalComparison, type VerificationResult } from "@/lib/contracts";
 import { sha256, shortHash, stableStringify } from "@/lib/hash";
 import { packRepositoryContext } from "@/lib/ingestion/pack-context";
 import { scanRepository } from "@/lib/ingestion/scan-repository";
@@ -72,7 +72,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     causalMemory: options.causalMemory,
     operatorMemory: options.operatorMemory
   });
-  const cacheKey = sha256(stableStringify({
+  const cacheIdentity = {
     repositoryHash: packed.repositoryHash,
     contextManifest: packed.receipt.manifestSha256,
     packingStrategy: packed.receipt.packingStrategy,
@@ -80,17 +80,24 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     mode,
     ...(tenant === "default" ? {} : { tenant }),
     model,
-    promptVersion: PROMPT_VERSION,
     schemaVersion: SCHEMA_VERSION,
     ...(memory ? { memoryDigest: memory.digest } : {})
-  }));
+  };
+  const cacheKey = sha256(stableStringify({ ...cacheIdentity, promptVersion: PROMPT_VERSION }));
   const cache = options.cache ?? await getAnalysisCache();
   progress("cache-check", "Checking the analysis cache");
-  const found = await cache.get(cacheKey);
+  let found = await cache.get(cacheKey);
+  if (!found && options.offline) {
+    for (const promptVersion of LEGACY_PROMPT_VERSIONS) {
+      found = await cache.get(sha256(stableStringify({ ...cacheIdentity, promptVersion })));
+      if (found) break;
+    }
+  }
   const cached = found && analysisBelongsToTenant(found, tenant) ? found : null;
+  const replayKey = cached?.cacheKey ?? cacheKey;
   if (cached?.incident) {
     const replay = IncidentAnalysisSchema.parse(cached.incident);
-    if (replay.provenance.cacheKey !== cacheKey || replay.provenance.responseHash !== cached.responseHash ||
+    if (replay.provenance.cacheKey !== replayKey || replay.provenance.responseHash !== cached.responseHash ||
         replay.repositoryHash !== packed.repositoryHash || replay.contextReceipt.manifestSha256 !== packed.receipt.manifestSha256) {
       throw Error("Cached provenance does not match the requested context");
     }
@@ -104,6 +111,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     replay.rootCause = checked.rootCause;
     replay.hypotheses = checked.hypotheses;
     replay.patch = checked.patch;
+    replay.testPatch = checked.testPatch;
     replay.regressionTests = checked.regressionTests;
     replay.unknowns = checked.unknowns;
     if (options.verifyPatchResult && replay.patch.diff) {
@@ -115,7 +123,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     return {
       sources,
       cacheHit: true,
-      cacheKey,
+      cacheKey: replayKey,
       incident: {
         ...replay,
         provenance: {
@@ -145,7 +153,10 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     context: packed.context,
     bugReport,
     mode,
-    memory: memory?.text
+    memory: memory?.text,
+    repositoryName: packed.receipt.repositoryName,
+    truncated: packed.receipt.truncated,
+    excludedBudgetFiles: packed.receipt.filesExcluded.filter((file) => file.reason === "budget").length
   });
   progress("validate", "Validating the structured response");
   const verified = verifyModelAnalysis(result.analysis, packed.includedFiles);
@@ -172,6 +183,7 @@ export async function analyzeRepository(options: AnalyzeRepositoryOptions): Prom
     evidence: verified.evidence,
     hypotheses: verified.hypotheses,
     patch: verified.patch,
+    testPatch: verified.testPatch,
     regressionTests: verified.regressionTests,
     contextReceipt: packed.receipt,
     provenance: {

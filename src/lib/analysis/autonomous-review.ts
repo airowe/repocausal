@@ -152,6 +152,23 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
     check("context", "Context sufficiency", "pass", `${analysis.contextReceipt.filesIncluded.length} files packed at ${(analysis.contextReceipt.utilization * 100).toFixed(3)}% utilization.`, 5);
   }
 
+  const reportSaysMissing = /out of the tree|leaves the .{0,80} out|never entered|producer .{0,40}omit/i.test(analysis.bugReport);
+  const laterStage = /present|rows|filter|suppress|projection/i.test(analysis.rootCause.filePath);
+  if (reportSaysMissing && laterStage) {
+    check("missing-observation", "Missing observation", "fail", "The report says the producer omitted the observation, but the diagnosis cites a later presentation or filter.", 18);
+    finding("missing-observation", "critical", "Later filter blamed for a missing observation", "A node that never entered the tree cannot be restored by changing a later suppression rule.", "Trace the producer that builds the raw tree and require proof before recovering the omitted value.");
+  } else {
+    check("missing-observation", "Missing observation", "pass", "The diagnosis does not treat a later filter as the source of a producer omission.", 4);
+  }
+
+  const unreproduced = analysis.hypotheses.some((hypothesis) => /cannot be run|was not supplied|no live capture|not supplied/i.test(hypothesis.result));
+  if (unreproduced && analysis.patch.diff.trim()) {
+    check("falsification-run", "Falsification executed", "warn", "A competing hypothesis was not checked against a captured observation.", 8);
+    finding("falsification-open", "medium", "Falsification was not executed", "The analysis proposed a repair while admitting that the decisive capture was unavailable.", "Capture the missing observation or keep the repair unverified.");
+  } else {
+    check("falsification-run", "Falsification executed", "pass", "Recorded hypothesis results do not admit an unrun decisive check.", 3);
+  }
+
   if (analysis.provenance.mode === "fixture") {
     check("provenance", "Model provenance", "warn", "This is a curated fixture, not a Savant response.", 5);
     finding("fixture-provenance", "info", "Fixture replay", "The interface is demonstrating a curated diagnosis.", "Use a cached or live Savant incident for model-behavior claims.");
@@ -210,6 +227,7 @@ export function buildTestImpactMap(analysis: IncidentAnalysis): TestImpactMap {
     analysis.rootCause.filePath,
     ...analysis.evidence.map((item) => item.filePath),
     ...analysis.patch.touchedFiles,
+    ...(analysis.testPatch?.touchedFiles ?? []),
     ...analysis.regressionTests.map((item) => item.filePath)
   ]).sort();
   const testFiles = unique([

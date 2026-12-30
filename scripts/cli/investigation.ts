@@ -141,9 +141,11 @@ program
   .option("--offline", "replay from cache only")
   .option("--authorize", "authorize sending the packed repository to SubQ")
   .option("--out <file>", "write the incident analysis JSON")
-  .option("--patch-out <file>", "write the proposed unified diff")
-  .option("--run-tests", "run the supplied trusted test command in an isolated checkout")
+  .option("--patch-out <file>", "write the proposed source unified diff")
+  .option("--test-patch-out <file>", "write the proposed failing-test unified diff")
+  .option("--run-tests", "apply proposed tests, require them to fail, apply the source fix, then require the trusted command to pass")
   .option("--test-command <command>", "trusted test command for --run-tests")
+  .option("--full-test-command <command>", "trusted full-suite command to run after the focused tests pass")
   .option("--verify-timeout <ms>", "test command timeout in milliseconds", "120000")
   .option("--setup-command <command>", "trusted command to run once in the checkout first, such as a dependency install")
   .option("--setup-timeout <ms>", "setup command timeout in milliseconds", "600000")
@@ -157,8 +159,10 @@ program
     authorize?: boolean;
     out?: string;
     patchOut?: string;
+    testPatchOut?: string;
     runTests?: boolean;
     testCommand?: string;
+    fullTestCommand?: string;
     verifyTimeout: string;
     setupCommand?: string;
     setupTimeout: string;
@@ -176,6 +180,7 @@ program
       authorizeRemoteAnalysis: Boolean(options.authorize),
       runTests: Boolean(options.runTests),
       testCommand: options.testCommand,
+      fullTestCommand: options.fullTestCommand,
       verifyTimeoutMs,
       setupCommand: options.setupCommand,
       setupTimeoutMs,
@@ -186,6 +191,12 @@ program
       const target = path.resolve(options.patchOut);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.writeFile(target, result.incident.patch.diff.endsWith("\n") ? result.incident.patch.diff : `${result.incident.patch.diff}\n`, { mode: 0o600 });
+    }
+    if (options.testPatchOut) {
+      if (!result.incident.testPatch?.diff.trim()) throw Error("The analysis produced no test patch to export");
+      const target = path.resolve(options.testPatchOut);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, result.incident.testPatch.diff.endsWith("\n") ? result.incident.testPatch.diff : `${result.incident.testPatch.diff}\n`, { mode: 0o600 });
     }
     if (options.out) {
       const target = path.resolve(options.out);

@@ -143,6 +143,9 @@ test("new-analysis dialog traps focus and restores it to the trigger", async ({ 
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Run the repair loop after analysis.").check();
+  await expect(dialog.getByLabel("Trusted test command")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Run repair loop" })).toBeDisabled();
   await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   for (let index = 0; index < 12; index += 1) {
     await page.keyboard.press("Tab");

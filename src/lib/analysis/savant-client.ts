@@ -1,14 +1,20 @@
 import { reserveRequest } from "./budget";
 import { ModelAnalysisSchema, type ModelAnalysis, type Usage } from "@/lib/contracts";
 import { buildAnalysisPrompt } from "./prompt";
+import { estimateTokens } from "@/lib/ingestion/token-estimate";
 import { DEFAULT_SAVANT_BASE_URL, savantSettings, type ModelApi } from "@/lib/runtime/settings";
 import { MODEL_ANALYSIS_JSON_SCHEMA } from "./model-json-schema";
+
+const LARGE_CONTEXT_TOKENS = 200_000;
 
 export interface SavantRequest {
   context: string;
   bugReport: string;
   mode: "full-context" | "retrieval" | "counterfactual";
   memory?: string;
+  repositoryName?: string;
+  truncated?: boolean;
+  excludedBudgetFiles?: number;
   model?: string;
   reasoningEffort?: "low" | "high" | "max";
   timeoutMs?: number;
@@ -152,8 +158,12 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
     context: request.context,
     bugReport: request.bugReport,
     mode: request.mode,
-    memory: request.memory
+    memory: request.memory,
+    repositoryName: request.repositoryName,
+    truncated: request.truncated,
+    excludedBudgetFiles: request.excludedBudgetFiles
   });
+  const largeContext = estimateTokens(request.context) >= LARGE_CONTEXT_TOKENS;
   const result = await requestSavantStructured({
     instructions: prompt.instructions,
     input: prompt.input,
@@ -161,7 +171,7 @@ export async function analyzeWithSavant(request: SavantRequest): Promise<SavantR
     jsonSchema: MODEL_ANALYSIS_JSON_SCHEMA,
     parse: (value) => ModelAnalysisSchema.parse(value),
     model: request.model,
-    reasoningEffort: request.reasoningEffort,
+    reasoningEffort: request.reasoningEffort ?? (largeContext ? "low" : undefined),
     timeoutMs: request.timeoutMs,
     maxRetries: request.maxRetries,
     fetchImpl: request.fetchImpl

@@ -67,6 +67,30 @@ describe("context engine", () => {
     expect(full.receipt.manifestSha256).not.toBe(counterfactual.receipt.manifestSha256);
     expect(full.context).toContain("untrusted data");
   });
+
+  it("keeps incident-related producer files when full context must truncate", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-truncated-"));
+    tempDirs.push(root);
+    await fs.mkdir(path.join(root, "src", "deep", "producer"), { recursive: true });
+    await fs.mkdir(path.join(root, "src", "presentation"), { recursive: true });
+    await fs.writeFile(path.join(root, "package.json"), "{\"name\":\"truncated\"}\n");
+    await fs.writeFile(path.join(root, "src", "index.ts"), "export const app = true;\n".repeat(40));
+    await fs.writeFile(path.join(root, "src", "presentation", "rows.ts"), "export function hideTitle() { return 'row title'; }\n".repeat(40));
+    await fs.writeFile(
+      path.join(root, "src", "deep", "producer", "acquire.ts"),
+      "export function acquireTree() { return 'accessibility server leaves the focused input out of the snapshot tree'; }\n".repeat(20)
+    );
+    const scan = await scanRepository(root);
+    const packed = packRepositoryContext(scan, {
+      mode: "full-context",
+      bugReport: "The accessibility server leaves the focused input out of the snapshot tree.",
+      contextWindowTokens: 900,
+      reserveOutputTokens: 100
+    });
+    expect(packed.receipt.truncated).toBe(true);
+    expect(packed.receipt.packingStrategy).toContain("incident-aware truncated packing");
+    expect(packed.receipt.filesIncluded.some((file) => file.path === "src/deep/producer/acquire.ts")).toBe(true);
+  });
 });
 
 it("cannot re-enable mandatory exclusions or inject context boundaries", async () => {

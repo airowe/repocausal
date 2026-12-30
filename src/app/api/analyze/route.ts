@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AnalysisRequestSchema } from "@/lib/contracts";
 import { analyzeRepository } from "@/lib/analysis/analysis-service";
+import { runInvestigation } from "@/lib/analysis/investigate";
 import { isLoopbackOrigin } from "@/lib/http/same-origin";
 import { isPathInside } from "@/lib/security/path-containment";
 import { storageSettings } from "@/lib/runtime/settings";
@@ -14,7 +15,7 @@ import { hasRole } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 600;
 
 const RequestSchema = AnalysisRequestSchema.extend({
   omitPath: z.string().optional(),
@@ -43,6 +44,23 @@ export async function POST(request: Request) {
     }
     if (!isPathInside(root, repositoryPath)) {
       return NextResponse.json({ error: "Repository outside allowed root.", code: "REPOSITORY_OUTSIDE_ROOT" }, { status: 403 });
+    }
+    if (body.runTests) {
+      const result = await runInvestigation({
+        repositoryPath,
+        tenant: session.tenant,
+        bugReport: body.bugReport,
+        mode: body.mode,
+        offline: body.offline,
+        authorizeRemoteAnalysis: body.authorizeRemoteAnalysis,
+        omitPaths: body.omitPath ? [body.omitPath] : [],
+        caseId: body.caseId ?? null,
+        runTests: true,
+        testCommand: body.testCommand,
+        fullTestCommand: body.fullTestCommand,
+        cleanup: true
+      });
+      return NextResponse.json({ incident: result.incident, sources: result.sources, cacheHit: result.cacheHit, review: result.review });
     }
     const result = await analyzeRepository({
       repositoryPath,

@@ -86,6 +86,9 @@ describe("Causehound MCP stdio server", () => {
       const tools = (list.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
       expect(tools).toContain("scan_repository");
       expect(tools).toContain("verify_patch");
+      expect(tools).toContain("investigate");
+      expect(tools).toContain("publication_preview");
+      expect(tools).toHaveLength(13);
 
       const scan = await server.request(3, "tools/call", {
         name: "scan_repository",

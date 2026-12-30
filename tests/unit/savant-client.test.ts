@@ -64,6 +64,24 @@ describe("Savant client", () => {
     const body = JSON.parse((fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0][1].body as string);
     expect(body.text.format.type).toBe("json_schema");
     expect(body.model).toBe("subq-savant-1.4");
+    expect(body.reasoning).toEqual({ effort: "max" });
+  });
+
+  it("uses low reasoning for a large packed context unless the caller overrides it", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+      id: "resp_large",
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(modelAnalysis) }] }],
+      usage: { input_tokens: 100, output_tokens: 50 }
+    }), { status: 200 })) as unknown as typeof fetch;
+    await analyzeWithSavant({
+      context: "token ".repeat(200_000),
+      bugReport: "cache region is wrong",
+      mode: "full-context",
+      fetchImpl,
+      maxRetries: 0
+    });
+    const body = JSON.parse((fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0][1].body as string);
+    expect(body.reasoning).toEqual({ effort: "low" });
   });
 
   it("retries a transient provider failure and preserves request provenance", async () => {
