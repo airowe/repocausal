@@ -2104,3 +2104,19 @@ The first CI run passed every step up to the browser tests, where 28 passed and 
 
 - GitHub secret scanning opened four GoCardless live-token alerts on `data/api-call-ledger.jsonl` after `a72db71`. The matched strings were Causehound run IDs that began with `live-` and happened to be 40 characters long. They are not credentials. No GoCardless token is present, so nothing was rotated.
 - Those run IDs, plus the fifth `live-` ledger ID that was one character too short to alert, now begin with `authorized-`. The alerts should be closed as false positives after this lands. Git history still contains the old run IDs; that is expected for a false positive and does not require a history rewrite.
+
+## Repair loop rebased onto dependency setup, December 30, 2026
+
+- The repair-loop commits were replayed onto `main` after pull request #4, so isolated red/green runs keep `--setup-command` while also writing failing tests and proving the source repair. A failed setup still keeps the analysis and records verification `not-run`. A crashed baseline still does not count as a failing regression. A trusted command that never starts still stops the investigation before analysis.
+- No new live model call was made. Private `thelowpost` was not sent. The saved swipe repair was not published.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test` (597 passed, 8 skipped), `pnpm test:coverage` (lines 95.24%), `pnpm build`, `pnpm test:e2e` (29 passed), `pnpm benchmark:offline --published --verify-patches` (15 cached runs).
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 597 passed, 8 skipped |
+| `pnpm test:coverage` | 597 passed, 8 skipped; lines 95.24% |
+| `pnpm build` | Passed |
+| `pnpm test:e2e` | 29 passed |
+| `pnpm benchmark:offline --published --verify-patches` | 15 cached RC-01 through RC-05 runs; RC-06 through RC-09 skipped for missing live cache |
