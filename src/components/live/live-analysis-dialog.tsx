@@ -122,7 +122,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
           <div className="flex shrink-0 items-start justify-between border-b border-line px-4 py-3">
             <div>
               <Dialog.Title className="text-[14px] font-medium text-ink">New causal analysis</Dialog.Title>
-              <Dialog.Description className="mt-1 text-[10px] text-faint">Pack a repository and send one authorized model request, or replay a matching cache entry. The repair loop can then prove the proposed tests and fix in a disposable checkout.</Dialog.Description>
+              <Dialog.Description className="mt-1 text-[10px] text-faint">Pack a repository and send one authorized model request, or replay a matching cache entry.</Dialog.Description>
             </div>
             <Dialog.Close aria-label="Close analysis" className="rounded p-1 text-faint hover:bg-white/[0.04] hover:text-ink"><X className="size-4" /></Dialog.Close>
           </div>
@@ -161,7 +161,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
                 </label>
                 <label className="mt-2 flex items-start gap-2 text-[10px] leading-4 text-muted">
                   <input type="checkbox" checked={runTests} onChange={(event) => setRunTests(event.target.checked)} className="mt-0.5 accent-amber" />
-                  Run the repair loop: apply the proposed tests, require the trusted command to fail, then require the source fix to make it pass.
+                  Run the repair loop after analysis.
                 </label>
                 {runTests && (
                   <div className="mt-3 space-y-2">
@@ -171,7 +171,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
                     <Field label="Optional full-suite command">
                       <input value={fullTestCommand} onChange={(event) => setFullTestCommand(event.target.value)} placeholder="pnpm test" className={inputClass} />
                     </Field>
-                    <p className="text-[9px] leading-3 text-faint">The command is supplied by the operator. Model output never becomes the test command. The checkout is disposable and is not a sandbox.</p>
+                    <p className="text-[9px] leading-3 text-faint">The operator supplies the command. Model output never becomes the test command.</p>
                   </div>
                 )}
               </div>

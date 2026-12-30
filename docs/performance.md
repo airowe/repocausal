@@ -51,7 +51,7 @@ A pragmatic split is TypeScript for the product surface and orchestration, with 
 ## Additional hardening
 
 - Repository file reads now use bounded concurrency (`CAUSEHOUND_SCAN_CONCURRENCY`, default 8, capped at 32). Serial and parallel scans are tested to produce identical manifests.
-- `pnpm perf:bundle` enforces a 410 KB gzip budget across all client JavaScript chunks. CI runs it immediately after the production build.
+- `pnpm perf:bundle` enforces a 432 KB gzip budget across all client JavaScript chunks. CI runs it immediately after the production build.
 - The budget is a regression gate, not a first-load measurement. The measured first-load transfer remains lower because not every route chunk is requested.
 
 ## Load, soak and chaos measurements

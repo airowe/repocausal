@@ -10,7 +10,7 @@ export function VerificationTimeline({ analysis }: { analysis: IncidentAnalysis 
         <div className="max-w-md text-center">
           <CircleDashed className="mx-auto size-8 text-faint" />
           <h3 className="mt-3 text-[13px] font-medium text-ink">Patch verification has not run</h3>
-          <p className="mt-1 text-[11px] leading-4 text-muted">The proposed diff can still be inspected. Run the repair loop with a trusted test command, or use --verify-patch to check applicability in a temporary checkout.</p>
+          <p className="mt-1 text-[11px] leading-4 text-muted">The proposed diff can still be inspected. Run the repair loop, or use --verify-patch to check applicability.</p>
         </div>
       </div>
     );
