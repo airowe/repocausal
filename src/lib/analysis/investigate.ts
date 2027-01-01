@@ -14,6 +14,7 @@ export interface RunInvestigationOptions extends AnalyzeRepositoryOptions {
   setupTimeoutMs?: number;
   cleanup?: boolean;
   environmentRoot?: string;
+  signal?: AbortSignal;
 }
 
 export interface InvestigationResult {
@@ -51,7 +52,7 @@ export function verificationFromEnvironment(record: TestEnvironmentRecord, testC
     durationMs: (before?.durationMs ?? 0) + (after?.durationMs ?? 0) + (full?.durationMs ?? 0),
     isolatedPath: record.id,
     checkedAt: new Date().toISOString(),
-    testPatchApplied: record.evidence.some((item) => item.phase === "before"),
+    testPatchApplied: record.testPatchApplied === true,
     fullSuiteCommand: full?.command ?? null,
     fullSuitePassed
   };
@@ -79,6 +80,11 @@ export async function runInvestigation(options: RunInvestigationOptions): Promis
   if (!runTests && testCommand) throw new Error("--test-command requires --run-tests");
   if (!runTests && setupCommand) throw new Error("--setup-command requires --run-tests");
   if (!runTests && options.fullTestCommand?.trim()) throw new Error("--full-test-command requires --run-tests");
+  // The baseline runs repository tests. Refuse that work until a live call is authorized or the caller asked for offline replay.
+  if (runTests && !options.offline && !options.authorizeRemoteAnalysis) {
+    throw new Error("Remote analysis requires explicit authorization to send repository context to the configured model provider.");
+  }
+  if (options.signal?.aborted) throw new Error("Analysis canceled");
 
   const progress = (stage: "baseline" | "prove-repair", message: string) => options.onProgress?.({ stage, message, at: new Date().toISOString() });
   let bugReport = options.bugReport;
@@ -93,7 +99,8 @@ export async function runInvestigation(options: RunInvestigationOptions): Promis
         testCommand: testCommand!,
         timeoutMs: options.verifyTimeoutMs ?? 120_000,
         setupCommand,
-        setupTimeoutMs: options.setupTimeoutMs
+        setupTimeoutMs: options.setupTimeoutMs,
+        signal: options.signal
       });
       const before = baseline.evidence.find((item) => item.phase === "before");
       if (options.cleanup) await manager.destroy(baseline.id);
@@ -144,13 +151,15 @@ export async function runInvestigation(options: RunInvestigationOptions): Promis
         fullTestCommand: options.fullTestCommand,
         timeoutMs: options.verifyTimeoutMs ?? 120_000,
         setupCommand,
-        setupTimeoutMs: options.setupTimeoutMs
+        setupTimeoutMs: options.setupTimeoutMs,
+        signal: options.signal
       });
       incident = { ...incident, verification: verificationFromEnvironment(environment, testCommand!) };
       if (options.cleanup) await manager.destroy(environment.id);
     } catch (error) {
       setupFailed = error instanceof EnvironmentSetupError;
-      if (!setupFailed && !String(error).includes("Patch does not apply")) throw error;
+      const message = String(error);
+      if (!setupFailed && !message.includes("Patch does not apply") && !message.includes("Test patch")) throw error;
       incident = {
         ...incident,
         verification: {

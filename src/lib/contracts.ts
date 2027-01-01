@@ -404,6 +404,7 @@ export const AnalysisRequestSchema = z.object({
   authorizeRemoteAnalysis: z.boolean().default(false),
   testCommand: z.string().optional(),
   fullTestCommand: z.string().optional(),
+  setupCommand: z.string().optional(),
   runTests: z.boolean().optional(),
   caseId: z.string().optional()
 });

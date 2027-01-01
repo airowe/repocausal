@@ -33,7 +33,7 @@ const TOOLS = [
   { name: "trace_cross_repo_dependency", description: "Trace a service dependency path and reverse blast radius across repositories.", inputSchema: { type: "object", properties: { manifestPath: { type: "string" }, from: { type: "string" }, to: { type: "string" } }, required: ["manifestPath", "from"], additionalProperties: false } },
   { name: "list_analyses", description: "List cached incident analyses for the configured tenant.", inputSchema: { type: "object", properties: { limit: { type: "number" } }, additionalProperties: false } },
   { name: "get_analysis", description: "Read one cached incident analysis for the configured tenant.", inputSchema: { type: "object", properties: { cacheKey: { type: "string" } }, required: ["cacheKey"], additionalProperties: false } },
-  { name: "investigate", description: "Run the same repair loop as huse investigate: understand the bug, optionally prove the proposed tests and source fix with an operator-supplied trusted command, and return the local review plus publication preview. Live model calls require authorizeRemoteAnalysis. Never publishes.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, bugReport: { type: "string" }, mode: { type: "string" }, omitPath: { type: "string" }, offline: { type: "boolean" }, authorizeRemoteAnalysis: { type: "boolean" }, runTests: { type: "boolean" }, testCommand: { type: "string" }, fullTestCommand: { type: "string" } }, required: ["repositoryPath", "bugReport"], additionalProperties: false } },
+  { name: "investigate", description: "Run the same repair loop as huse investigate: understand the bug, optionally prove the proposed tests and source fix with an operator-supplied trusted command, and return the local review plus publication preview. Live model calls require authorizeRemoteAnalysis. Never publishes.", inputSchema: { type: "object", properties: { repositoryPath: { type: "string" }, bugReport: { type: "string" }, mode: { type: "string" }, omitPath: { type: "string" }, offline: { type: "boolean" }, authorizeRemoteAnalysis: { type: "boolean" }, runTests: { type: "boolean" }, testCommand: { type: "string" }, fullTestCommand: { type: "string" }, setupCommand: { type: "string" } }, required: ["repositoryPath", "bugReport"], additionalProperties: false } },
   { name: "publication_preview", description: "Build the draft pull-request preview for a saved incident JSON. Does not publish.", inputSchema: { type: "object", properties: { analysisPath: { type: "string" } }, required: ["analysisPath"], additionalProperties: false } }
 ] as const;
 
@@ -166,6 +166,7 @@ async function callTool(name: string, args: Record<string, unknown>, root: strin
       runTests: args.runTests === true,
       testCommand: typeof args.testCommand === "string" ? args.testCommand : undefined,
       fullTestCommand: typeof args.fullTestCommand === "string" ? args.fullTestCommand : undefined,
+      setupCommand: typeof args.setupCommand === "string" ? args.setupCommand : undefined,
       cleanup: true
     });
     const preview = buildPublicationPreview(result.incident);

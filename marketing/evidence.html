@@ -71,7 +71,7 @@
               <div class="receipt-row"><span class="receipt-label">retrieval, 2 files</span><span class="receipt-value">3/5 root causes</span></div>
               <div class="receipt-row"><span class="receipt-label">counterfactual</span><span class="receipt-value">0/5 root causes</span></div>
               <div class="receipt-row"><span class="receipt-label">scale replay</span><span class="receipt-value">750,300 tokens</span></div>
-              <div class="receipt-row"><span class="receipt-label">RC-06 to RC-08</span><span class="receipt-value hash">fixture-validated only</span></div>
+              <div class="receipt-row"><span class="receipt-label">RC-06 to RC-09</span><span class="receipt-value hash">fixture-validated only</span></div>
             </div>
           </div>
           <div class="receipt-foot">
@@ -300,16 +300,17 @@
             </ul>
           </div>
           <div class="boundary-card">
-            <h3>RC-06 through RC-08</h3>
-            <p class="step-detail">Sanitized source subsets derived from local applications, each with a seeded defect and a failing regression test.</p>
+            <h3>RC-06 through RC-09</h3>
+            <p class="step-detail">Sanitized or synthetic fixtures, each with a seeded defect and a failing regression test. None of these cases has a measured Savant score.</p>
             <ul class="boundary-list">
               <li>RC-06: ski-planner drive-cost round trip.</li>
               <li>RC-07: sample-payments-api refund hold.</li>
               <li>RC-08: accountabilibuddy plan-cache lifetime.</li>
+              <li>RC-09: missing focused input omitted by the producer.</li>
             </ul>
             <div class="callout" style="margin-top: 14px;">
               <p class="callout-title">No live Savant scores yet</p>
-              <p>RC-06 through RC-08 are fixture-validated only: each fails before its known-good patch and passes after it. They must not be presented as measured Savant comparisons until an authorized live run is recorded.</p>
+              <p>RC-06 through RC-09 are fixture-validated only: each fails before its known-good patch and passes after it. They must not be presented as measured Savant comparisons until an authorized live run is recorded.</p>
             </div>
           </div>
         </div>

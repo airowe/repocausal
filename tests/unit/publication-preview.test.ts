@@ -31,7 +31,8 @@ describe("publication preview", () => {
         testPatchApplied: true,
         fullSuiteCommand: "pnpm test",
         fullSuitePassed: true,
-        stderr: "before failed\nafter passed"
+        stdout: "before failed\nafter passed",
+        stderr: ""
       } : null
     });
     expect(preview.ready).toBe(true);
@@ -39,6 +40,44 @@ describe("publication preview", () => {
     expect(preview.body).toContain("Reproduce the stale read.");
     expect(preview.body).toContain("Full environment command");
     expect(preview.body).toContain("before failed");
+  });
+
+  it("does not claim tests were applied when verification never applied a test patch", async () => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));
+    const preview = buildPublicationPreview({
+      ...analysis,
+      verification: analysis.verification ? { ...analysis.verification, testPatchApplied: false, stdout: "[before]\nstdout-failure-detail\n[after]\nstdout-pass-detail", stderr: "[before]\n\n[after]\n" } : null
+    });
+    expect(preview.body).not.toContain("The proposed tests were applied");
+    expect(preview.body).toContain("stdout-failure-detail");
+  });
+
+  it("blocks a test patch whose diff leaves the repository or edits production code", async () => {
+    const analysis = IncidentAnalysisSchema.parse(JSON.parse(await fs.readFile("data/demo/RC-02.json", "utf8")));
+    const unsafe = buildPublicationPreview({
+      ...analysis,
+      testPatch: {
+        summary: "Escape.",
+        diff: "--- a/../outside.txt\n+++ b/../outside.txt\n@@ -1 +1 @@\n-old\n+new\n",
+        touchedFiles: [],
+        risk: "low",
+        rationale: "Unsafe."
+      }
+    });
+    expect(unsafe.ready).toBe(false);
+    expect(unsafe.blockers.join(" ")).toContain("unsafe path");
+    const production = buildPublicationPreview({
+      ...analysis,
+      testPatch: {
+        summary: "Edit source.",
+        diff: "--- a/src/cache.ts\n+++ b/src/cache.ts\n@@ -1 +1 @@\n-old\n+new\n",
+        touchedFiles: ["src/cache.ts"],
+        risk: "low",
+        rationale: "Not a test."
+      }
+    });
+    expect(production.ready).toBe(false);
+    expect(production.blockers.join(" ")).toContain("non-test path");
   });
 
   it("blocks publication when verification was not completed", async () => {

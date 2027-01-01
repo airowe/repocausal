@@ -27,6 +27,7 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
   const [runTests, setRunTests] = useState(false);
   const [testCommand, setTestCommand] = useState("");
   const [fullTestCommand, setFullTestCommand] = useState("");
+  const [setupCommand, setSetupCommand] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [controller, setController] = useState<AbortController | null>(null);
@@ -64,7 +65,8 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
           verifyPatch: runTests ? false : verifyPatch,
           runTests,
           testCommand: runTests ? testCommand.trim() : undefined,
-          fullTestCommand: runTests && fullTestCommand.trim() ? fullTestCommand.trim() : undefined
+          fullTestCommand: runTests && fullTestCommand.trim() ? fullTestCommand.trim() : undefined,
+          setupCommand: runTests && setupCommand.trim() ? setupCommand.trim() : undefined
         })
       });
       if (!response.ok || !response.body) {
@@ -170,6 +172,9 @@ export function LiveAnalysisDialog({ open, onOpenChange, defaultBugReport, defau
                     </Field>
                     <Field label="Optional full-suite command">
                       <input value={fullTestCommand} onChange={(event) => setFullTestCommand(event.target.value)} placeholder="pnpm test" className={inputClass} />
+                    </Field>
+                    <Field label="Optional setup command">
+                      <input value={setupCommand} onChange={(event) => setSetupCommand(event.target.value)} placeholder="pnpm install --frozen-lockfile" className={inputClass} />
                     </Field>
                     <p className="text-[9px] leading-3 text-faint">The operator supplies the command. Model output never becomes the test command.</p>
                   </div>

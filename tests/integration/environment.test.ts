@@ -69,6 +69,80 @@ describe("test environments", () => {
     await expect(fs.access(path.join(record.checkoutPath, "dist", "app.js"))).rejects.toThrow();
   });
 
+  it("does not let a checkout command write through a symlink that leaves the repository", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-symlink-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    const outside = path.join(root, "outside.txt");
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    await fs.writeFile(outside, "original\n");
+    await fs.symlink(outside, path.join(source, "linked.txt"));
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.redGreen({
+      repositoryPath: source,
+      patch: "--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\n+patched\n",
+      testCommand: "if [ -e linked.txt ]; then printf mutated > linked.txt; fi; grep -q patched file.txt"
+    });
+    expect(record.status).toBe("verified");
+    expect(await fs.readFile(outside, "utf8")).toBe("original\n");
+    await expect(fs.lstat(path.join(record.checkoutPath, "linked.txt"))).rejects.toThrow();
+  });
+
+  it("rewrites an in-repository symlink so the checkout does not point back at the source", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-internal-link-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    await fs.writeFile(path.join(source, "target.txt"), "inside\n");
+    await fs.symlink(path.join(source, "target.txt"), path.join(source, "linked.txt"));
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const record = await manager.redGreen({
+      repositoryPath: source,
+      patch: "--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\n+patched\n",
+      testCommand: "printf changed > linked.txt && grep -q patched file.txt"
+    });
+    expect(record.status).toBe("verified");
+    expect(await fs.readFile(path.join(source, "target.txt"), "utf8")).toBe("inside\n");
+    expect(await fs.readFile(path.join(record.checkoutPath, "target.txt"), "utf8")).toBe("changed");
+  });
+
+  it("stops a running trusted command when the caller aborts", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-abort-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, "file.txt"), "old\n");
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    const controller = new AbortController();
+    const started = Date.now();
+    const running = manager.baseline({
+      repositoryPath: source,
+      testCommand: "sleep 30",
+      timeoutMs: 20_000,
+      signal: controller.signal
+    });
+    setTimeout(() => controller.abort(), 200);
+    await expect(running).rejects.toThrow("Analysis canceled");
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("rejects a test patch that changes a non-test file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-test-patch-"));
+    tempDirs.push(root);
+    const source = path.join(root, "source");
+    await fs.mkdir(path.join(source, "src"), { recursive: true });
+    await fs.writeFile(path.join(source, "src", "math.ts"), "export const n = 1;\n");
+    const manager = new TestEnvironmentManager(path.join(root, "environments"));
+    await expect(manager.proveRepair({
+      repositoryPath: source,
+      testPatch: "--- a/src/math.ts\n+++ b/src/math.ts\n@@ -1 +1 @@\n-export const n = 1;\n+export const n = 2;\n",
+      sourcePatch: "--- a/src/math.ts\n+++ b/src/math.ts\n@@ -1 +1 @@\n-export const n = 1;\n+export const n = 3;\n",
+      testCommand: "true"
+    })).rejects.toThrow("Test patch may touch only test files");
+  });
+
   it("does not treat a crashed before command as a failing regression", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-env-crash-"));
     tempDirs.push(root);

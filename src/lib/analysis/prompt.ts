@@ -1,6 +1,11 @@
 import type { AnalysisMode } from "@/lib/contracts";
 import { sanitizeOperatorMemory } from "@/lib/memory/recall";
 
+/** Bug reports can include untrusted test output. Angle brackets must not close the prompt block. */
+export function sanitizePromptFragment(text: string): string {
+  return text.replaceAll("<", "‹").replaceAll(">", "›");
+}
+
 export interface AnalysisPrompt {
   instructions: string;
   input: string;
@@ -51,6 +56,6 @@ Rules:
 - regressionTests should name the tests in testPatch and the behavior they lock.
 - If the evidence is insufficient, say so in unknowns and lower confidence. Never fabricate certainty.${memoryRule}${truncatedRule}${packageRule}
 - Return only JSON matching the provided schema.`,
-    input: `Repository context:\n\n${params.context}\n\n<BUG_REPORT>\n${params.bugReport}\n</BUG_REPORT>${params.memory?.trim() ? `\n\n<OPERATOR_MEMORY>\n${sanitizeOperatorMemory(params.memory.trim())}\n</OPERATOR_MEMORY>` : ""}\n\nProduce the complete structured causal analysis now.`
+    input: `Repository context:\n\n${params.context}\n\n<BUG_REPORT>\n${sanitizePromptFragment(params.bugReport)}\n</BUG_REPORT>${params.memory?.trim() ? `\n\n<OPERATOR_MEMORY>\n${sanitizeOperatorMemory(params.memory.trim())}\n</OPERATOR_MEMORY>` : ""}\n\nProduce the complete structured causal analysis now.`
   };
 }

@@ -153,7 +153,7 @@ export function buildAutonomousReview(analysis: IncidentAnalysis): AutonomousRev
   }
 
   const reportSaysMissing = /out of the tree|leaves the .{0,80} out|never entered|producer .{0,40}omit/i.test(analysis.bugReport);
-  const laterStage = /present|rows|filter|suppress|projection/i.test(analysis.rootCause.filePath);
+  const laterStage = /(?:^|\/)(?:presentation|rows|filter|filters|suppress|suppression|projection)(?:\/|\.|$)/i.test(analysis.rootCause.filePath);
   if (reportSaysMissing && laterStage) {
     check("missing-observation", "Missing observation", "fail", "The report says the producer omitted the observation, but the diagnosis cites a later presentation or filter.", 18);
     finding("missing-observation", "critical", "Later filter blamed for a missing observation", "A node that never entered the tree cannot be restored by changing a later suppression rule.", "Trace the producer that builds the raw tree and require proof before recovering the omitted value.");

@@ -6,6 +6,7 @@ import { nodeCommandRunner } from "@/lib/execution/runner";
 import type { CommandRunner } from "@/lib/execution/types";
 import type { CodeHost, PublicationResult } from "./types";
 import { isAirGapped } from "@/lib/runtime/policy";
+import { isSafeRelativePath, isTestPatchPath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
 import { publicationBody, verificationSummary } from "./publication-preview";
 
 export interface PublishRepairInput {
@@ -36,6 +37,8 @@ export async function publishRepair(input: PublishRepairInput): Promise<PublishR
   assertRef(input.branchName);
   if (input.branchName === input.baseBranch) throw new Error("Repair branch must differ from the base branch");
   if (!input.analysis.patch.diff.trim()) throw new Error("The incident has no proposed patch");
+  assertPublishablePatch(input.analysis.patch.diff, "Patch");
+  if (input.analysis.testPatch?.diff.trim()) assertPublishablePatch(input.analysis.testPatch.diff, "Test patch");
   if (input.publish && isAirGapped()) throw new Error("External repair publication is disabled in air-gapped mode");
   const runner = input.runner ?? nodeCommandRunner;
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "causehound-publish-"));
@@ -122,6 +125,12 @@ async function must(runner: CommandRunner, executable: string, args: string[], c
   const result = await runner.run(executable, args, { cwd, timeoutMs: 120_000 });
   if (result.exitCode !== 0) throw new Error(`${executable} ${args[0] ?? ""} failed: ${result.stderr.slice(0, 500)}`);
   return result;
+}
+
+function assertPublishablePatch(diff: string, label: string): void {
+  const paths = parseDiffPaths(diff);
+  if (!paths.length || paths.some((item) => !isSafeRelativePath(item))) throw new Error(`${label} has missing or unsafe paths`);
+  if (label === "Test patch" && paths.some((item) => !isTestPatchPath(item))) throw new Error("Test patch may touch only test files");
 }
 
 function pullNumberFrom(url: string | null): number | null {
