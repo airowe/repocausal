@@ -2147,3 +2147,12 @@ The first CI run passed every step up to the browser tests, where 28 passed and 
 | `pnpm build` | Passed |
 | `pnpm perf:bundle` | 429.2 KB gzip across 28 chunks, budget 432 KB |
 | `pnpm test:e2e` | 29 passed |
+
+## Repair-loop review merge and marketing deploy, January 1, 2027
+
+- Pull request https://github.com/airowe/repocausal/pull/6 merged to `main` as `34e23d6`. CI `verify` passed on `4e38299`.
+- Deployed the marketing site to Cloudflare Worker `causehound-site`, version `fb3c4bc1-6981-4d6c-b6c8-23d6bbd47fa0`. Wrangler uploaded `docs.html`, `index.html` and `evidence.html`.
+- `https://causehound.com/docs.html` now says “RC-01 through RC-09”. `https://causehound.com/evidence.html` lists RC-06 through RC-09 as fixture-validated only and names RC-09.
+- Live checks: `/`, `/index.html`, `/how-it-works.html`, `/evidence.html`, `/quickstart.html`, `/security.html`, `/docs.html`, `/styles.css`, `/favicon.svg`, `/robots.txt` and `/sitemap.xml` returned `200`. `/missing-page`, `/README.md`, `/_headers` and `/.assetsignore` returned `404`. HTTP and `www` requests for `/docs.html` ended on `https://causehound.com/docs.html`.
+- The live docs and evidence heroes still say “8 Benchmark fixtures”, and the evidence fixture heading still says five synthetic cases and three local-app-derived cases. Those counts were not changed in this deploy.
+- No new live model call was made. Private `thelowpost` was not sent. The saved swipe repair was not published.
