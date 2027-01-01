@@ -20,6 +20,7 @@ The `huse` command group is also available as the compatibility alias `commander
 
 | Command | Purpose |
 | --- | --- |
+| `huse onboard [--repo <path>] [--bug <report>] [--test-command <command>] [--write-workflow <file>] [--json]` | Check local readiness, scan one repository, and print the next developer, agent, CI and company commands. Does not call the model. |
 | `huse scan <repository> [--json]` | Scan a repository and print the context receipt. |
 | `huse analyze <repository> --bug <report> [--authorize] [--offline] [--out <file>]` | Run one full-context, retrieval or counterfactual analysis and optionally write the incident JSON. |
 | `huse analyze-dir <dir> [--ask <question>]... [--authorize] [--json] [--brief] [--out <file>]` | Produce a ten-section, evidence-grounded directory report. |

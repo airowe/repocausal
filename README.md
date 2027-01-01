@@ -4,7 +4,7 @@ Repository-scale root-cause analysis for incidents that span files, services, an
 
 Causehound gives a configured model a deterministic package of the filtered repository, asks for a causal chain, checks every cited path and line range, proposes a unified diff, and tests eligible repairs only in isolated scratch checkouts.
 
-[Website](https://causehound.com/) · [15-minute quickstart](docs/quickstart.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
+[Website](https://causehound.com/) · [15-minute quickstart](docs/quickstart.md) · [SDLC onboarding](docs/sdlc.md) · [Measured comparisons](docs/results.md) · [90-second script](docs/demo-script.md)
 
 > **750,300 input tokens. 245 files. One extra character.**
 >
@@ -92,6 +92,10 @@ We ran five deterministic debugging repositories with the same model and instruc
 | Counterfactual, decisive file removed | 0% | 65% | 75% | 20% | 20% |
 
 Treat these results as directional because the fixtures are small and each cell has one run. On RC-01, the retrieval baseline scored higher overall because it returned less extraneous evidence. See [evaluation](docs/evaluation.md) and [paired results](docs/results.md).
+
+## Put it in the delivery loop
+
+After the offline demo, run `pnpm cli onboard --repo ./my-project` for a local readiness check and the next commands. The workspace **Connect** page shows the developer, agent, CI and company paths. A team can copy `examples/github/causehound-investigate.yml`; that workflow investigates only on `workflow_dispatch` and never publishes. See [SDLC onboarding](docs/sdlc.md).
 
 ## Local use
 

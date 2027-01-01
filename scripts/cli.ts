@@ -2,6 +2,7 @@
 import { Command } from "commander";
 import { registerAgentCommands } from "./cli/agent";
 import { registerInvestigationCommands } from "./cli/investigation";
+import { registerOnboardingCommands } from "./cli/onboarding";
 import { registerOperationsCommands } from "./cli/operations";
 
 const program = new Command()
@@ -9,6 +10,7 @@ const program = new Command()
   .description("Repository-scale causal debugging with SubQ Savant")
   .version("0.1.0");
 
+registerOnboardingCommands(program);
 registerInvestigationCommands(program);
 registerOperationsCommands(program);
 registerAgentCommands(program);

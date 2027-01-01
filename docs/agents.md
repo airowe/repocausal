@@ -1,6 +1,6 @@
 # Agent setup and prompt recipes
 
-This page is the user-facing path for connecting a coding agent to Causehound through the local Model Context Protocol (MCP) server. The server implementation is in [src/lib/mcp/server.ts](../src/lib/mcp/server.ts), and the lower-level protocol reference is [docs/mcp.md](mcp.md).
+This page is the user-facing path for connecting a coding agent to Causehound through the local Model Context Protocol (MCP) server. For the developer, CI and company paths around that server, see [sdlc.md](sdlc.md). The server implementation is in [src/lib/mcp/server.ts](../src/lib/mcp/server.ts), and the lower-level protocol reference is [docs/mcp.md](mcp.md).
 
 ## What the agent can do
 

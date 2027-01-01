@@ -88,4 +88,6 @@ node dist/cli.js investigate ./my-project \
 4. **Start Huse** on `/admin` or the inbox queues the job. The application worker claims it when an analysis path, `CAUSEHOUND_HUSE_ANALYSIS_DIR`, or a matching cached analysis is available. Set `CAUSEHOUND_HUSE_WORKER=0` and run `huse worker --analysis incident.json` only when you want a separate process.
 5. Export the investigation and review the branch or PR.
 
+After that first real investigation, use [sdlc.md](sdlc.md) to keep the same loop in a developer machine, a coding agent, CI or a company inbox.
+
 See [CLI reference](cli.md), [deployment](deployment.md), [integrations](integrations.md) and [agent setup and prompt recipes](agents.md).

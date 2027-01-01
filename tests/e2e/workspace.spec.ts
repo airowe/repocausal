@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 test("primary pages have no serious accessibility violations", async ({ page }) => {
   test.slow();
-  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) await expectNoSeriousViolations(page, path);
+  for (const path of ["/", "/benchmarks", "/dependencies", "/connect", "/login"]) await expectNoSeriousViolations(page, path);
   await page.goto("/login");
   await page.getByLabel("Access token").fill("test-inbox-token");
   await page.getByRole("button", { name: "Unlock inbox" }).click();
@@ -33,7 +33,7 @@ async function expectNoSeriousViolationsHere(page: Page, label: string) {
 }
 
 test("interactive controls keep names, labels, unique IDs and natural tab order", async ({ page }) => {
-  for (const path of ["/", "/benchmarks", "/dependencies", "/login"]) await expectStructuralAccessibility(page, path);
+  for (const path of ["/", "/benchmarks", "/dependencies", "/connect", "/login"]) await expectStructuralAccessibility(page, path);
   await page.goto("/login");
   await page.getByLabel("Access token").fill("test-inbox-token");
   await page.getByRole("button", { name: "Unlock inbox" }).click();
@@ -326,6 +326,15 @@ test("independent model critic is visible with the verified repair", async ({ pa
   await expect(page.getByText("Independent model critic")).toBeVisible();
   await expect(page.getByText("accept", { exact: true })).toBeVisible();
   await expect(page.getByText(/confidence/i).last()).toBeVisible();
+});
+
+test("connect page shows SDLC paths without a login", async ({ page }) => {
+  await page.goto("/connect");
+  await expect(page.getByRole("heading", { name: "Put Causehound in the delivery loop" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Developer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team CI" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Company" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Admin sign-in" })).toBeVisible();
 });
 
 test("HTTP authorization matrix rejects anonymous and viewer mutations and accepts admin", async ({ request }) => {

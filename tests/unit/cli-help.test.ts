@@ -15,6 +15,7 @@ describe("huse CLI help", () => {
     expect(help).toContain("Analyze a repository and write or print an incident analysis");
     expect(help).toContain("Apply a patch in a disposable checkout and verify reviewed benchmark snapshots");
     expect(help).toContain("Resolve blame owners, CODEOWNERS matches and rollback candidates");
+    expect(help).toContain("Check local readiness and print the next SDLC commands for a developer, team or company");
     expect(help).toContain("Run scan, analysis, review, optional patch export and optional trusted red/green verification");
     expect(help).toContain("Extract and inspect proposed repair diffs");
   }, 30_000);

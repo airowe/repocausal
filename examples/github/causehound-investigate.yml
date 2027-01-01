@@ -1,0 +1,91 @@
+name: Causehound investigate
+
+# Operator-triggered investigation. The workflow never publishes a branch or pull request.
+# The test command comes from the workflow input, never from model output.
+on:
+  workflow_dispatch:
+    inputs:
+      bug_report:
+        description: Bug report, failing test, or incident text
+        required: true
+        type: string
+      test_command:
+        description: Trusted test command supplied by the operator
+        required: true
+        type: string
+      setup_command:
+        description: Optional dependency install command
+        required: false
+        type: string
+      authorize:
+        description: Send packed repository context to the configured model provider
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  investigate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the application repository
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: Check out Causehound
+        uses: actions/checkout@v4
+        with:
+          repository: airowe/repocausal
+          path: causehound
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: causehound/pnpm-lock.yaml
+
+      - name: Install Causehound
+        working-directory: causehound
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the CLI
+        working-directory: causehound
+        run: pnpm build:cli
+
+      - name: Scan or investigate
+        env:
+          CAUSEHOUND_ROOT: ${{ github.workspace }}
+          CAUSEHOUND_MODEL_API_KEY: ${{ secrets.CAUSEHOUND_MODEL_API_KEY }}
+          BUG_REPORT: ${{ inputs.bug_report }}
+          TEST_COMMAND: ${{ inputs.test_command }}
+          SETUP_COMMAND: ${{ inputs.setup_command }}
+          AUTHORIZE: ${{ inputs.authorize }}
+        run: |
+          set -euo pipefail
+          if [ "$AUTHORIZE" != "true" ]; then
+            node causehound/dist/cli.js scan app
+            exit 0
+          fi
+          args=(investigate app --bug "$BUG_REPORT" --authorize --run-tests --test-command "$TEST_COMMAND" --out incident.json --patch-out fix.patch --cleanup)
+          if [ -n "${SETUP_COMMAND}" ]; then
+            args+=(--setup-command "$SETUP_COMMAND")
+          fi
+          node causehound/dist/cli.js "${args[@]}"
+
+      - name: Upload investigation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: causehound-investigation
+          path: |
+            incident.json
+            fix.patch
+          if-no-files-found: ignore

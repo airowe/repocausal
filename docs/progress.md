@@ -2156,3 +2156,22 @@ The first CI run passed every step up to the browser tests, where 28 passed and 
 - Live checks: `/`, `/index.html`, `/how-it-works.html`, `/evidence.html`, `/quickstart.html`, `/security.html`, `/docs.html`, `/styles.css`, `/favicon.svg`, `/robots.txt` and `/sitemap.xml` returned `200`. `/missing-page`, `/README.md`, `/_headers` and `/.assetsignore` returned `404`. HTTP and `www` requests for `/docs.html` ended on `https://causehound.com/docs.html`.
 - The live docs and evidence heroes still say “8 Benchmark fixtures”, and the evidence fixture heading still says five synthetic cases and three local-app-derived cases. Those counts were not changed in this deploy.
 - No new live model call was made. Private `thelowpost` was not sent. The saved swipe repair was not published.
+
+## SDLC onboarding, January 1, 2027
+
+- `huse onboard` checks Node, Git, the authorized root and model-key presence, scans one repository locally, and prints the next developer, agent, CI and company commands. It does not print secrets or call the model. `--write-workflow` copies the sample GitHub Actions file and refuses to overwrite unless `--force` is set.
+- The workspace **Connect** page is now a public start page for those four paths. GitHub App installation stays behind admin sign-in. Local investigation, CI and inbox intake do not need that install.
+- The sample workflow at `examples/github/causehound-investigate.yml` runs only on `workflow_dispatch`. Without authorization it scans. With authorization it investigates using the operator-supplied test command, uploads artifacts, and never publishes.
+- Browser check on `http://localhost:3210/connect`: the four paths render without a login. Admin sign-in returns to Connect and shows that GitHub App credentials are not configured on this machine. At a 390×844 viewport the cards stay inside the frame.
+- `pnpm cli onboard --repo benchmarks/RC-02-cache-invalidation/repo` packed 8 files and about 1,041 tokens. No new live model call was made. Private `thelowpost` was not sent. The saved swipe repair was not published.
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 612 passed, 8 skipped |
+| `pnpm test:coverage` | 612 passed, 8 skipped; lines 95.25% |
+| `pnpm marketing:check` | 7 pages, 133 local links, 10 in-page anchors, 56 external links |
+| `pnpm build` | Passed |
+| `pnpm perf:bundle` | 429.2 KB gzip across 28 chunks, budget 432 KB |
+| `pnpm test:e2e` | 30 passed |
