@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
 import { sha256, stableStringify } from "@/lib/hash";
 import { looksLikeSecretPath, redactSecrets } from "@/lib/ingestion/redact";
-import { isSafeRelativePath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
+import { isSafeRelativePath, isTestPatchPath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
 import { storageSettings } from "@/lib/runtime/settings";
 
 const execute = promisify(execFile);
@@ -32,6 +32,8 @@ export interface TestEnvironmentRecord {
   repositoryHash: string;
   patchHash: string | null;
   testCommand: string;
+  /** True only when a non-empty test patch was applied before the red run. */
+  testPatchApplied?: boolean;
   status: "created" | "running" | "verified" | "failed";
   /** The setup command's result. It is never red/green evidence. */
   setup?: CommandEvidence;
@@ -55,6 +57,7 @@ export interface SetupOptions {
   /** Trusted command that runs once in the checkout before the baseline, such as a dependency install. */
   setupCommand?: string;
   setupTimeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export class TestEnvironmentManager {
@@ -63,12 +66,13 @@ export class TestEnvironmentManager {
   async baseline(input: { repositoryPath: string; testCommand: string; timeoutMs?: number } & SetupOptions): Promise<TestEnvironmentRecord> {
     const repository = await fs.realpath(input.repositoryPath);
     if (!input.testCommand.trim()) throw new Error("A trusted test command is required");
+    throwIfAborted(input.signal);
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
     const environmentRoot = path.join(this.root, id);
     const checkout = path.join(environmentRoot, "repo");
     await fs.mkdir(environmentRoot, { recursive: true, mode: 0o700 });
-    await copyRepository(repository, checkout, environmentRoot);
+    await copyRepository(repository, checkout, environmentRoot, repository, checkout);
     const record: TestEnvironmentRecord = {
       id,
       createdAt: new Date().toISOString(),
@@ -82,7 +86,7 @@ export class TestEnvironmentManager {
     };
     await this.write(record);
     await this.runSetup(record, checkout, environmentRoot, input);
-    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
+    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS, input.signal);
     record.evidence.push({ phase: "before", ...before });
     record.status = isTestFailure(before) ? "failed" : before.passed ? "created" : "failed";
     await this.write(record);
@@ -112,12 +116,13 @@ export class TestEnvironmentManager {
     assertSafePatch(input.sourcePatch, "Patch");
     if (input.testPatch?.trim()) assertSafePatch(input.testPatch, "Test patch");
     if (!input.testCommand.trim()) throw new Error("A trusted test command is required");
+    throwIfAborted(input.signal);
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
     const environmentRoot = path.join(this.root, id);
     const checkout = path.join(environmentRoot, "repo");
     await fs.mkdir(environmentRoot, { recursive: true, mode: 0o700 });
-    await copyRepository(repository, checkout, environmentRoot);
+    await copyRepository(repository, checkout, environmentRoot, repository, checkout);
     const repositoryHash = await hashTree(checkout);
     const combinedPatch = [input.testPatch?.trim(), input.sourcePatch.trim()].filter(Boolean).join("\n");
     const record: TestEnvironmentRecord = {
@@ -128,6 +133,7 @@ export class TestEnvironmentManager {
       repositoryHash,
       patchHash: sha256(combinedPatch),
       testCommand: input.testCommand,
+      testPatchApplied: false,
       status: "created",
       evidence: []
     };
@@ -139,19 +145,21 @@ export class TestEnvironmentManager {
 
     if (input.testPatch?.trim()) {
       await applyPatch(checkout, environmentRoot, input.testPatch, record, () => this.write(record));
+      record.testPatchApplied = true;
+      await this.write(record);
     }
 
-    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
+    const before = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS, input.signal);
     record.evidence.push({ phase: "before", ...before });
     await this.write(record);
 
     await applyPatch(checkout, environmentRoot, input.sourcePatch, record, () => this.write(record));
 
-    const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
+    const after = await runCommand(input.testCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS, input.signal);
     record.evidence.push({ phase: "after", ...after });
     let fullPassed = true;
     if (input.fullTestCommand?.trim()) {
-      const full = await runCommand(input.fullTestCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS);
+      const full = await runCommand(input.fullTestCommand, checkout, environmentRoot, input.timeoutMs ?? TEST_TIMEOUT_MS, input.signal);
       record.evidence.push({ phase: "full-suite", ...full });
       fullPassed = full.passed;
     }
@@ -193,7 +201,7 @@ export class TestEnvironmentManager {
 
   private async runSetup(record: TestEnvironmentRecord, checkout: string, environmentRoot: string, input: SetupOptions): Promise<void> {
     if (!input.setupCommand?.trim()) return;
-    record.setup = await runCommand(input.setupCommand, checkout, environmentRoot, input.setupTimeoutMs ?? SETUP_TIMEOUT_MS);
+    record.setup = await runCommand(input.setupCommand, checkout, environmentRoot, input.setupTimeoutMs ?? SETUP_TIMEOUT_MS, input.signal);
     if (!record.setup.passed) {
       record.status = "failed";
       await this.write(record);
@@ -215,6 +223,11 @@ export class TestEnvironmentManager {
 function assertSafePatch(patch: string, label: string): void {
   const diffPaths = parseDiffPaths(patch);
   if (!diffPaths.length || diffPaths.some((item) => !isSafeRelativePath(item))) throw new Error(`${label} has missing or unsafe paths`);
+  if (label === "Test patch" && diffPaths.some((item) => !isTestPatchPath(item))) throw new Error("Test patch may touch only test files");
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Error("Analysis canceled");
 }
 
 async function applyPatch(
@@ -245,14 +258,21 @@ export function isTestFailure(result: { passed: boolean; exitCode: number }): bo
   return !result.passed && !COMMAND_DID_NOT_RUN.has(result.exitCode);
 }
 
-function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number): Promise<CommandEvidence> {
+function runCommand(command: string, cwd: string, environmentRoot: string, timeoutMs: number, signal?: AbortSignal): Promise<CommandEvidence> {
   const started = Date.now();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    throwIfAborted(signal);
     // A process group of its own, so that a timeout also stops what the command started.
     const child = spawn("/bin/sh", ["-c", command], { cwd, env: restrictedEnv(environmentRoot), detached: true, stdio: ["ignore", "pipe", "pipe"] });
     const killGroup = () => {
       try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
     };
+    const onAbort = () => {
+      killGroup();
+      child.stdout.destroy();
+      child.stderr.destroy();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     // Ctrl+C no longer reaches the command, because it left this process group.
     const onSignal = (signal: NodeJS.Signals) => {
       killGroup();
@@ -272,10 +292,15 @@ function runCommand(command: string, cwd: string, environmentRoot: string, timeo
       child.stderr.destroy();
     }, timeoutMs);
     child.on("error", (error) => { startError = error.message; });
-    child.on("close", (code, signal) => {
+    child.on("close", (code, closeSignal) => {
       clearTimeout(timer);
       process.off("SIGINT", onSignal).off("SIGTERM", onSignal);
-      const exitCode = timedOut ? 124 : startError ? 127 : code ?? 128 + (signal ? os.constants.signals[signal] : 0);
+      signal?.removeEventListener("abort", onAbort);
+      if (signal?.aborted) {
+        reject(new Error("Analysis canceled"));
+        return;
+      }
+      const exitCode = timedOut ? 124 : startError ? 127 : code ?? 128 + (closeSignal ? os.constants.signals[closeSignal] : 0);
       resolve({ command, passed: exitCode === 0, exitCode, stdout: stdout(), stderr: startError || stderr(), durationMs: Date.now() - started, recordedAt: new Date().toISOString() });
     });
   });
@@ -317,7 +342,7 @@ function restrictedEnv(home: string): NodeJS.ProcessEnv {
 const SKIP_OUTSIDE_DEPENDENCIES = new Set([".next", "dist", "coverage", ".causehound", ".git", "test-results", "playwright-report"]);
 const SKIP_INSIDE_DEPENDENCIES = new Set([".git", ".causehound"]);
 
-async function copyRepository(source: string, destination: string, skipRoot: string, insideDependencies = false): Promise<void> {
+async function copyRepository(source: string, destination: string, skipRoot: string, repoRoot: string, checkoutRoot: string, insideDependencies = false): Promise<void> {
   await fs.mkdir(destination, { recursive: true, mode: 0o700 });
   for (const entry of await fs.readdir(source, { withFileTypes: true })) {
     const from = path.join(source, entry.name);
@@ -328,10 +353,23 @@ async function copyRepository(source: string, destination: string, skipRoot: str
     if (looksLikeSecretPath(path.relative(source, from))) continue;
     const stat = await fs.lstat(from);
     if (stat.isSymbolicLink()) {
-      await fs.symlink(await fs.readlink(from), to);
-    } else if (stat.isDirectory()) await copyRepository(from, to, skipRoot, insideDependencies || entry.name === "node_modules");
+      await copyContainedSymlink(from, to, repoRoot, checkoutRoot);
+    } else if (stat.isDirectory()) await copyRepository(from, to, skipRoot, repoRoot, checkoutRoot, insideDependencies || entry.name === "node_modules");
     else if (stat.isFile()) await fs.copyFile(from, to);
   }
+}
+
+/** Recreate a symlink only when its target stays inside the source repository, and point the copy at the checkout. */
+async function copyContainedSymlink(from: string, to: string, repoRoot: string, checkoutRoot: string): Promise<void> {
+  let real: string;
+  try {
+    real = await fs.realpath(from);
+  } catch {
+    return;
+  }
+  if (real !== repoRoot && !real.startsWith(`${repoRoot}${path.sep}`)) return;
+  const mapped = path.join(checkoutRoot, path.relative(repoRoot, real));
+  await fs.symlink(path.relative(path.dirname(to), mapped), to);
 }
 
 async function lacksDependencies(checkout: string): Promise<boolean> {

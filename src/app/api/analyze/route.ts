@@ -58,6 +58,7 @@ export async function POST(request: Request) {
         runTests: true,
         testCommand: body.testCommand,
         fullTestCommand: body.fullTestCommand,
+        setupCommand: body.setupCommand,
         cleanup: true
       });
       return NextResponse.json({ incident: result.incident, sources: result.sources, cacheHit: result.cacheHit, review: result.review });

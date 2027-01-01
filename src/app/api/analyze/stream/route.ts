@@ -67,7 +67,9 @@ export async function POST(request: Request) {
               runTests: true,
               testCommand: body.testCommand,
               fullTestCommand: body.fullTestCommand,
+              setupCommand: body.setupCommand,
               cleanup: true,
+              signal: request.signal,
               onProgress: (event) => send({ type: "progress", ...event })
             });
             send({ type: "result", incident: result.incident, sources: result.sources, cacheHit: result.cacheHit });

@@ -2126,3 +2126,24 @@ The first CI run passed every step up to the browser tests, where 28 passed and 
 - Pull request #5 failed CI because `pnpm perf:bundle` measured 430.5 KB gzip against the 430 KB budget. The same tree measured 429.2 KB on this Mac, and `main` measured 428.0 KB here. The repair-loop dialog, test-patch schema and publication evidence added about 1.2 KB gzip, and the Linux CI gzip total ran about 1.3 KB above the local measurement.
 - Shortened the repair-loop dialog copy. The local measurement after that trim was 429.0 KB gzip. Raised the client JavaScript budget from 430 KB to 432 KB so the gate still catches a regression without failing on the Linux gzip difference.
 - No new live model call was made.
+
+## Repair-loop review fixes, January 1, 2027
+
+- Isolated checkouts now copy a symlink only when its resolved target stays inside the source repository, and the checkout link points at the copied target. A command that writes through a link can no longer change a file outside the checkout.
+- A live repair loop refuses to run the trusted command until the caller authorizes remote analysis or asks for offline replay. Canceling the workspace request aborts the running command. The workspace and MCP `investigate` can pass the same optional setup command as the CLI.
+- Test patches may touch only test files. Publication readiness checks the diff paths, not only the sanitized file list. The pull-request body claims that proposed tests were applied only when a test patch ran, and the evidence excerpt keeps the test output.
+- Bug-report text, including failing-test output, can no longer close the `<BUG_REPORT>` block. The missing-observation review matches presentation path segments, so a path such as `src/presenters/user.ts` is not treated as a later filter.
+- The marketing evidence page now lists RC-09 with the other fixture-validated cases and still claims no live Savant score for it.
+- In the workspace dialog, checking “Run the repair loop after analysis.” now reveals the trusted test command, the optional full-suite command and the optional setup command.
+- No new live model call was made. Private `thelowpost` was not sent. The saved swipe repair was not published.
+
+| Command | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm lint` | Passed |
+| `pnpm test` | 608 passed, 8 skipped |
+| `pnpm test:coverage` | 608 passed, 8 skipped; lines 95.25% |
+| `pnpm marketing:check` | 7 pages, 133 local links, 10 in-page anchors, 54 external links |
+| `pnpm build` | Passed |
+| `pnpm perf:bundle` | 429.2 KB gzip across 28 chunks, budget 432 KB |
+| `pnpm test:e2e` | 29 passed |

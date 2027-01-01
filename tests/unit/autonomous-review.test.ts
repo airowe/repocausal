@@ -92,6 +92,17 @@ describe("autonomous review", () => {
     expect(review.checks.find((item) => item.id === "missing-observation")?.status).toBe("fail");
   });
 
+  it("does not treat a path that merely contains present as a later filter", async () => {
+    const analysis = await demo();
+    const review = buildAutonomousReview({
+      ...analysis,
+      bugReport: "The API leaves the password out of the JSON response.",
+      rootCause: { ...analysis.rootCause, filePath: "src/presenters/user.ts" }
+    });
+    expect(review.checks.find((item) => item.id === "missing-observation")?.status).toBe("pass");
+    expect(review.findings.some((item) => item.id === "missing-observation")).toBe(false);
+  });
+
   it("maps the repair, evidence, and regression test into an impact surface", async () => {
     const impact = buildTestImpactMap(await demo());
     expect(impact.impactedFiles).toContain("src/services/user-service.ts");

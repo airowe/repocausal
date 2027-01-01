@@ -19,7 +19,7 @@ This page is the user-facing path for connecting a coding agent to Causehound th
 | `trace_cross_repo_dependency` | `manifestPath`, `from`, optional `to` | Dependency path, reverse blast radius, cycles, node count and edge count for the configured tenant. |
 | `list_analyses` | optional `limit` | Cached incident analyses owned by the configured tenant, newest first. |
 | `get_analysis` | `cacheKey` | One complete cached incident analysis owned by the configured tenant. |
-| `investigate` | `repositoryPath`, `bugReport`, optional `offline`, `authorizeRemoteAnalysis`, `runTests`, `testCommand`, `fullTestCommand` | The same repair loop as `huse investigate`: analysis, local review, optional isolated red-to-green proof, and a publication preview. Live calls require `authorizeRemoteAnalysis: true`. |
+| `investigate` | `repositoryPath`, `bugReport`, optional `offline`, `authorizeRemoteAnalysis`, `runTests`, `testCommand`, `fullTestCommand`, `setupCommand` | The same repair loop as `huse investigate`: analysis, local review, optional isolated red-to-green proof, and a publication preview. Live calls require `authorizeRemoteAnalysis: true`. |
 | `publication_preview` | `analysisPath` | Draft pull-request title, body, readiness and blockers. Does not publish. |
 
 ### Boundaries

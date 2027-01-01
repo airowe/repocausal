@@ -144,6 +144,12 @@ export function isSafeRelativePath(value: string): boolean {
   return !normalized.split("/").some((segment) => segment === "..");
 }
 
+/** Test patches may add or update tests. A production path in that diff is not a test change. */
+export function isTestPatchPath(value: string): boolean {
+  const normalized = value.replaceAll("\\", "/");
+  return /(?:^|\/)(?:test|tests|spec|specs|__tests__)\//.test(normalized) || /\.(?:test|spec)\.[^.]+$/.test(normalized);
+}
+
 function resolveRange(
   fileMap: Map<string, ScannedFile>,
   rawPath: string,

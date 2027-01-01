@@ -317,4 +317,42 @@ describe("investigation workflow", () => {
     expect(seen).toContain("<FAILING_TEST>");
     expect(seen).toContain("add(2, 3) returns -1 instead of 5");
   }, 30_000);
+
+  it("does not run the trusted command before a live call is authorized", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const marker = path.join(path.dirname(repo), "unauthorized-ran");
+    const savant = vi.fn();
+    await expect(runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      cache,
+      environmentRoot,
+      runTests: true,
+      testCommand: `touch ${marker}`,
+      savant
+    })).rejects.toThrow("Remote analysis requires explicit authorization");
+    expect(savant).not.toHaveBeenCalled();
+    await expect(fs.access(marker)).rejects.toThrow();
+  });
+
+  it("records that proposed tests were applied only when a test patch ran", async () => {
+    const { repo, cache, environmentRoot } = await fixture();
+    const withoutTests = await runInvestigation({
+      repositoryPath: repo,
+      bugReport: "add(2, 3) returns -1 instead of 5",
+      authorizeRemoteAnalysis: true,
+      cache,
+      environmentRoot,
+      runTests: true,
+      testCommand: "node -e 'const fs=require(\"fs\");process.exit(fs.readFileSync(\"src/math.ts\",\"utf8\").includes(\"return a + b;\")?0:1)'",
+      savant: async () => ({
+        analysis: modelAnalysis(),
+        usage: { inputTokens: 100, outputTokens: 50, reasoningTokens: 20, cachedTokens: 0 },
+        latencyMs: 12,
+        responseHashInput: "no-test-patch",
+        requestId: "resp_no_test_patch"
+      })
+    });
+    expect(withoutTests.incident.verification?.testPatchApplied).toBe(false);
+  }, 30_000);
 });

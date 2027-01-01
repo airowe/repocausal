@@ -1,5 +1,5 @@
 import type { IncidentAnalysis } from "@/lib/contracts";
-import { isSafeRelativePath } from "@/lib/analysis/verify-analysis";
+import { isSafeRelativePath, isTestPatchPath, parseDiffPaths } from "@/lib/analysis/verify-analysis";
 
 export interface PublicationPreview {
   ready: boolean;
@@ -13,8 +13,11 @@ export function buildPublicationPreview(analysis: IncidentAnalysis): Publication
   const blockers: string[] = [];
   if (!analysis.patch.diff.trim()) blockers.push("No unified diff is proposed.");
   if (analysis.patch.touchedFiles.length === 0) blockers.push("No touched files were parsed.");
-  if (analysis.patch.touchedFiles.some((file) => !isSafeRelativePath(file))) blockers.push("The patch contains an unsafe path.");
-  if (analysis.testPatch?.touchedFiles.some((file) => !isSafeRelativePath(file))) blockers.push("The test patch contains an unsafe path.");
+  const patchPaths = [...analysis.patch.touchedFiles, ...parseDiffPaths(analysis.patch.diff)];
+  const testPatchPaths = [...(analysis.testPatch?.touchedFiles ?? []), ...parseDiffPaths(analysis.testPatch?.diff ?? "")];
+  if (patchPaths.some((file) => !isSafeRelativePath(file))) blockers.push("The patch contains an unsafe path.");
+  if (testPatchPaths.some((file) => !isSafeRelativePath(file))) blockers.push("The test patch contains an unsafe path.");
+  if (testPatchPaths.some((file) => isSafeRelativePath(file) && !isTestPatchPath(file))) blockers.push("The test patch touches a non-test path.");
   if (!analysis.rootCause.verified) blockers.push("The root-cause citation is not verified.");
   if (analysis.evidence.length === 0) blockers.push("No evidence references were accepted.");
   if (analysis.verification?.status !== "passed" || !analysis.verification.passingAfter) blockers.push("The isolated repair has not passed red-to-green verification.");
@@ -73,6 +76,10 @@ export function publicationBody(analysis: IncidentAnalysis): string {
   ].join("\n");
 }
 
+function usefulEvidence(value: string): string {
+  return value.replace(/^\[(?:before|after|full-suite)\]\n?/gm, "").trim();
+}
+
 export function verificationSummary(analysis: IncidentAnalysis): string {
   const verification = analysis.verification;
   if (!verification) return "No isolated patch verification was recorded.";
@@ -83,7 +90,7 @@ export function verificationSummary(analysis: IncidentAnalysis): string {
   if (verification.fullSuiteCommand) {
     lines.push(`Full environment command: \`${verification.fullSuiteCommand}\`. Passed: ${verification.fullSuitePassed}.`);
   }
-  const excerpt = [verification.stderr, verification.stdout].map((value) => value.trim()).find(Boolean);
+  const excerpt = [verification.stdout, verification.stderr].map(usefulEvidence).find(Boolean);
   if (excerpt) {
     lines.push("", "```", excerpt.slice(0, 4_000), "```");
   }

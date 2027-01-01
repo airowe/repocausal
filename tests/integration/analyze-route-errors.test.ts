@@ -88,6 +88,20 @@ describe("analysis API public error boundary", () => {
     expect(log).toHaveBeenCalledWith("[api] ANALYSIS_STREAM_FAILED: Error");
   });
 
+  it("does not run a repair-loop command before live analysis is authorized", async () => {
+    const marker = path.join(root, "unauthorized-ran");
+    const response = await analyze(request({
+      repositoryPath: "repo",
+      bugReport: bug,
+      mode: "full-context",
+      runTests: true,
+      testCommand: `touch ${marker}`
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
+    await expect(fs.access(marker)).rejects.toThrow();
+  });
+
   it("rejects a repair-loop request that has no trusted test command", async () => {
     const response = await analyze(request({ repositoryPath: "repo", bugReport: bug, mode: "full-context", authorizeRemoteAnalysis: true, runTests: true }));
     expect(response.status).toBe(400);
